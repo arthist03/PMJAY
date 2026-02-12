@@ -1,0 +1,102 @@
+class MedicalPackage {
+  final String srNo;
+  final String packageCategory;
+  final String speciality;
+  final String packageCode;
+  final String packageName;
+  final num rate;
+  final String govtReserve;
+  final String implant;
+  final String packageStratification;
+  final String preAuthDocument;
+  final String claimDocument;
+
+  MedicalPackage({
+    required this.srNo,
+    required this.packageCategory,
+    required this.speciality,
+    required this.packageCode,
+    required this.packageName,
+    required this.rate,
+    required this.govtReserve,
+    required this.implant,
+    required this.packageStratification,
+    required this.preAuthDocument,
+    required this.claimDocument,
+  });
+
+  factory MedicalPackage.fromJson(Map<String, dynamic> json) {
+    // Helper to find a value by testing multiple possible keys (case-insensitive)
+    dynamic getValue(List<String> possibleKeys) {
+      for (var key in possibleKeys) {
+        // Try exact match first
+        if (json.containsKey(key)) return json[key];
+        
+        // Try case-insensitive match
+        for (var jsonKey in json.keys) {
+          if (jsonKey.toLowerCase() == key.toLowerCase()) {
+            return json[jsonKey];
+          }
+        }
+      }
+      return null;
+    }
+
+    String getString(List<String> keys, [String defaultValue = '']) {
+      final val = getValue(keys);
+      return val?.toString().trim() ?? defaultValue;
+    }
+
+    num getNum(List<String> keys, [num defaultValue = 0]) {
+      final val = getValue(keys);
+      if (val is num) return val;
+      if (val is String) {
+        // Remove commas and try parsing
+        final cleanVal = val.replaceAll(',', '').trim();
+        return num.tryParse(cleanVal) ?? defaultValue;
+      }
+      return defaultValue;
+    }
+
+    // Normalization helper for YES/NO fields
+    String normalizeBoolean(String val) {
+      final upper = val.toUpperCase();
+      if (['YES', 'Y', 'TRUE'].contains(upper)) return 'YES';
+      if (['NO', 'N', 'FALSE'].contains(upper)) return 'NO';
+      return val; // Return original if not a standard boolean
+    }
+    
+    // Normalization helper for Implant field (keep "NO IMPLANT" as is)
+    String normalizeImplant(String val) {
+      final upper = val.toUpperCase();
+      if (upper == 'NO IMPLANT') return val; // Keep as is
+      return normalizeBoolean(val);
+    }
+    
+    // Document formatting helper
+    String formatDoc(String val) {
+      if (val.isEmpty) return val;
+      // Replace " ; " with newline and bullet
+      String formatted = val.replaceAll(RegExp(r'\s*;\s*'), '\n• ');
+      // Add prefix bullet if missing
+      if (!formatted.startsWith('•')) {
+        formatted = '• $formatted';
+      }
+      return formatted;
+    }
+
+    return MedicalPackage(
+      srNo: getString(['SR NO', 'SR. NO.']),
+      packageCategory: getString(['PACKAGE CATEGORY', 'PACKAGE TYPE']),
+      speciality: getString(['SPECIALITY', 'SPECIALTY', 'SPECIALITY NAME', 'Speciality']),
+      packageCode: getString(['PACKAGE CODE', 'CODE']),
+      packageName: getString(['PACKAGE NAME', 'Package Name', 'SHORT NAME']),
+      rate: getNum(['RATE', 'Rate']),
+      govtReserve: normalizeBoolean(getString(['GOVT RESERVE', 'RESERVE'])),
+      implant: normalizeImplant(getString(['IMPLANT', 'IMPLANT PACKAGE'])),
+      packageStratification: getString(['PACKAGE STRATIFICATION', 'STRATIFICATION PACKAGE', 'Procedure Type']),
+      preAuthDocument: formatDoc(getString(['PRE AUTH DOCUMENT', 'Mandatory Documents'])),
+      claimDocument: formatDoc(getString(['CLAIM DOCUMENT', 'Mandatory Documents - Claim Processing'])),
+    );
+  }
+}
