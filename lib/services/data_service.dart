@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../models/medical_package.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:csv/csv.dart';
 import 'package:excel/excel.dart';
 import 'dart:io';
@@ -79,6 +80,9 @@ class DataService extends ChangeNotifier {
   Set<String> get uniqueSpecialities => _allData.map((e) => e.speciality).toSet();
   Set<String> get uniqueCategories => _allData.map((e) => e.packageCategory).toSet();
   
+  int get displayedSpecialityCount => _filteredData.map((e) => e.speciality).toSet().length;
+  int get displayedCategoryCount => _filteredData.map((e) => e.packageCategory).toSet().length;
+  
   Map<String, int> get specialityCounts {
      final map = <String, int>{};
      for (var pkg in _allData) {
@@ -100,6 +104,75 @@ class DataService extends ChangeNotifier {
         ? start + _pageSize - 1
         : _filteredData.length;
     return '$start-$end of ${_filteredData.length}'; 
+  }
+
+  List<String> _favoriteIds = [];
+  
+  // Getters
+  List<String> get favoriteIds => _favoriteIds;
+
+  // ... (keep existing methods)
+
+  // --- Favorites Management ---
+  
+  Future<void> _loadFavorites() async {
+    final prefs = await SharedPreferences.getInstance();
+    _favoriteIds = prefs.getStringList('favorites') ?? [];
+    notifyListeners();
+  }
+
+  Future<void> _saveFavorites() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList('favorites', _favoriteIds);
+  }
+
+  void toggleFavorite(String packageCode) {
+    if (_favoriteIds.contains(packageCode)) {
+      _favoriteIds.remove(packageCode);
+    } else {
+      _favoriteIds.add(packageCode);
+    }
+    _saveFavorites();
+    if (_currentDataset == 'favorites') {
+      _processData();
+    }
+    notifyListeners();
+  }
+
+  bool isFavorite(String packageCode) {
+    return _favoriteIds.contains(packageCode);
+  }
+
+  // --- View Count Management ---
+  Map<String, int> _viewCounts = {};
+
+  Future<void> _loadViewCounts() async {
+    final prefs = await SharedPreferences.getInstance();
+    final String? encoded = prefs.getString('viewChecks');
+    if (encoded != null) {
+      try {
+        final Map<String, dynamic> decoded = jsonDecode(encoded);
+        _viewCounts = decoded.map((key, value) => MapEntry(key, value as int));
+      } catch (e) {
+        debugPrint('Error loading view counts: $e');
+      }
+    }
+  }
+
+  Future<void> _saveViewCounts() async {
+    final prefs = await SharedPreferences.getInstance();
+    final String encoded = jsonEncode(_viewCounts);
+    await prefs.setString('viewChecks', encoded);
+  }
+
+  void incrementViewCount(String packageCode) {
+    _viewCounts[packageCode] = (_viewCounts[packageCode] ?? 0) + 1;
+    _saveViewCounts();
+    // Only refresh if currently viewing 'frequent' list to avoid jitter elsewhere
+    if (_currentDataset == 'frequent') {
+      _processData(); 
+      notifyListeners();
+    }
   }
 
   // --- Public Methods for UI ---
@@ -236,15 +309,38 @@ class DataService extends ChangeNotifier {
     }
 
     try {
-      final String response = await rootBundle.loadString(type == 'robotic' ? 'assets/robotic_surgeries.json' : 'assets/packages.json');
-      
-      // Compute in background
-      _allData = await compute(parsePackages, response);
+      // Load favorites and view counts if not already
+      if (_favoriteIds.isEmpty) await _loadFavorites();
+      if (_viewCounts.isEmpty) await _loadViewCounts();
+
+      if (type == 'favorites' || type == 'frequent') {
+        // Aggregate ALL data sources for these views
+        _isLoading = true;
+        notifyListeners();
+
+        final String standardJson = await rootBundle.loadString('assets/packages.json');
+        final String roboticJson = await rootBundle.loadString('assets/robotic_surgeries.json');
+        
+        final standardList = await compute(parsePackages, standardJson);
+        final roboticList = await compute(parsePackages, roboticJson);
+        
+        // Merge lists
+        _allData = [...standardList, ...roboticList];
+        
+        // Also add uploaded if available? User asked for "mix like from robotics and standard". 
+        // Keeping uploaded separate usually makes sense, but if they want *everything*, we could include it.
+        // For now, let's stick to the built-in assets as they are the main ones.
+        
+      } else if (_currentDataset != 'uploaded') {
+         // Normal switching between specific asset datasets
+         final String response = await rootBundle.loadString(type == 'robotic' ? 'assets/robotic_surgeries.json' : 'assets/packages.json');
+         _allData = await compute(parsePackages, response);
+      }
       
       _processData();
     } catch (e) {
       debugPrint('Error loading dataset: $e');
-      _allData = [];
+      if (_allData.isEmpty) _allData = []; // Fallback
     }
 
     _isLoading = false;
@@ -260,6 +356,17 @@ class DataService extends ChangeNotifier {
     }
     
     var filtered = sourceData.where((pkg) {
+      // 0. Filter by Favorites if selected
+      if (_currentDataset == 'favorites') {
+        if (!_favoriteIds.contains(pkg.packageCode)) return false;
+      }
+      
+      // 0.1 Filter by Frequent if selected
+      if (_currentDataset == 'frequent') {
+        final count = _viewCounts[pkg.packageCode] ?? 0;
+        if (count < 2) return false; // Threshold: Must be seen at least 2 times
+      }
+
       bool matchesSearch = true;
       if (_searchQuery.isNotEmpty) {
         final query = _searchQuery.toLowerCase();
@@ -293,7 +400,14 @@ class DataService extends ChangeNotifier {
     }).toList();
 
     // Sort
-    if (_sortColumn != null) {
+    if (_currentDataset == 'frequent' && _sortColumn == null) {
+      // Default sort for frequent: Descending view count
+      filtered.sort((a, b) {
+        final countA = _viewCounts[a.packageCode] ?? 0;
+        final countB = _viewCounts[b.packageCode] ?? 0;
+        return countB.compareTo(countA); // Descending
+      });
+    } else if (_sortColumn != null) {
       filtered.sort((a, b) {
         int cmp = 0;
         switch (_sortColumn) {
@@ -317,15 +431,34 @@ class DataService extends ChangeNotifier {
     if (_currentPage < 1) _currentPage = 1;
   }
 
+  List<MedicalPackage> get _currentTabPackages {
+    if (_currentDataset == 'uploaded') return _uploadedData;
+    
+    // For favorites/frequent, we start with allData but strictly limited to the subset
+    if (_currentDataset == 'favorites') {
+      return _allData.where((p) => _favoriteIds.contains(p.packageCode)).toList();
+    }
+    if (_currentDataset == 'frequent') {
+      return _allData.where((p) => (_viewCounts[p.packageCode] ?? 0) >= 2).toList();
+    }
+    
+    // For normal datasets (packages/robotic), _allData is already loaded with just that content
+    return _allData;
+  }
+
   List<String> getUniqueValues(String field) {
+    // We use _currentTabPackages so options reflect what's possible in this tab
+    // We do NOT use _filteredData here, because that would hide options as you select filters (narrowing too much)
+    final source = _currentTabPackages;
+
     if (field == 'implant') {
-       return _allData.map((e) => e.implant).where((e) => e.isNotEmpty).toSet().toList()..sort();
+       return source.map((e) => e.implant).where((e) => e.isNotEmpty).toSet().toList()..sort();
     }
     switch (field) {
-      case 'category': return uniqueCategories.toList()..sort();
-      case 'speciality': return uniqueSpecialities.toList()..sort();
-      case 'govtReserve': return _allData.map((e) => e.govtReserve).toSet().toList()..sort();
-      case 'packageStratification': return _allData.map((e) => e.packageStratification).toSet().toList()..sort();
+      case 'category': return source.map((e) => e.packageCategory).toSet().toList()..sort();
+      case 'speciality': return source.map((e) => e.speciality).toSet().toList()..sort();
+      case 'govtReserve': return source.map((e) => e.govtReserve).toSet().toList()..sort();
+      case 'packageStratification': return source.map((e) => e.packageStratification).toSet().toList()..sort();
       default: return [];
     }
   }

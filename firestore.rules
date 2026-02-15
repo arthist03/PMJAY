@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // --- Helper Functions ---
+    
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+    
+    // Get the user's role from their profile document
+    function getUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+    
+    function isAdmin() {
+      return isSignedIn() && (getUserRole() == 'admin' || getUserRole() == 'super_admin');
+    }
+    
+    function isSuperAdmin() {
+      return isSignedIn() && getUserRole() == 'super_admin';
+    }
+
+    // --- Collection Rules ---
+
+    // Users Collection
+    match /users/{userId} {
+      // 1. Create: Allow a user to create their OWN document on sign up
+      allow create: if isOwner(userId);
+      
+      // 2. Read: User can read own doc, Admins can read all
+      allow read: if isOwner(userId) || isAdmin();
+      
+      // 3. Update: User can update own doc (e.g. deactivate), Admins can update all
+      // Note: You might want to prevent users from upgrading their own 'role' here, 
+      // but for now we keep it simple as requested.
+      allow update: if isOwner(userId) || isAdmin();
+      
+      // 4. Delete: Only Super Admin can delete users (optional safety)
+      allow delete: if isSuperAdmin();
+    }
+    
+    // --- Global Admin Access ---
+    // Allow Admins and Super Admins to access ANY other collections/documents
+    match /{document=**} {
+      allow read, write: if isAdmin();
+    }
+  }
+}

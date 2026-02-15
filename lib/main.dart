@@ -33,7 +33,7 @@ class MyApp extends StatelessWidget {
       child: Consumer<ThemeProvider>(
         builder: (context, themeProvider, child) {
           return MaterialApp(
-            title: 'Find n Claim',
+            title: 'Find N Claim',
             debugShowCheckedModeBanner: false,
             // LIGHT THEME
             theme: ThemeData(

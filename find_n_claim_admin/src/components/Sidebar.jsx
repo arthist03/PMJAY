@@ -20,7 +20,7 @@ const Sidebar = () => {
         <div className="logo-container">
           {/* 1. App Icon */}
           <img
-            src="/icon.png"
+            src={`${import.meta.env.BASE_URL}icon.png`}
             alt="App Logo"
             style={{ width: 32, height: 32, objectFit: 'contain', borderRadius: 8 }}
           />
@@ -33,7 +33,7 @@ const Sidebar = () => {
 
           {/* 3. AIIMS Logo */}
           <img
-            src="/aiims_logo.png"
+            src={`${import.meta.env.BASE_URL}aiims_logo.png`}
             alt="AIIMS Logo"
             style={{ width: 36, height: 36, objectFit: 'contain', borderRadius: 18 }}
             onError={(e) => { e.target.style.display = 'none'; }}

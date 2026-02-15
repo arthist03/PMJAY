@@ -20,6 +20,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _formKey = GlobalKey<FormState>();
   
   final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _cityController = TextEditingController();
   final TextEditingController _medicalCollegeController = TextEditingController();
   final TextEditingController _experienceController = TextEditingController();
   final TextEditingController _otherDepartmentController = TextEditingController();
@@ -27,6 +28,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   String? _selectedDepartment;
   String? _selectedPosition;
+  String? _selectedGender;
+  String? _selectedState;
+
+  final List<String> _indianStates = [
+    'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 
+    'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 
+    'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 
+    'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 
+    'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 
+    'Delhi', 'Jammu & Kashmir', 'Ladakh', 'Chandigarh', 'Puducherry', 
+    'Andaman & Nicobar Islands', 'Lakshadweep', 'Dadra & Nagar Haveli and Daman & Diu', 
+    'Other'
+  ];
 
   final List<String> _departments = [
     'General Medicine', 'General Surgery', 'Orthopedics', 'Cardiology', 
@@ -58,6 +72,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void dispose() {
     _nameController.dispose();
+    _cityController.dispose();
     _medicalCollegeController.dispose();
     _experienceController.dispose();
     _otherDepartmentController.dispose();
@@ -94,6 +109,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         yearsOfExperience: _experienceController.text.trim(),
         medicalCollege: _medicalCollegeController.text.trim(),
         speciality: finalDepartment, // Using department as speciality
+        gender: _selectedGender!,
+        state: _selectedState!,
+        city: _cityController.text.trim(),
       );
 
       if (success) {
@@ -117,15 +135,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     final authService = context.watch<AuthService>();
+    final theme = Theme.of(context);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FF),
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: const Text('Complete Your Profile'),
         automaticallyImplyLeading: false, 
         centerTitle: true,
-        backgroundColor: const Color(0xFF0080FF),
-        foregroundColor: Colors.white,
+        backgroundColor: theme.appBarTheme.backgroundColor,
+        foregroundColor: theme.appBarTheme.foregroundColor,
       ),
       body: Center(
         child: SingleChildScrollView(
@@ -135,11 +154,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             children: [
                FadeInDown(
                  duration: const Duration(milliseconds: 600),
-                 child: const Text(
+                 child: Text(
                    'Tell us about yourself',
                    style: TextStyle(
                      fontSize: 18,
-                     color: Colors.grey,
+                     color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7),
                      fontWeight: FontWeight.w500,
                    ),
                  ),
@@ -149,6 +168,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                FadeInUp(
                  duration: const Duration(milliseconds: 600),
                  child: Card(
+                   color: theme.cardTheme.color,
                    elevation: 4,
                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                    child: Padding(
@@ -161,12 +181,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                            // Full Name
                            TextFormField(
                              controller: _nameController,
+                             style: TextStyle(color: theme.textTheme.bodyLarge?.color),
                              decoration: InputDecoration(
                                labelText: 'Full Name',
-                               prefixIcon: const Icon(Icons.person, color: Color(0xFF0080FF)),
+                               prefixIcon: Icon(Icons.person, color: theme.colorScheme.primary),
                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                                filled: true,
-                               fillColor: Colors.grey[50],
+                               fillColor: theme.inputDecorationTheme.fillColor,
+                               labelStyle: theme.inputDecorationTheme.hintStyle,
                              ),
                              validator: (val) {
                                if (val == null || val.trim().length < 2) return 'Enter a valid name (min 2 chars)';
@@ -175,15 +197,75 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                            ),
                            const SizedBox(height: 16),
                 
+                           // City
+                           TextFormField(
+                             controller: _cityController,
+                             textCapitalization: TextCapitalization.words,
+                             style: TextStyle(color: theme.textTheme.bodyLarge?.color),
+                             decoration: InputDecoration(
+                               labelText: 'City / District',
+                               prefixIcon: Icon(Icons.location_city, color: theme.colorScheme.primary),
+                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                               filled: true,
+                               fillColor: theme.inputDecorationTheme.fillColor,
+                               labelStyle: theme.inputDecorationTheme.hintStyle,
+                             ),
+                             validator: (val) {
+                               if (val == null || val.trim().isEmpty) return 'Please enter your city';
+                               return null;
+                             },
+                           ),
+                           const SizedBox(height: 16),
+
+                           // State Dropdown
+                           DropdownButtonFormField<String>(
+                             value: _selectedState,
+                             dropdownColor: theme.cardTheme.color,
+                             style: TextStyle(color: theme.textTheme.bodyLarge?.color, fontSize: 14),
+                             decoration: InputDecoration(
+                               labelText: 'State',
+                               prefixIcon: Icon(Icons.map, color: theme.colorScheme.primary),
+                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                               filled: true,
+                               fillColor: theme.inputDecorationTheme.fillColor,
+                               labelStyle: theme.inputDecorationTheme.hintStyle,
+                             ),
+                             items: _indianStates.map((state) => DropdownMenuItem(value: state, child: Text(state))).toList(),
+                             onChanged: (val) => setState(() => _selectedState = val),
+                             validator: (val) => val == null ? 'Select your state' : null,
+                           ),
+                           const SizedBox(height: 16),
+
+                           // Gender Dropdown
+                           DropdownButtonFormField<String>(
+                             value: _selectedGender,
+                             dropdownColor: theme.cardTheme.color,
+                             style: TextStyle(color: theme.textTheme.bodyLarge?.color, fontSize: 14),
+                             decoration: InputDecoration(
+                               labelText: 'Gender',
+                               prefixIcon: Icon(Icons.people, color: theme.colorScheme.primary),
+                               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                               filled: true,
+                               fillColor: theme.inputDecorationTheme.fillColor,
+                               labelStyle: theme.inputDecorationTheme.hintStyle,
+                             ),
+                             items: ['Male', 'Female', 'Other'].map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
+                             onChanged: (val) => setState(() => _selectedGender = val),
+                             validator: (val) => val == null ? 'Select your gender' : null,
+                           ),
+                           const SizedBox(height: 16),
+                
                            // Medical College / Hospital
                            TextFormField(
                              controller: _medicalCollegeController,
+                             style: TextStyle(color: theme.textTheme.bodyLarge?.color),
                              decoration: InputDecoration(
                                labelText: 'Medical College / Hospital',
-                               prefixIcon: const Icon(Icons.domain, color: Color(0xFF0080FF)),
+                               prefixIcon: Icon(Icons.domain, color: theme.colorScheme.primary),
                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                                filled: true,
-                               fillColor: Colors.grey[50],
+                               fillColor: theme.inputDecorationTheme.fillColor,
+                               labelStyle: theme.inputDecorationTheme.hintStyle,
                              ),
                              validator: (val) {
                                if (val == null || val.trim().length < 2) return 'Enter valid hospital name';
@@ -195,14 +277,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                            // Speciality Dropdown
                            DropdownButtonFormField<String>(
                              value: _selectedDepartment,
+                             dropdownColor: theme.cardTheme.color,
+                             style: TextStyle(color: theme.textTheme.bodyLarge?.color, fontSize: 14),
                              decoration: InputDecoration(
                                labelText: 'Speciality',
-                               prefixIcon: const Icon(Icons.local_hospital, color: Color(0xFF0080FF)),
+                               prefixIcon: Icon(Icons.local_hospital, color: theme.colorScheme.primary),
                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                                filled: true,
-                               fillColor: Colors.grey[50],
+                               fillColor: theme.inputDecorationTheme.fillColor,
+                               labelStyle: theme.inputDecorationTheme.hintStyle,
                              ),
-                             items: _departments.map((dept) => DropdownMenuItem(value: dept, child: Text(dept, style: const TextStyle(fontSize: 14)))).toList(),
+                             items: _departments.map((dept) => DropdownMenuItem(value: dept, child: Text(dept))).toList(),
                              onChanged: (val) => setState(() => _selectedDepartment = val),
                              validator: (val) => val == null ? 'Select your speciality' : null,
                            ),
@@ -210,12 +295,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                              const SizedBox(height: 12),
                              TextFormField(
                                controller: _otherDepartmentController,
+                               style: TextStyle(color: theme.textTheme.bodyLarge?.color),
                                decoration: InputDecoration(
                                  labelText: 'Enter Speciality',
-                                 prefixIcon: const Icon(Icons.edit, color: Color(0xFF0080FF)),
+                                 prefixIcon: Icon(Icons.edit, color: theme.colorScheme.primary),
                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                                  filled: true,
-                                 fillColor: Colors.grey[50],
+                                 fillColor: theme.inputDecorationTheme.fillColor,
+                                 labelStyle: theme.inputDecorationTheme.hintStyle,
                                ),
                                validator: (val) {
                                  if (val == null || val.trim().isEmpty) return 'Please enter your speciality';
@@ -228,14 +315,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                            // Position Dropdown
                            DropdownButtonFormField<String>(
                              value: _selectedPosition,
+                             dropdownColor: theme.cardTheme.color,
+                             style: TextStyle(color: theme.textTheme.bodyLarge?.color, fontSize: 14),
                              decoration: InputDecoration(
                                labelText: 'Position',
-                               prefixIcon: const Icon(Icons.work, color: Color(0xFF0080FF)),
+                               prefixIcon: Icon(Icons.work, color: theme.colorScheme.primary),
                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                                filled: true,
-                               fillColor: Colors.grey[50],
+                               fillColor: theme.inputDecorationTheme.fillColor,
+                               labelStyle: theme.inputDecorationTheme.hintStyle,
                              ),
-                             items: _positions.map((pos) => DropdownMenuItem(value: pos, child: Text(pos, style: const TextStyle(fontSize: 14)))).toList(),
+                             items: _positions.map((pos) => DropdownMenuItem(value: pos, child: Text(pos))).toList(),
                              onChanged: (val) => setState(() => _selectedPosition = val),
                              validator: (val) => val == null ? 'Select your position' : null,
                            ),
@@ -243,12 +333,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                              const SizedBox(height: 12),
                              TextFormField(
                                controller: _otherPositionController,
+                               style: TextStyle(color: theme.textTheme.bodyLarge?.color),
                                decoration: InputDecoration(
                                  labelText: 'Enter Position',
-                                 prefixIcon: const Icon(Icons.edit, color: Color(0xFF0080FF)),
+                                 prefixIcon: Icon(Icons.edit, color: theme.colorScheme.primary),
                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                                  filled: true,
-                                 fillColor: Colors.grey[50],
+                                 fillColor: theme.inputDecorationTheme.fillColor,
+                                 labelStyle: theme.inputDecorationTheme.hintStyle,
                                ),
                                validator: (val) {
                                  if (val == null || val.trim().isEmpty) return 'Please enter your position';
@@ -262,12 +354,14 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                            TextFormField(
                              controller: _experienceController,
                              keyboardType: TextInputType.number,
+                             style: TextStyle(color: theme.textTheme.bodyLarge?.color),
                              decoration: InputDecoration(
                                labelText: 'Years of Experience',
-                               prefixIcon: const Icon(Icons.timeline, color: Color(0xFF0080FF)),
+                               prefixIcon: Icon(Icons.timeline, color: theme.colorScheme.primary),
                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                                filled: true,
-                               fillColor: Colors.grey[50],
+                               fillColor: theme.inputDecorationTheme.fillColor,
+                               labelStyle: theme.inputDecorationTheme.hintStyle,
                              ),
                              validator: (val) {
                                if (val == null || val.isEmpty) return 'Required';
@@ -287,10 +381,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                    width: double.infinity,
                                    padding: const EdgeInsets.symmetric(vertical: 16),
                                    decoration: BoxDecoration(
-                                     color: const Color(0xFF0080FF),
+                                     color: theme.colorScheme.primary,
                                      borderRadius: BorderRadius.circular(30),
                                      boxShadow: [
-                                       BoxShadow(color: const Color(0xFF0080FF).withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4)),
+                                       BoxShadow(color: theme.colorScheme.primary.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4)),
                                      ],
                                    ),
                                    child: const Text(

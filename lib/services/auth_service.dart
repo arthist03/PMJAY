@@ -41,6 +41,15 @@ class AuthService extends ChangeNotifier {
   String? _userSpeciality;
   String? get userSpeciality => _userSpeciality;
 
+  String? _userGender;
+  String? get userGender => _userGender;
+
+  String? _userState;
+  String? get userState => _userState;
+
+  String? _userCity;
+  String? get userCity => _userCity;
+
   bool get shouldShowFeedback => _loginCount > 0 && _loginCount % 3 == 0;
 
   AuthService() {
@@ -292,6 +301,11 @@ class AuthService extends ChangeNotifier {
     await loadUserProfile();
   }
 
+  bool _isActive = true;
+  bool get isActive => _isActive;
+  
+  // ... existing methods ...
+
   Future<void> loadUserProfile() async {
     if (_auth.currentUser == null) return;
     
@@ -301,16 +315,62 @@ class AuthService extends ChangeNotifier {
         final data = doc.data()!;
         _isOnboarded = data['onboarded'] ?? false;
         _isAdmin = data['role'] == 'admin';
+        _isActive = data['isActive'] ?? true; // Default to true if missing
         _userName = data['fullName'];
         _userDepartment = data['department'];
         _userPosition = data['position'];
         _userMedicalCollege = data['medicalCollege'];
         _userSpeciality = data['speciality'];
+        _userGender = data['gender'];
+        _userState = data['state'];
+        _userCity = data['city'];
         _loginCount = data['loginCount'] ?? 0;
       }
       notifyListeners();
     } catch (e) {
       debugPrint('Error loading profile: $e');
+    }
+  }
+
+  Future<bool> deactivateAccount() async {
+    if (_auth.currentUser == null) return false;
+    _setLoading(true);
+    try {
+      // Mark as inactive in DB
+      await _firestore.collection('users').doc(_auth.currentUser!.uid).update({
+        'isActive': false,
+        'deactivatedAt': FieldValue.serverTimestamp(),
+      });
+      
+      // Sign out
+      await signOut();
+      
+      return true;
+    } catch (e) {
+      _setError('Failed to deactivate account: $e');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<bool> reactivateAccount() async {
+    if (_auth.currentUser == null) return false;
+    _setLoading(true);
+    try {
+      await _firestore.collection('users').doc(_auth.currentUser!.uid).update({
+        'isActive': true,
+        'reactivatedAt': FieldValue.serverTimestamp(),
+      });
+      
+      _isActive = true;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _setError('Failed to reactivate account: $e');
+      return false;
+    } finally {
+      _setLoading(false);
     }
   }
 
@@ -342,6 +402,9 @@ class AuthService extends ChangeNotifier {
     required String yearsOfExperience,
     required String medicalCollege,
     required String speciality,
+    required String gender,
+    required String state,
+    required String city,
   }) async {
     if (_auth.currentUser == null) return false;
     _setLoading(true);
@@ -354,6 +417,9 @@ class AuthService extends ChangeNotifier {
         'yearsOfExperience': yearsOfExperience,
         'medicalCollege': medicalCollege,
         'speciality': speciality,
+        'gender': gender,
+        'state': state,
+        'city': city,
         'onboarded': true,
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));

@@ -41,6 +41,39 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final success = await authService.signInWithEmail(email, password);
     if (success && mounted) {
+      if (!authService.isActive) {
+         // Account is deactivated - Ask to reactivate
+         bool? reactivate = await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (ctx) => AlertDialog(
+               title: const Text('Welcome Back!'),
+               content: const Text(
+                 'Your account is currently deactivated. Would you like to reactivate it and continue?'
+               ),
+               actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('No, keep deactivated', style: TextStyle(color: Colors.grey)),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Yes, Reactivate'),
+                  ),
+               ],
+            ),
+         );
+         
+         if (reactivate == true) {
+            await authService.reactivateAccount();
+            // Proceed to home...
+         } else {
+            // Sign out and stay here
+            await authService.signOut();
+            return;
+         }
+      }
+
       if (!authService.isOnboarded) {
         Navigator.of(context).pushReplacement(SlideUpRoute(page: const OnboardingScreen()));
       } else {
@@ -60,6 +93,39 @@ class _LoginScreenState extends State<LoginScreen> {
     final success = await authService.signInWithGoogle();
     
     if (success && mounted) {
+      if (!authService.isActive) {
+         // Account is deactivated - Ask to reactivate
+         bool? reactivate = await showDialog<bool>(
+            context: context,
+            barrierDismissible: false,
+            builder: (ctx) => AlertDialog(
+               title: const Text('Welcome Back!'),
+               content: const Text(
+                 'Your account is currently deactivated. Would you like to reactivate it and continue?'
+               ),
+               actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('No, keep deactivated', style: TextStyle(color: Colors.grey)),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('Yes, Reactivate'),
+                  ),
+               ],
+            ),
+         );
+         
+         if (reactivate == true) {
+            await authService.reactivateAccount();
+            // Proceed to home...
+         } else {
+            // Sign out and stay here
+            await authService.signOut();
+            return;
+         }
+      }
+
       if (!authService.isOnboarded) {
          Navigator.of(context).pushReplacement(SlideUpRoute(page: const OnboardingScreen()));
       } else {
@@ -76,23 +142,26 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final size = MediaQuery.of(context).size;
     final authService = Provider.of<AuthService>(context);
+
 
     // Calculate header height - 35% of screen
     final headerHeight = size.height * 0.35;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FF),
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Stack(
         children: [
           // Fixed Blue Header Background
           Container(
             height: headerHeight,
             width: double.infinity,
-            decoration: const BoxDecoration(
-              color: Color(0xFF0080FF),
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary,
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
             ),
           ),
 
@@ -125,7 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           delay: const Duration(milliseconds: 200),
                           duration: const Duration(milliseconds: 800),
                           child: const Text(
-                            'Find n Claim', // Maintaining existing app name
+                            'Find N Claim',
                             style: TextStyle(
                               fontSize: 26,
                               fontWeight: FontWeight.bold,
@@ -164,14 +233,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
 
-                  // White Card Content
+                  // Card Content
                   Container(
                     margin: const EdgeInsets.symmetric(horizontal: 24),
                     child: FadeInUp(
                       duration: const Duration(milliseconds: 800),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: theme.cardTheme.color,
                           borderRadius: BorderRadius.circular(24),
                           boxShadow: [
                             BoxShadow(
@@ -185,20 +254,20 @@ class _LoginScreenState extends State<LoginScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Welcome Back',
                               style: TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF0F172A),
+                                color: theme.textTheme.bodyLarge?.color,
                               ),
                             ),
                             const SizedBox(height: 8),
-                            const Text(
+                            Text(
                               'Sign in to continue',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: Color(0xFF64748B),
+                                color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7),
                               ),
                             ),
                             const SizedBox(height: 24),
@@ -207,20 +276,22 @@ class _LoginScreenState extends State<LoginScreen> {
                             TextField(
                               controller: _emailController,
                               keyboardType: TextInputType.emailAddress,
+                              style: TextStyle(color: theme.textTheme.bodyLarge?.color),
                               decoration: InputDecoration(
-                                prefixIcon: const Icon(Icons.mail_outline, color: Color(0xFF64748B)),
+                                prefixIcon: Icon(Icons.mail_outline, color: theme.iconTheme.color),
                                 hintText: 'Email',
                                 filled: true,
-                                fillColor: const Color(0xFFF1F5F9),
+                                fillColor: theme.inputDecorationTheme.fillColor,
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide.none,
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: Color(0xFF0080FF), width: 1.5),
+                                  borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                                hintStyle: theme.inputDecorationTheme.hintStyle,
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -229,24 +300,26 @@ class _LoginScreenState extends State<LoginScreen> {
                             TextField(
                               controller: _passwordController,
                               obscureText: !_isPasswordVisible,
+                              style: TextStyle(color: theme.textTheme.bodyLarge?.color),
                               decoration: InputDecoration(
-                                prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF64748B)),
+                                prefixIcon: Icon(Icons.lock_outline, color: theme.iconTheme.color),
                                 suffixIcon: IconButton(
-                                  icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off, color: const Color(0xFF64748B)),
+                                  icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off, color: theme.iconTheme.color),
                                   onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
                                 ),
                                 hintText: 'Password',
                                 filled: true,
-                                fillColor: const Color(0xFFF1F5F9),
+                                fillColor: theme.inputDecorationTheme.fillColor,
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide.none,
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: Color(0xFF0080FF), width: 1.5),
+                                  borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                                hintStyle: theme.inputDecorationTheme.hintStyle,
                               ),
                             ),
 
@@ -256,7 +329,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 onPressed: () {
                                    Navigator.push(context, SlideUpRoute(page: const ForgotPasswordScreen()));
                                 },
-                                child: const Text('Forgot Password?', style: TextStyle(color: Color(0xFF0080FF), fontSize: 12, fontWeight: FontWeight.bold)),
+                                child: Text('Forgot Password?', style: TextStyle(color: theme.colorScheme.primary, fontSize: 12, fontWeight: FontWeight.bold)),
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -268,7 +341,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: ElevatedButton(
                                 onPressed: authService.isLoading ? null : _handleLogin,
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0080FF),
+                                  backgroundColor: theme.colorScheme.primary,
                                   foregroundColor: Colors.white,
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   elevation: 2,
@@ -286,15 +359,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                   padding: const EdgeInsets.all(12),
                                   width: double.infinity,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFFEF2F2),
+                                    color: theme.colorScheme.error.withOpacity(0.1),
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: const Color(0xFFFECACA)),
+                                    border: Border.all(color: theme.colorScheme.error.withOpacity(0.3)),
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.error_outline, size: 20, color: Color(0xFFDC2626)),
+                                      Icon(Icons.error_outline, size: 20, color: theme.colorScheme.error),
                                       const SizedBox(width: 8),
-                                      Expanded(child: Text(authService.error!, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 13))),
+                                      Expanded(child: Text(authService.error!, style: TextStyle(color: theme.colorScheme.error, fontSize: 13))),
                                     ],
                                   ),
                                 ),
@@ -304,12 +377,12 @@ class _LoginScreenState extends State<LoginScreen> {
                             
                             Row(
                               children: [
-                                Expanded(child: Divider(color: Colors.grey.shade300)),
+                                Expanded(child: Divider(color: theme.dividerColor)),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                                  child: Text('OR', style: TextStyle(color: Colors.grey.shade400, fontSize: 12)),
+                                  child: Text('OR', style: TextStyle(color: theme.textTheme.bodyMedium?.color?.withOpacity(0.5), fontSize: 12)),
                                 ),
-                                Expanded(child: Divider(color: Colors.grey.shade300)),
+                                Expanded(child: Divider(color: theme.dividerColor)),
                               ],
                             ),
                             
@@ -322,9 +395,9 @@ class _LoginScreenState extends State<LoginScreen> {
                               child: OutlinedButton.icon(
                                 onPressed: authService.isLoading ? null : _handleGoogleLogin,
                                 style: OutlinedButton.styleFrom(
-                                  side: BorderSide(color: Colors.grey.shade300),
+                                  side: BorderSide(color: theme.dividerColor),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  foregroundColor: const Color(0xFF0F172A),
+                                  foregroundColor: theme.textTheme.bodyLarge?.color,
                                 ),
                                 icon: Image.network('https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/1200px-Google_%22G%22_logo.svg.png', height: 24,
                                   errorBuilder: (context, error, stackTrace) => const Icon(Icons.g_mobiledata, size: 30, color: Colors.blue),
@@ -345,12 +418,12 @@ class _LoginScreenState extends State<LoginScreen> {
                      child: Row(
                        mainAxisAlignment: MainAxisAlignment.center,
                        children: [
-                         const Text("Don't have an account?", style: TextStyle(color: Color(0xFF64748B))),
+                         Text("Don't have an account?", style: TextStyle(color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7))),
                          TextButton(
                            onPressed: () {
                              Navigator.push(context, SlideUpRoute(page: const SignupScreen()));
                            },
-                           child: const Text('Sign Up', style: TextStyle(color: Color(0xFF0080FF), fontWeight: FontWeight.bold)),
+                           child: Text('Sign Up', style: TextStyle(color: theme.colorScheme.primary, fontWeight: FontWeight.bold)),
                          ),
                        ],
                      ),

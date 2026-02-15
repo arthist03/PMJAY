@@ -101,6 +101,14 @@ class SettingsScreen extends StatelessWidget {
                 onTap: () => _showDisclaimerDialog(context),
               ),
               _buildListTile(
+                 context,
+                 icon: Icons.no_accounts_outlined,
+                 title: 'Deactivate Account',
+                 subtitle: 'Temporarily disable your account',
+                 theme: theme,
+                 onTap: () => _showDeactivationDialog(context, auth),
+              ),
+              _buildListTile(
                 context,
                 icon: Icons.security,
                 title: 'Security Info',
@@ -378,6 +386,37 @@ class SettingsScreen extends StatelessWidget {
               );
             },
             child: const Text('Sign Out', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+  void _showDeactivationDialog(BuildContext context, AuthService auth) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Deactivate Account?'),
+        content: const Text(
+          'Your account will be disabled but your data will be kept safe. '
+          'You will be logged out immediately.\n\n'
+          'To reactivate, simply log in again with your credentials.',
+          style: TextStyle(fontSize: 14),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final success = await auth.deactivateAccount();
+              if (success && context.mounted) {
+                 Navigator.of(context).pushAndRemoveUntil(
+                   SlideUpRoute(page: const LoginScreen()),
+                   (route) => false,
+                 );
+                 CustomSnackBar.show(context, 'Account deactivated. See you soon!', isError: false);
+              }
+            },
+            child: const Text('Deactivate', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
           ),
         ],
       ),

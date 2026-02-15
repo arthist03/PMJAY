@@ -59,6 +59,7 @@ class _SignupScreenState extends State<SignupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final size = MediaQuery.of(context).size;
     final authService = Provider.of<AuthService>(context);
 
@@ -66,16 +67,16 @@ class _SignupScreenState extends State<SignupScreen> {
     final headerHeight = size.height * 0.35;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F8FF),
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Stack(
         children: [
           // Fixed Blue Header Background
           Container(
             height: headerHeight,
             width: double.infinity,
-            decoration: const BoxDecoration(
-              color: Color(0xFF0080FF),
-              borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary,
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
             ),
           ),
 
@@ -122,7 +123,7 @@ class _SignupScreenState extends State<SignupScreen> {
                           delay: const Duration(milliseconds: 400),
                           duration: const Duration(milliseconds: 800),
                           child: Text(
-                            'Join Find n Claim',
+                            'Join Find N Claim',
                             style: TextStyle(
                               fontSize: 13,
                               color: Colors.white.withOpacity(0.6),
@@ -134,14 +135,14 @@ class _SignupScreenState extends State<SignupScreen> {
                     ),
                   ),
 
-                  // White Card Content
+                  // Card Content
                   Container(
                     margin: const EdgeInsets.symmetric(horizontal: 24),
                     child: FadeInUp(
                       duration: const Duration(milliseconds: 800),
                       child: Container(
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: theme.cardTheme.color,
                           borderRadius: BorderRadius.circular(24),
                           boxShadow: [
                             BoxShadow(
@@ -155,20 +156,20 @@ class _SignupScreenState extends State<SignupScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               'Sign Up',
                               style: TextStyle(
                                 fontSize: 22,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF0F172A),
+                                color: theme.textTheme.bodyLarge?.color,
                               ),
                             ),
                             const SizedBox(height: 8),
-                            const Text(
+                            Text(
                               'Create a new account',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: Color(0xFF64748B),
+                                color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7),
                               ),
                             ),
                             const SizedBox(height: 24),
@@ -177,20 +178,22 @@ class _SignupScreenState extends State<SignupScreen> {
                             TextField(
                               controller: _nameController,
                               textCapitalization: TextCapitalization.words,
+                              style: TextStyle(color: theme.textTheme.bodyLarge?.color),
                               decoration: InputDecoration(
-                                prefixIcon: const Icon(Icons.person_outline, color: Color(0xFF64748B)),
+                                prefixIcon: Icon(Icons.person_outline, color: theme.iconTheme.color),
                                 hintText: 'Full Name',
                                 filled: true,
-                                fillColor: const Color(0xFFF1F5F9),
+                                fillColor: theme.inputDecorationTheme.fillColor,
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide.none,
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: Color(0xFF0080FF), width: 1.5),
+                                  borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                                hintStyle: theme.inputDecorationTheme.hintStyle,
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -199,20 +202,22 @@ class _SignupScreenState extends State<SignupScreen> {
                             TextField(
                               controller: _emailController,
                               keyboardType: TextInputType.emailAddress,
+                              style: TextStyle(color: theme.textTheme.bodyLarge?.color),
                               decoration: InputDecoration(
-                                prefixIcon: const Icon(Icons.mail_outline, color: Color(0xFF64748B)),
+                                prefixIcon: Icon(Icons.mail_outline, color: theme.iconTheme.color),
                                 hintText: 'Email',
                                 filled: true,
-                                fillColor: const Color(0xFFF1F5F9),
+                                fillColor: theme.inputDecorationTheme.fillColor,
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide.none,
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: Color(0xFF0080FF), width: 1.5),
+                                  borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                                hintStyle: theme.inputDecorationTheme.hintStyle,
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -221,24 +226,26 @@ class _SignupScreenState extends State<SignupScreen> {
                             TextField(
                               controller: _passwordController,
                               obscureText: !_isPasswordVisible,
+                              style: TextStyle(color: theme.textTheme.bodyLarge?.color),
                               decoration: InputDecoration(
-                                prefixIcon: const Icon(Icons.lock_outline, color: Color(0xFF64748B)),
+                                prefixIcon: Icon(Icons.lock_outline, color: theme.iconTheme.color),
                                 suffixIcon: IconButton(
-                                  icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off, color: const Color(0xFF64748B)),
+                                  icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off, color: theme.iconTheme.color),
                                   onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
                                 ),
                                 hintText: 'Password (Min 8 chars)',
                                 filled: true,
-                                fillColor: const Color(0xFFF1F5F9),
+                                fillColor: theme.inputDecorationTheme.fillColor,
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide.none,
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: Color(0xFF0080FF), width: 1.5),
+                                  borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                                hintStyle: theme.inputDecorationTheme.hintStyle,
                               ),
                             ),
                             const SizedBox(height: 16),
@@ -247,20 +254,22 @@ class _SignupScreenState extends State<SignupScreen> {
                             TextField(
                               controller: _confirmPasswordController,
                               obscureText: !_isPasswordVisible,
+                              style: TextStyle(color: theme.textTheme.bodyLarge?.color),
                               decoration: InputDecoration(
-                                prefixIcon: const Icon(Icons.lock_reset, color: Color(0xFF64748B)),
+                                prefixIcon: Icon(Icons.lock_reset, color: theme.iconTheme.color),
                                 hintText: 'Confirm Password',
                                 filled: true,
-                                fillColor: const Color(0xFFF1F5F9),
+                                fillColor: theme.inputDecorationTheme.fillColor,
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
                                   borderSide: BorderSide.none,
                                 ),
                                 focusedBorder: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(12),
-                                  borderSide: const BorderSide(color: Color(0xFF0080FF), width: 1.5),
+                                  borderSide: BorderSide(color: theme.colorScheme.primary, width: 1.5),
                                 ),
                                 contentPadding: const EdgeInsets.symmetric(vertical: 16),
+                                hintStyle: theme.inputDecorationTheme.hintStyle,
                               ),
                             ),
 
@@ -273,7 +282,7 @@ class _SignupScreenState extends State<SignupScreen> {
                               child: ElevatedButton(
                                 onPressed: authService.isLoading ? null : _handleSignup,
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF0080FF),
+                                  backgroundColor: theme.colorScheme.primary,
                                   foregroundColor: Colors.white,
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   elevation: 2,
@@ -291,15 +300,15 @@ class _SignupScreenState extends State<SignupScreen> {
                                   padding: const EdgeInsets.all(12),
                                   width: double.infinity,
                                   decoration: BoxDecoration(
-                                    color: const Color(0xFFFEF2F2),
+                                    color: theme.colorScheme.error.withOpacity(0.1),
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: const Color(0xFFFECACA)),
+                                    border: Border.all(color: theme.colorScheme.error.withOpacity(0.3)),
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.error_outline, size: 20, color: Color(0xFFDC2626)),
+                                      Icon(Icons.error_outline, size: 20, color: theme.colorScheme.error),
                                       const SizedBox(width: 8),
-                                      Expanded(child: Text(authService.error!, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 13))),
+                                      Expanded(child: Text(authService.error!, style: TextStyle(color: theme.colorScheme.error, fontSize: 13))),
                                     ],
                                   ),
                                 ),
@@ -318,12 +327,12 @@ class _SignupScreenState extends State<SignupScreen> {
                      child: Row(
                        mainAxisAlignment: MainAxisAlignment.center,
                        children: [
-                         const Text("Already have an account?", style: TextStyle(color: Color(0xFF64748B))),
+                         Text("Already have an account?", style: TextStyle(color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7))),
                          TextButton(
                            onPressed: () {
                              Navigator.pop(context); // Back to Login
                            },
-                           child: const Text('Sign In', style: TextStyle(color: Color(0xFF0080FF), fontWeight: FontWeight.bold)),
+                           child: Text('Sign In', style: TextStyle(color: theme.colorScheme.primary, fontWeight: FontWeight.bold)),
                          ),
                        ],
                      ),

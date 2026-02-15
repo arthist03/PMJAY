@@ -5,6 +5,8 @@ import 'package:animate_do/animate_do.dart';
 import '../models/medical_package.dart';
 import '../utils/animations.dart';
 import '../widgets/custom_snackbar.dart';
+import 'package:provider/provider.dart';
+import '../services/data_service.dart';
 
 class DetailScreen extends StatelessWidget {
   final MedicalPackage package;
@@ -58,6 +60,25 @@ ${package.claimDocument}
         backgroundColor: theme.appBarTheme.backgroundColor,
         foregroundColor: theme.appBarTheme.foregroundColor,
         actions: [
+          Consumer<DataService>(
+            builder: (context, dataService, _) {
+              final isFav = dataService.isFavorite(package.packageCode);
+              return IconButton(
+                icon: Icon(
+                  isFav ? Icons.favorite : Icons.favorite_border,
+                  color: isFav ? Colors.red : null,
+                ),
+                tooltip: isFav ? 'Remove from favorites' : 'Add to favorites',
+                onPressed: () {
+                  dataService.toggleFavorite(package.packageCode);
+                  CustomSnackBar.show(
+                    context, 
+                    isFav ? 'Removed from favorites' : 'Added to favorites'
+                  );
+                },
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.copy),
             tooltip: 'Copy details',

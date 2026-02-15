@@ -20,6 +20,21 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final TextEditingController _experienceController = TextEditingController();
   final TextEditingController _medicalCollegeController = TextEditingController();
   final TextEditingController _specialityController = TextEditingController();
+  final TextEditingController _cityController = TextEditingController();
+
+  String? _selectedGender;
+  String? _selectedState;
+
+  final List<String> _indianStates = [
+    'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh', 
+    'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jharkhand', 'Karnataka', 
+    'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram', 
+    'Nagaland', 'Odisha', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 
+    'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal', 
+    'Delhi', 'Jammu & Kashmir', 'Ladakh', 'Chandigarh', 'Puducherry', 
+    'Andaman & Nicobar Islands', 'Lakshadweep', 'Dadra & Nagar Haveli and Daman & Diu', 
+    'Other'
+  ];
 
   @override
   void initState() {
@@ -28,10 +43,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _nameController.text = auth.userName ?? '';
     _departmentController.text = auth.userDepartment ?? '';
     _positionController.text = auth.userPosition ?? '';
-    // Experience is not stored in AuthService explicitly as a property getter in the snippet I saw, 
-    // but likely in Firestore. If unavailable, leave empty or check if I missed a getter.
     _medicalCollegeController.text = auth.userMedicalCollege ?? '';
     _specialityController.text = auth.userSpeciality ?? '';
+    _cityController.text = auth.userCity ?? '';
+    _selectedGender = auth.userGender;
+    _selectedState = auth.userState;
+
+    // Default to 'Other' if state is not in list (though list covers most)
+    if (_selectedState != null && !_indianStates.contains(_selectedState)) {
+       if (!_indianStates.contains('Other')) _indianStates.add('Other');
+       _selectedState = 'Other'; 
+    }
   }
 
   @override
@@ -42,6 +64,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _experienceController.dispose();
     _medicalCollegeController.dispose();
     _specialityController.dispose();
+    _cityController.dispose();
     super.dispose();
   }
 
@@ -55,6 +78,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         yearsOfExperience: _experienceController.text.trim(),
         medicalCollege: _medicalCollegeController.text.trim(),
         speciality: _specialityController.text.trim(),
+        city: _cityController.text.trim(),
+        state: _selectedState ?? 'Other',
+        gender: _selectedGender ?? 'Other',
       );
 
       if (success) {
@@ -106,6 +132,46 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                
                _buildLabel('Speciality', theme),
                _buildTextField(_specialityController, 'e.g. Orthopedics', Icons.medical_services, theme),
+               const SizedBox(height: 16),
+
+               _buildLabel('Gender', theme),
+               DropdownButtonFormField<String>(
+                 value: _selectedGender,
+                 decoration: InputDecoration(
+                   hintText: 'Select Gender',
+                   prefixIcon: Icon(Icons.people, color: theme.iconTheme.color),
+                   filled: true,
+                   fillColor: theme.inputDecorationTheme.fillColor,
+                   border: theme.inputDecorationTheme.border,
+                   enabledBorder: theme.inputDecorationTheme.enabledBorder,
+                   focusedBorder: theme.inputDecorationTheme.focusedBorder,
+                 ),
+                 items: ['Male', 'Female', 'Other'].map((g) => DropdownMenuItem(value: g, child: Text(g))).toList(),
+                 onChanged: (val) => setState(() => _selectedGender = val),
+                 validator: (val) => val == null ? 'Required' : null,
+               ),
+               const SizedBox(height: 16),
+
+               _buildLabel('City / District', theme),
+               _buildTextField(_cityController, 'Enter City', Icons.location_city, theme),
+               const SizedBox(height: 16),
+
+               _buildLabel('State', theme),
+               DropdownButtonFormField<String>(
+                 value: _selectedState,
+                 decoration: InputDecoration(
+                   hintText: 'Select State',
+                   prefixIcon: Icon(Icons.map, color: theme.iconTheme.color),
+                   filled: true,
+                   fillColor: theme.inputDecorationTheme.fillColor,
+                   border: theme.inputDecorationTheme.border,
+                   enabledBorder: theme.inputDecorationTheme.enabledBorder,
+                   focusedBorder: theme.inputDecorationTheme.focusedBorder,
+                 ),
+                 items: _indianStates.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                 onChanged: (val) => setState(() => _selectedState = val),
+                 validator: (val) => val == null ? 'Required' : null,
+               ),
                const SizedBox(height: 16),
 
                _buildLabel('Years of Experience', theme),

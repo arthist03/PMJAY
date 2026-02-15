@@ -347,6 +347,10 @@ class _HomeScreenState extends State<HomeScreen> {
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
+          _buildIconTab(context, Icons.history, 'frequent', 'Frequently Seen', dataService, theme),
+          const SizedBox(width: 12),
+          _buildIconTab(context, Icons.favorite, 'favorites', 'Favorites', dataService, theme),
+          const SizedBox(width: 12),
           _buildTab(context, 'Standard Packages', 'packages', dataService, theme),
           const SizedBox(width: 12),
           _buildTab(context, 'Robotic Surgeries', 'robotic', dataService, theme),
@@ -355,6 +359,36 @@ class _HomeScreenState extends State<HomeScreen> {
             _buildTab(context, 'My Uploads', 'uploaded', dataService, theme),
           ]
         ],
+      ),
+    );
+  }
+
+  Widget _buildIconTab(BuildContext context, IconData icon, String value, String tooltip, DataService ds, ThemeData theme) {
+    final isSelected = ds.currentDataset == value;
+    final primary = theme.colorScheme.primary;
+
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: () => ds.loadDataset(value),
+        borderRadius: BorderRadius.circular(30),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          decoration: BoxDecoration(
+            color: isSelected ? primary : theme.cardTheme.color,
+            borderRadius: BorderRadius.circular(30),
+            border: Border.all(color: isSelected ? primary : theme.dividerColor.withOpacity(0.5)),
+            boxShadow: isSelected ? [
+              BoxShadow(color: primary.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 2))
+            ] : [],
+          ),
+          child: Icon(
+            icon,
+            color: isSelected ? Colors.white : theme.colorScheme.onBackground.withOpacity(0.6),
+            size: 20,
+          ),
+        ),
       ),
     );
   }
@@ -407,9 +441,9 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             _buildStat('Total', dataService.filteredRows, theme),
             Container(width: 1, height: 40, color: theme.dividerColor),
-            _buildStat('Specialities', dataService.uniqueSpecialities.length, theme),
+            _buildStat('Specialities', dataService.displayedSpecialityCount, theme),
             Container(width: 1, height: 40, color: theme.dividerColor),
-            _buildStat('Categories', dataService.uniqueCategories.length, theme),
+            _buildStat('Categories', dataService.displayedCategoryCount, theme),
           ],
         ),
       ),
@@ -420,6 +454,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return Column(
       children: [
         TweenAnimationBuilder<int>(
+          key: ValueKey(value), // Ensure animation runs when value changes
           tween: IntTween(begin: 0, end: value),
           duration: const Duration(milliseconds: 1500),
           curve: Curves.easeOutExpo,
@@ -582,6 +617,8 @@ class _HomeScreenState extends State<HomeScreen> {
         child: InkWell(
           borderRadius: BorderRadius.circular(20),
           onTap: () {
+            // Increment view count
+            context.read<DataService>().incrementViewCount(pkg.packageCode);
             Navigator.push(context, SlideUpRoute(page: DetailScreen(package: pkg)));
           },
           child: Padding(

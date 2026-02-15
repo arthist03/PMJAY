@@ -47,7 +47,7 @@ const Login = () => {
         <div className="login-header">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '1rem', marginBottom: '1rem' }}>
             {/* 1. App Icon */}
-            <img src="/icon.png" alt="App Logo" style={{ width: 48, height: 48, objectFit: 'contain', borderRadius: 10 }} />
+            <img src={`${import.meta.env.BASE_URL}icon.png`} alt="App Logo" style={{ width: 48, height: 48, objectFit: 'contain', borderRadius: 10 }} />
 
             {/* 2. Text */}
             <div>
@@ -57,7 +57,7 @@ const Login = () => {
 
             {/* 3. AIIMS Logo */}
             <img
-              src="/aiims_logo.png"
+              src={`${import.meta.env.BASE_URL}aiims_logo.png`}
               alt="AIIMS Logo"
               style={{ width: 48, height: 48, objectFit: 'contain', borderRadius: 24 }}
               onError={(e) => { e.target.style.display = 'none'; }}

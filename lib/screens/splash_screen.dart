@@ -183,7 +183,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               child: FadeTransition(
                 opacity: _textFadeAnimation,
                 child: const Text(
-                  'Find n Claim',
+                  'Find N Claim',
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,

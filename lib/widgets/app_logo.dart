@@ -8,7 +8,7 @@ class AppLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(size * 0.2),
+      borderRadius: BorderRadius.circular(size * 0.3),
       child: SizedBox(
         width: size,
         height: size,
