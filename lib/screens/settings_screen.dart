@@ -6,6 +6,8 @@ import 'auth/login_screen.dart';
 import '../utils/page_transitions.dart';
 import 'edit_profile_screen.dart';
 import '../widgets/custom_snackbar.dart';
+import '../services/update_service.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -75,14 +77,52 @@ class SettingsScreen extends StatelessWidget {
 
               // 4. About
               _buildSectionHeader('About', theme),
-              _buildListTile(
-                context,
-                icon: Icons.info_outline,
-                title: 'App Version',
-                subtitle: 'Find N Claim v0.0.1',
-                theme: theme,
-                onTap: null, // Static
-              ),
+                FutureBuilder<PackageInfo>(
+                  future: PackageInfo.fromPlatform(),
+                  builder: (context, snapshot) {
+                    final version = snapshot.data?.version ?? '...';
+                    return _buildListTile(
+                      context,
+                      icon: Icons.info_outline,
+                      title: 'App Version',
+                      subtitle: 'Find N Claim v$version (Tap to check)',
+                      theme: theme,
+                      onTap: () async {
+                        CustomSnackBar.show(context, 'Checking for updates...', isError: false);
+                        try {
+                          final info = await UpdateService.checkForUpdate();
+                          if (context.mounted) {
+                            if (info != null) {
+                              showDialog(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Update Available'),
+                                  content: Text('Version ${info['latestVersion']} is available.\n\n${info['releaseNotes']}'),
+                                  actions: [
+                                    TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                    ElevatedButton(
+                                      onPressed: () {
+                                        Navigator.pop(ctx);
+                                        UpdateService.launchUpdateUrl(info['apkUrl']);
+                                      },
+                                      child: const Text('Update'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            } else {
+                              CustomSnackBar.show(context, 'App is up to date', isError: false);
+                            }
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            CustomSnackBar.show(context, 'Update check failed: $e', isError: true);
+                          }
+                        }
+                      },
+                    );
+                  }
+                ),
                _buildListTile(
                 context,
                 icon: Icons.gavel_outlined,

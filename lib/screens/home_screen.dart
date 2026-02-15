@@ -38,6 +38,7 @@ class _HomeScreenState extends State<HomeScreen> {
       // Check for updates first
       final updateInfo = await UpdateService.checkForUpdate();
       if (updateInfo != null && mounted) {
+        setState(() => _updateInfo = updateInfo);
         _showUpdateDialog(updateInfo);
       }
 
@@ -108,7 +109,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ElevatedButton(
               onPressed: () {
                  if (!forceUpdate) Navigator.pop(ctx);
-                 UpdateService.downloadAndInstall(context, updateInfo['apkUrl'], updateInfo['latestVersion']);
+                 UpdateService.launchUpdateUrl(updateInfo['apkUrl']);
               },
               child: const Text('Update Now'),
             ),
@@ -119,6 +120,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Timer? _debounce;
+  Map<String, dynamic>? _updateInfo; // Store update info for banner
 
   @override
   void dispose() {
@@ -147,6 +149,11 @@ class _HomeScreenState extends State<HomeScreen> {
           return RefreshIndicator(
             onRefresh: () async {
               await dataService.loadDataset(dataService.currentDataset);
+              // Re-check for updates on pull-to-refresh
+              final info = await UpdateService.checkForUpdate();
+              if (mounted && info != null) {
+                setState(() => _updateInfo = info);
+              }
             },
             color: theme.colorScheme.primary,
             backgroundColor: theme.cardColor,
@@ -154,6 +161,10 @@ class _HomeScreenState extends State<HomeScreen> {
               controller: _scrollController,
               slivers: [
                 _buildModernAppBar(context, theme, isDark),
+                if (_updateInfo != null && _updateInfo!['forceUpdate'] == false)
+                   SliverToBoxAdapter(
+                     child: _buildUpdateBanner(theme),
+                   ),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -467,6 +478,94 @@ class _HomeScreenState extends State<HomeScreen> {
             fontWeight: FontWeight.w600,
             fontSize: 14,
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUpdateBanner(ThemeData theme) {
+    return FadeInDown(
+      duration: const Duration(milliseconds: 600),
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Colors.orange.shade50, Colors.orange.shade100],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.orange.shade200),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.orange.withOpacity(0.1),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            )
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.orange.withOpacity(0.2),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Icon(Icons.system_update, color: Colors.deepOrange),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Text(
+                        'Update Available',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: Colors.deepOrange,
+                          fontSize: 16,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: Colors.deepOrange,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'v${_updateInfo!['latestVersion']}',
+                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Get the latest features & fixes.',
+                    style: TextStyle(color: Colors.deepOrange.shade800, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                UpdateService.launchUpdateUrl(_updateInfo!['apkUrl']);
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.deepOrange,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              ),
+              child: const Text('Update'),
+            ),
+          ],
         ),
       ),
     );

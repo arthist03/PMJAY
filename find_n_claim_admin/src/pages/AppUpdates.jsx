@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { UploadCloud, Save, Smartphone, AlertTriangle, CheckCircle, FileUp, Info, ShieldAlert, History, Box } from 'lucide-react';
+import { UploadCloud, Save, Smartphone, AlertTriangle, CheckCircle, FileUp, Info, ShieldAlert, History, Box, Link } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { db, storage } from '../firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -59,6 +59,10 @@ const AppUpdates = () => {
         e.preventDefault();
         if (!config.android_version) {
             toast.error('Version number is required');
+            return;
+        }
+        if (!selectedFile && !config.apk_url) {
+            toast.error('Please upload an APK or enter an update URL');
             return;
         }
 
@@ -134,7 +138,7 @@ const AppUpdates = () => {
                         <div className="header-content">
                             <div>
                                 <h1 className="page-title">App Deployment</h1>
-                                <p className="page-subtitle">Manage Android versions and OTA updates</p>
+                                <p className="page-subtitle">Manage APP versions and OTA updates</p>
                             </div>
                             <div className="current-badge">
                                 <span className="label">Live Version</span>
@@ -174,6 +178,20 @@ const AppUpdates = () => {
                                         <small className="hint">Must be higher than the previous version.</small>
                                     </div>
 
+                                    <div className="form-group">
+                                        <label>Update URL (Optional if uploading APK)</label>
+                                        <div className="input-wrapper">
+                                            <Link size={18} className="input-icon" />
+                                            <input
+                                                type="url"
+                                                value={config.apk_url}
+                                                onChange={(e) => setConfig({ ...config, apk_url: e.target.value })}
+                                                placeholder="https://play.google.com/store/apps/details?id=..."
+                                                className="input-field with-icon"
+                                            />
+                                        </div>
+                                    </div>
+
                                     <div className="form-group checkbox-section">
                                         <label className={`checkbox-card ${config.force_update ? 'checked' : ''}`}>
                                             <input
@@ -204,7 +222,7 @@ const AppUpdates = () => {
                                 </div>
 
                                 <div className="form-group">
-                                    <label>APK File</label>
+                                    <label>APK File (Optional)</label>
                                     <div className={`upload-zone ${selectedFile ? 'has-file' : ''}`}>
                                         <input
                                             type="file"
@@ -281,7 +299,7 @@ const AppUpdates = () => {
                                 </div>
                                 {config.apk_url && (
                                     <a href={config.apk_url} target="_blank" rel="noreferrer" className="download-link">
-                                        <CheckCircle size={16} /> Download Active APK
+                                        <Link size={16} /> Open Update Link
                                     </a>
                                 )}
                             </div>

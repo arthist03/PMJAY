@@ -50,6 +50,12 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // App Configuration (Updates)
+    match /app_config/{configId} {
+      allow read: if true; // Allow anyone to check for updates
+      allow write: if isAdmin(); // Only admins can deploy new versions
+    }
+
     // Feedback Collection
     match /feedback/{feedbackId} {
       allow create: if isSignedIn();

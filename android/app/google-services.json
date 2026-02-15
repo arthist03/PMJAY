@@ -29,6 +29,13 @@
             {
               "client_id": "75260101878-96smc4vhrh1p8hhvbe5h1lk00r9bs1ji.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "75260101878-hmt80ftdabg3o5hjithr03bmp2fg3v0l.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.maaYojanaTracker"
+              }
             }
           ]
         }
@@ -58,6 +65,13 @@
             {
               "client_id": "75260101878-96smc4vhrh1p8hhvbe5h1lk00r9bs1ji.apps.googleusercontent.com",
               "client_type": 3
+            },
+            {
+              "client_id": "75260101878-hmt80ftdabg3o5hjithr03bmp2fg3v0l.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.example.maaYojanaTracker"
+              }
             }
           ]
         }

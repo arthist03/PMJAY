@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../services/auth_service.dart';
+import '../services/update_service.dart';
+import 'update_screen.dart';
 import 'home_screen.dart';
 import 'auth/onboarding_screen.dart';
 import 'disclaimer_screen.dart';
@@ -78,8 +80,31 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   }
 
   Future<void> _navigate() async {
-    // 1. Minimum wait for animation is handled by the listener, but we ensure at least some time has passed if logic is fast.
-    // actually _navigate is called on animation complete, so we are good on time.
+    // 0. Check for Updates immediately
+    try {
+      final updateInfo = await UpdateService.checkForUpdate();
+      if (updateInfo != null && mounted) {
+        // Show Blocking Update Screen
+        // We use push (not replacement) so we can "await" the result if they skip.
+        // If forceUpdate is true, they can't pop, so they never pass this line.
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => UpdateScreen(
+              latestVersion: updateInfo['latestVersion'],
+              releaseNotes: updateInfo['releaseNotes'],
+              apkUrl: updateInfo['apkUrl'],
+              forceUpdate: updateInfo['forceUpdate'],
+            ),
+          ),
+        );
+        // If we reach here, it means user skipped (forceUpdate was false)
+      }
+    } catch (e) {
+      debugPrint('Splash Update Check Error: $e');
+      // Fallthrough to normal flow
+    }
+
+    if (!mounted) return;
 
     final authService = Provider.of<AuthService>(context, listen: false);
     final prefs = await SharedPreferences.getInstance();
@@ -104,8 +129,6 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     try {
       await authService.loadUserProfile();
     } catch (e) {
-      // If error loading profile, safe to go to login or maybe home with error? 
-      // User request: "If there's a Firebase error during loading, just navigate to LoginScreen."
       if (mounted) {
         authService.signOut(); // Ensure clean state
         Navigator.of(context).pushReplacement(

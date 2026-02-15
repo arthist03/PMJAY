@@ -11,7 +11,15 @@ plugins {
 android {
     namespace = "com.example.maa_yojana_tracker"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = "25.1.8937393"
+    ndkVersion = "26.1.10909125"
+
+    configurations.all {
+        resolutionStrategy {
+            force 'androidx.browser:browser:1.8.0'
+            force 'androidx.core:core:1.13.1'
+            force 'androidx.core:core-ktx:1.13.1'
+        }
+    }
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
