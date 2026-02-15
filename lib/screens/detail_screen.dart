@@ -137,14 +137,30 @@ ${package.claimDocument}
             tag: 'code_${package.packageCode}', // Must match tag in HomeScreen
             child: Material(
               color: Colors.transparent,
-              child: Text(
-                package.packageCode,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.primary,
-                  fontFamily: 'monospace',
-                ),
+              child: Row(
+                children: [
+                  Text(
+                    package.packageCode,
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.primary,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    icon: const Icon(Icons.copy, size: 18),
+                    color: theme.colorScheme.primary.withOpacity(0.6),
+                    tooltip: 'Copy Code',
+                    onPressed: () {
+                      Clipboard.setData(ClipboardData(text: package.packageCode));
+                      CustomSnackBar.show(context, 'Package code copied');
+                    },
+                    constraints: const BoxConstraints(),
+                    padding: EdgeInsets.zero,
+                  ),
+                ],
               ),
             ),
           ),
@@ -259,9 +275,26 @@ ${package.claimDocument}
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.textTheme.bodyLarge?.color),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                title,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.textTheme.bodyLarge?.color),
+              ),
+              IconButton(
+                icon: Icon(Icons.copy, size: 16, color: theme.disabledColor),
+                onPressed: () {
+                  if (content.trim().isNotEmpty) {
+                    Clipboard.setData(ClipboardData(text: content.trim()));
+                    CustomSnackBar.show(context, 'Documents copied');
+                  }
+                },
+                tooltip: 'Copy documents',
+                constraints: const BoxConstraints(),
+                padding: EdgeInsets.zero,
+              ),
+            ],
           ),
           const SizedBox(height: 12),
           if (content.trim().isEmpty)

@@ -116,7 +116,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
             
             double avgRating = 0;
             if (totalFeedback > 0) {
-              final totalStars = feedbacks.fold<int>(0, (sum, doc) => sum + ((doc.data() as Map<String, dynamic>)['rating'] as int? ?? 0));
+              final totalStars = feedbacks.fold<int>(0, (sum, doc) => sum + ((doc.data() as Map<String, dynamic>)['rating'] as num? ?? 0).toInt());
               avgRating = totalStars / totalFeedback;
             }
 
@@ -361,7 +361,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
                 final name = (data['fullName'] as String?)?.toLowerCase() ?? '';
                 final dept = (data['department'] as String?) ?? '';
                 final search = _feedbackSearchController.text.toLowerCase();
-                final rating = data['rating'] as int? ?? 0;
+                final rating = (data['rating'] as num? ?? 0).toInt();
 
                 final matchesSearch = name.contains(search) || dept.toLowerCase().contains(search);
                 final matchesDept = _feedbackDeptFilter == null || dept == _feedbackDeptFilter;
@@ -441,7 +441,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
   Widget _buildFeedbackCard(Map<String, dynamic> data, ThemeData theme) {
     final timestamp = (data['timestamp'] as Timestamp?)?.toDate();
     final formattedDate = timestamp != null ? DateFormat('MMM d, h:mm a').format(timestamp) : '';
-    final rating = data['rating'] as int? ?? 0;
+    final rating = (data['rating'] as num? ?? 0).toInt();
     
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -574,7 +574,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
         TextCellValue(data['role'] ?? 'user'),
         TextCellValue((data['createdAt'] as Timestamp?)?.toDate().toString() ?? ''),
         TextCellValue((data['lastLogin'] as Timestamp?)?.toDate().toString() ?? ''),
-        IntCellValue(data['loginCount'] as int? ?? 0),
+        IntCellValue((data['loginCount'] as num? ?? 0).toInt()),
       ]);
     }
 
@@ -604,7 +604,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
         TextCellValue(data['fullName'] ?? ''),
         TextCellValue(data['email'] ?? ''),
         TextCellValue(data['department'] ?? ''),
-        IntCellValue(data['rating'] as int? ?? 0),
+        IntCellValue((data['rating'] as num? ?? 0).toInt()),
         TextCellValue(data['improvementText'] ?? ''),
         TextCellValue(data['additionalFeedback'] ?? ''),
         TextCellValue((data['timestamp'] as Timestamp?)?.toDate().toString() ?? ''),

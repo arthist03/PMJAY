@@ -14,6 +14,7 @@ import 'admin/admin_dashboard.dart';
 import '../widgets/department_category_list.dart';
 import '../widgets/department_category_list.dart';
 import '../services/feedback_service.dart';
+import '../services/update_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -33,6 +34,12 @@ class _HomeScreenState extends State<HomeScreen> {
       final ds = context.read<DataService>();
       final auth = context.read<AuthService>();
       final feedbackService = FeedbackService();
+
+      // Check for updates first
+      final updateInfo = await UpdateService.checkForUpdate();
+      if (updateInfo != null && mounted) {
+        _showUpdateDialog(updateInfo);
+      }
 
       if (ds.totalRows == 0) {
         ds.loadDataset('packages');
@@ -66,11 +73,49 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
       
-      // Check for feedback trigger
+      // Check for daily feedback trigger
       if (mounted) {
         feedbackService.checkAndShowFeedback(context);
       }
     });
+  }
+
+  void _showUpdateDialog(Map<String, dynamic> updateInfo) {
+    final bool forceUpdate = updateInfo['forceUpdate'];
+    showDialog(
+      context: context,
+      barrierDismissible: !forceUpdate,
+      builder: (ctx) => WillPopScope(
+        onWillPop: () async => !forceUpdate,
+        child: AlertDialog(
+          title: const Text('Update Available'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('A new version (${updateInfo['latestVersion']}) is available.'),
+              const SizedBox(height: 8),
+              const Text('What\'s New:', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text(updateInfo['releaseNotes']),
+            ],
+          ),
+          actions: [
+            if (!forceUpdate)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Later'),
+              ),
+            ElevatedButton(
+              onPressed: () {
+                 if (!forceUpdate) Navigator.pop(ctx);
+                 UpdateService.downloadAndInstall(context, updateInfo['apkUrl'], updateInfo['latestVersion']);
+              },
+              child: const Text('Update Now'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Timer? _debounce;
@@ -220,27 +265,31 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(width: 12),
             
             // 2. Text
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Find n Claim',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800, 
-                    fontSize: 20, 
-                    color: theme.colorScheme.onBackground,
-                    letterSpacing: -0.5,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Find N Claim',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800, 
+                      fontSize: 20, 
+                      color: theme.colorScheme.onBackground,
+                      letterSpacing: -0.5,
+                    ),
                   ),
-                ),
-                Text(
-                  'Clinical Support System',
-                  style: TextStyle(
-                    fontSize: 11, 
-                    color: theme.colorScheme.onBackground.withOpacity(0.5), 
-                    fontWeight: FontWeight.w500
+                  Text(
+                    'Clinical Support System',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11, 
+                      color: theme.colorScheme.onBackground.withOpacity(0.5), 
+                      fontWeight: FontWeight.w500
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             
             const SizedBox(width: 12),
@@ -728,7 +777,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildPaginationBar(BuildContext context, DataService dataService, ThemeData theme) {
     return Container(
-       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
        decoration: BoxDecoration(
          color: theme.scaffoldBackgroundColor,
          border: Border(top: BorderSide(color: theme.dividerColor)),
@@ -736,37 +785,71 @@ class _HomeScreenState extends State<HomeScreen> {
        child: Row(
          mainAxisAlignment: MainAxisAlignment.spaceBetween,
          children: [
-           Text(
-             dataService.pageInfo,
-             style: TextStyle(fontSize: 13, color: theme.disabledColor, fontWeight: FontWeight.w500),
+           // Page Info Text - Flexible to avoid pushing other widgets
+           Flexible(
+             child: Text(
+               dataService.pageInfo,
+               style: TextStyle(fontSize: 12, color: theme.disabledColor, fontWeight: FontWeight.w500),
+               overflow: TextOverflow.ellipsis,
+             ),
            ),
+           // Controls Row
            Row(
+             mainAxisSize: MainAxisSize.min,
              children: [
+               IconButton(
+                 icon: const Icon(Icons.first_page),
+                 tooltip: 'First Page',
+                 onPressed: dataService.currentPage > 1 
+                   ? () => dataService.setPage(1) 
+                   : null,
+                 splashRadius: 20,
+                 padding: EdgeInsets.zero,
+                 constraints: const BoxConstraints(),
+               ),
+               const SizedBox(width: 12),
                IconButton(
                  icon: const Icon(Icons.chevron_left),
                  onPressed: dataService.currentPage > 1 
                    ? () => dataService.setPage(dataService.currentPage - 1) 
                    : null,
                  splashRadius: 20,
+                 padding: EdgeInsets.zero,
+                 constraints: const BoxConstraints(),
                ),
+               const SizedBox(width: 8),
                Container(
-                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                  decoration: BoxDecoration(
                    color: theme.cardTheme.color,
                    borderRadius: BorderRadius.circular(8),
                    border: Border.all(color: theme.dividerColor),
                  ),
                  child: Text(
-                   '${dataService.currentPage} / ${dataService.totalPages}',
-                   style: TextStyle(color: theme.colorScheme.onBackground, fontWeight: FontWeight.bold),
+                   '${dataService.currentPage}/${dataService.totalPages}',
+                   style: TextStyle(color: theme.colorScheme.onBackground, fontWeight: FontWeight.bold, fontSize: 13),
                  ),
                ),
+               const SizedBox(width: 8),
                IconButton(
                  icon: const Icon(Icons.chevron_right),
                  onPressed: dataService.currentPage < dataService.totalPages
                    ? () => dataService.setPage(dataService.currentPage + 1)
                    : null,
                  splashRadius: 20,
+                 padding: EdgeInsets.zero,
+                 constraints: const BoxConstraints(),
+               ),
+               const SizedBox(width: 12),
+               IconButton(
+                 icon: const Icon(Icons.last_page),
+                 tooltip: 'Last Page',
+                 onPressed: dataService.currentPage < dataService.totalPages
+                   ? () => dataService.setPage(dataService.totalPages)
+                   : null,
+                 splashRadius: 20,
+                 padding: EdgeInsets.zero,
+                 constraints: const BoxConstraints(),
                ),
              ],
            ),

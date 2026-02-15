@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, MessageSquare, Settings, LogOut, PlusSquare } from 'lucide-react';
+import { LayoutDashboard, Users, MessageSquare, Settings, LogOut, PlusSquare, Smartphone } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 import '../styles/global.css'; // Make sure styles are loaded if not already
 
@@ -11,6 +11,7 @@ const Sidebar = () => {
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { path: '/users', label: 'Users', icon: Users },
     { path: '/feedback', label: 'Feedback', icon: MessageSquare },
+    { path: '/app-updates', label: 'App Updates', icon: Smartphone },
     { path: '/settings', label: 'Settings', icon: Settings },
   ];
 

@@ -7,6 +7,7 @@ import '../../widgets/custom_snackbar.dart';
 import '../../widgets/scale_button.dart';
 import '../disclaimer_screen.dart';
 import '../home_screen.dart';
+import '../splash_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -95,11 +96,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       String finalDepartment = _selectedDepartment!;
       if (_selectedDepartment == 'Other') {
         finalDepartment = _toTitleCase(_otherDepartmentController.text.trim());
+        // Ensure we don't save "Other" if user typed it
+        if (finalDepartment.toLowerCase() == 'other') {
+           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please specify a valid department')));
+           return;
+        }
       }
 
       String finalPosition = _selectedPosition!;
       if (_selectedPosition == 'Other') {
         finalPosition = _toTitleCase(_otherPositionController.text.trim());
+        // Ensure we don't save "Other" if user typed it
+        if (finalPosition.toLowerCase() == 'other') {
+           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please specify a valid position')));
+           return;
+        }
       }
       
       final success = await authService.saveOnboardingData(
@@ -121,9 +132,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         final disclaimerAccepted = prefs.getBool('disclaimer_accepted') ?? false;
 
         if (disclaimerAccepted) {
-           Navigator.of(context).pushReplacement(SlideUpRoute(page: const HomeScreen()));
+           Navigator.of(context).pushReplacement(SlideUpRoute(page: const SplashScreen()));
         } else {
-           Navigator.of(context).pushReplacement(SlideUpRoute(page: const DisclaimerScreen()));
+           // We can also route through Splash to Disclaimer, but if we want to be safe:
+           // Actually Splash handles the disclaimer check too.
+           // So we can just go to Splash for everything.
+           Navigator.of(context).pushReplacement(SlideUpRoute(page: const SplashScreen()));
         }
 
       } else {
@@ -146,11 +160,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         backgroundColor: theme.appBarTheme.backgroundColor,
         foregroundColor: theme.appBarTheme.foregroundColor,
       ),
-      body: Center(
-        child: SingleChildScrollView(
+      body: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.start,
             children: [
                FadeInDown(
                  duration: const Duration(milliseconds: 600),
@@ -402,8 +415,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                ),
             ],
           ),
-        ),
-      ),
-    );
+        ), // SingleChildScrollView
+      ); // Scaffold
   }
 }

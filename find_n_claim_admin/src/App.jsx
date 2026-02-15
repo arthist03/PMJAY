@@ -7,6 +7,7 @@ import Dashboard from './pages/Dashboard';
 import Users from './pages/Users';
 import Feedback from './pages/Feedback';
 import Settings from './pages/Settings';
+import AppUpdates from './pages/AppUpdates';
 
 function App() {
   return (
@@ -36,6 +37,12 @@ function App() {
           <Route path="/settings" element={
             <ProtectedRoute>
               <Settings />
+            </ProtectedRoute>
+          } />
+
+          <Route path="/app-updates" element={
+            <ProtectedRoute>
+              <AppUpdates />
             </ProtectedRoute>
           } />
 

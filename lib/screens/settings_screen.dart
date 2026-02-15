@@ -38,21 +38,12 @@ class SettingsScreen extends StatelessWidget {
                 builder: (context, dataService, _) => _buildListTile(
                   context,
                   icon: Icons.upload_file,
-                  title: 'Upload Excel File',
-                  subtitle: 'Load optional dataset (.xlsx)',
+                  title: 'Manage Datasets',
+                  subtitle: dataService.hasUploadedData 
+                      ? '${dataService.uploadedFiles.length} file(s) loaded' 
+                      : 'Upload up to 3 Excel files (.xlsx)',
                   theme: theme,
-                  onTap: () async {
-                    try {
-                      await dataService.uploadExcelFile();
-                      if (context.mounted && dataService.hasUploadedData) {
-                         CustomSnackBar.show(context, 'Loaded ${dataService.uploadedData.length} rows from file.', isError: false);
-                      }
-                    } catch (e) {
-                      if (context.mounted) {
-                         CustomSnackBar.show(context, 'Upload failed: $e', isError: true);
-                      }
-                    }
-                  },
+                  onTap: () => _showUploadManagementDialog(context, dataService, theme),
                   trailing: dataService.isLoading 
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) 
                     : null,
@@ -88,7 +79,7 @@ class SettingsScreen extends StatelessWidget {
                 context,
                 icon: Icons.info_outline,
                 title: 'App Version',
-                subtitle: 'MedAssist Pro v1.0.0',
+                subtitle: 'Find N Claim v0.0.1',
                 theme: theme,
                 onTap: null, // Static
               ),
@@ -139,7 +130,10 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  // ... (keep existing methods up to _showDeactivationDialog) 
+
   Widget _buildProfileCard(BuildContext context, AuthService auth, ThemeData theme, bool isDark) {
+    // ... (keep existing)
     final initials = (auth.userName?.isNotEmpty ?? false) ? auth.userName![0].toUpperCase() : 'U';
     return Container(
       padding: const EdgeInsets.all(20),
@@ -190,6 +184,7 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Widget _buildChip(String label, ThemeData theme, bool isDark) {
+    // ... (keep existing)
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
@@ -209,6 +204,7 @@ class SettingsScreen extends StatelessWidget {
   }
 
   Widget _buildSectionHeader(String title, ThemeData theme) {
+    // ... (keep existing)
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Text(title.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.disabledColor, letterSpacing: 1.0)),
@@ -223,6 +219,7 @@ class SettingsScreen extends StatelessWidget {
     required ThemeData theme,
     Widget? trailing,
   }) {
+    // ... (keep existing)
     return ListTile(
       onTap: onTap,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -242,7 +239,112 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  void _showUploadManagementDialog(BuildContext context, DataService ds, ThemeData theme) {
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        // Use StatefulBuilder to refresh the dialog when files are added/removed
+        return StatefulBuilder(
+          builder: (context, setState) {
+            final files = ds.uploadedFiles;
+            final canAdd = files.length < 3;
+            
+            return AlertDialog(
+              title: const Text('Manage Datasets'),
+              content: SizedBox(
+                width: double.maxFinite,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (files.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 20.0),
+                        child: Text(
+                          'No files uploaded yet.\nUpload Excel (.xlsx) files to add data.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.grey),
+                        ),
+                      )
+                    else
+                      Flexible(
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: files.length,
+                          separatorBuilder: (_, __) => const Divider(),
+                          itemBuilder: (context, index) {
+                            final file = files[index];
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.description, color: Colors.green),
+                              title: Text(
+                                file.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w500),
+                              ),
+                              subtitle: Text('${file.data.length} records'),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                                tooltip: 'Remove file',
+                                onPressed: () {
+                                  ds.removeUploadedFile(file);
+                                  setState(() {});
+                                },
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    
+                    const SizedBox(height: 16),
+                    
+                    if (ds.isLoading)
+                      const LinearProgressIndicator()
+                    else
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: canAdd ? () async {
+                              try {
+                                await ds.uploadExcelFile();
+                                if (context.mounted) {
+                                  setState(() {});
+                                  CustomSnackBar.show(context, 'File uploaded successfully!', isError: false);
+                                }
+                              } catch (e) {
+                                if (context.mounted) {
+                                  CustomSnackBar.show(context, e.toString(), isError: true);
+                                }
+                              }
+                          } : null,
+                          icon: const Icon(Icons.add_circle_outline),
+                          label: Text(canAdd ? 'Add New File (${files.length}/3)' : 'Limit Reached (3/3)'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: theme.colorScheme.primary,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('Done'),
+                ),
+              ],
+            );
+          }
+        );
+      },
+    );
+  }
+
   void _showChangePasswordDialog(BuildContext context, AuthService auth) {
+    // ... (keep existing)
     final currentPassController = TextEditingController();
     final newPassController = TextEditingController();
     final confirmPassController = TextEditingController();
@@ -327,6 +429,7 @@ class SettingsScreen extends StatelessWidget {
   }
 
   void _showDisclaimerDialog(BuildContext context) {
+    // ... (keep existing)
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -350,6 +453,7 @@ class SettingsScreen extends StatelessWidget {
   }
 
   void _showSecurityDialog(BuildContext context) {
+    // ... (keep existing)
      showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -369,6 +473,7 @@ class SettingsScreen extends StatelessWidget {
   }
 
   void _showLogoutDialog(BuildContext context, AuthService auth) {
+    // ... (keep existing)
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -392,6 +497,7 @@ class SettingsScreen extends StatelessWidget {
     );
   }
   void _showDeactivationDialog(BuildContext context, AuthService auth) {
+    // ... (keep existing)
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(

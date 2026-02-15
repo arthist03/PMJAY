@@ -8,6 +8,7 @@ import 'package:excel/excel.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:string_similarity/string_similarity.dart';
 
 // Top-level function for compute
 List<MedicalPackage> parsePackages(String jsonString) {
@@ -33,6 +34,12 @@ List<MedicalPackage> parsePackages(String jsonString) {
   }
 }
 
+class UploadedFile {
+  final String name;
+  final List<MedicalPackage> data;
+  UploadedFile({required this.name, required this.data});
+}
+
 class DataService extends ChangeNotifier {
   List<MedicalPackage> _allData = [];
   List<MedicalPackage> _filteredData = [];
@@ -44,7 +51,10 @@ class DataService extends ChangeNotifier {
   int _currentPage = 1;
   int _pageSize = 25;
   bool _isLoading = false;
-  List<MedicalPackage> _uploadedData = [];
+  
+  // Changed from singular _uploadedData list to list of files
+  List<UploadedFile> _uploadedFiles = [];
+  
   int _totalRows = 0;
   int _totalPages = 0;
 
@@ -59,8 +69,18 @@ class DataService extends ChangeNotifier {
   bool get sortAscending => _sortAscending;
   Map<String, Set<String>> get activeFilters => _activeFilters;
   String get currentSearchQuery => _searchQuery;
-  List<MedicalPackage> get uploadedData => _uploadedData;
-  bool get hasUploadedData => _uploadedData.isNotEmpty;
+  
+  // Public access to files
+  List<UploadedFile> get uploadedFiles => _uploadedFiles;
+  
+  // Flattened data for display
+  List<MedicalPackage> get uploadedData {
+    return _uploadedFiles.expand((file) => file.data).toList();
+  }
+  
+  bool get hasUploadedData => _uploadedFiles.isNotEmpty;
+
+  // ... (keep existing getters)
 
   List<MedicalPackage> get currentPageData {
     if (_filteredData.isEmpty) return [];
@@ -230,6 +250,10 @@ class DataService extends ChangeNotifier {
   // --- Data Loading & Processing ---
 
   Future<void> uploadExcelFile() async {
+    if (_uploadedFiles.length >= 3) {
+      throw 'Maximum 3 files allowed. Please remove a file to add another.';
+    }
+    
     try {
       FilePickerResult? result = await FilePicker.platform.pickFiles(
         type: FileType.custom,
@@ -241,25 +265,35 @@ class DataService extends ChangeNotifier {
         notifyListeners();
 
         File file = File(result.files.single.path!);
+        String fileName = result.files.single.name;
+        
+        // Basic check for duplicate file names
+        if (_uploadedFiles.any((f) => f.name == fileName)) {
+           // Append timestamp or counter if needed, or just block
+           // For simplicity, we allow it (user might want to update), but let's append random suffix
+           fileName = '$fileName (${DateTime.now().millisecond})';
+        }
+
         var bytes = file.readAsBytesSync();
         var excel = Excel.decodeBytes(bytes);
 
-        _uploadedData.clear();
+        List<MedicalPackage> newData = [];
 
         for (var table in excel.tables.keys) {
           int rowIndex = 0;
           for (var row in excel.tables[table]!.rows) {
-            if (rowIndex == 0) { // Skip header
+            if (rowIndex == 0) { // Skip header as per request
               rowIndex++;
               continue; 
             }
             
             try {
-               // rate parsing from Excel (assuming column 3)
+               // rate parsing from Excel (assuming column 3 based on prev logic)
+               // Note: row indexing depends on excel package. usually 0-indexed.
                final rateStr = row[3]?.value?.toString() ?? '0';
                final rateNum = num.tryParse(rateStr.replaceAll(',', '')) ?? 0;
 
-               _uploadedData.add(MedicalPackage(
+               newData.add(MedicalPackage(
                 srNo: row[0]?.value?.toString() ?? '',
                 packageCode: row[1]?.value?.toString() ?? '',
                 packageName: row[2]?.value?.toString() ?? '',
@@ -267,7 +301,7 @@ class DataService extends ChangeNotifier {
                 speciality: row[4]?.value?.toString() ?? 'Unknown',
                 packageCategory: row[5]?.value?.toString() ?? 'General',
                 implant: row[6]?.value?.toString() ?? '',
-                govtReserve: '', // Assuming not in simplified excel or col index
+                govtReserve: '', 
                 packageStratification: '',
                 preAuthDocument: '',
                 claimDocument: '',
@@ -278,9 +312,11 @@ class DataService extends ChangeNotifier {
             rowIndex++;
           }
         }
+        
+        _uploadedFiles.add(UploadedFile(name: fileName, data: newData));
 
         _currentDataset = 'uploaded';
-        _processData();
+        _processData(); // This will use the getter uploadedData which combines all files
         _isLoading = false;
         notifyListeners();
       }
@@ -292,13 +328,24 @@ class DataService extends ChangeNotifier {
     }
   }
 
+  void removeUploadedFile(UploadedFile file) {
+    _uploadedFiles.remove(file);
+    if (_uploadedFiles.isEmpty && _currentDataset == 'uploaded') {
+      _filteredData = [];
+      _totalRows = 0;
+    } else {
+      _processData();
+    }
+    notifyListeners();
+  }
+
   Future<void> loadDataset(String type) async {
     _isLoading = true;
     _currentDataset = type;
     notifyListeners();
 
     if (type == 'uploaded') {
-       if (_uploadedData.isEmpty) {
+       if (!hasUploadedData) {
          _filteredData = [];
          _totalRows = 0;
        }
@@ -350,12 +397,14 @@ class DataService extends ChangeNotifier {
   void _processData() {
     List<MedicalPackage> sourceData;
     if (_currentDataset == 'uploaded') {
-      sourceData = _uploadedData;
+      sourceData = uploadedData;
     } else {
       sourceData = _allData;
     }
     
-    var filtered = sourceData.where((pkg) {
+    // Pre-calculate filter matches to avoid re-checking in the search loop
+    // minimizing the workload if filters are active
+    final preFiltered = sourceData.where((pkg) {
       // 0. Filter by Favorites if selected
       if (_currentDataset == 'favorites') {
         if (!_favoriteIds.contains(pkg.packageCode)) return false;
@@ -365,14 +414,6 @@ class DataService extends ChangeNotifier {
       if (_currentDataset == 'frequent') {
         final count = _viewCounts[pkg.packageCode] ?? 0;
         if (count < 2) return false; // Threshold: Must be seen at least 2 times
-      }
-
-      bool matchesSearch = true;
-      if (_searchQuery.isNotEmpty) {
-        final query = _searchQuery.toLowerCase();
-        matchesSearch = pkg.packageName.toLowerCase().contains(query) ||
-                        pkg.packageCode.toLowerCase().contains(query) || 
-                        pkg.speciality.toLowerCase().contains(query);
       }
 
       bool matchesFilters = true;
@@ -395,12 +436,98 @@ class DataService extends ChangeNotifier {
            }
          }
       }
-
-      return matchesSearch && matchesFilters;
+      return matchesFilters;
     }).toList();
 
-    // Sort
-    if (_currentDataset == 'frequent' && _sortColumn == null) {
+    List<MedicalPackage> filtered;
+
+    if (_searchQuery.isEmpty) {
+      filtered = preFiltered;
+    } else {
+      final query = _searchQuery.toLowerCase();
+      // Scoring list: Pair of (Package, Score)
+      // Score > 0.9: Exact/Substring match
+      // Score 0.4 - 0.9: Fuzzy match
+      // Score < 0.4: Drop
+      
+      var scoredPackages = <MapEntry<MedicalPackage, double>>[];
+
+      for (var pkg in preFiltered) {
+         double score = 0.0;
+         final nameLower = pkg.packageName.toLowerCase();
+         final codeLower = pkg.packageCode.toLowerCase();
+         final specialityLower = pkg.speciality.toLowerCase();
+
+         // 1. Strict substring match (Highest priority)
+         if (nameLower.contains(query) || codeLower.contains(query) || specialityLower.contains(query)) {
+           score = 1.0;
+           // Boost exact code matches
+           if (codeLower == query) score = 1.2;
+         } else {
+           // 2. Fuzzy match
+           // We check Similarity with Package Name and Speciality
+           // StringSimilarity.compareTwoStrings returns 0.0 to 1.0
+           double nameSim = nameLower.similarityTo(query);
+           double specSim = specialityLower.similarityTo(query);
+           
+           score = nameSim > specSim ? nameSim : specSim;
+           
+           // Penalize very short queries to avoid garbage fuzzy matches
+           if (query.length < 3) score *= 0.5;
+         }
+
+         if (score > 0.3) { // Threshold for relevance
+           scoredPackages.add(MapEntry(pkg, score));
+         }
+      }
+
+      // Sort by score descending
+      scoredPackages.sort((a, b) => b.value.compareTo(a.value));
+      
+      // --- Fallback: Token-based Fuzzy Search ---
+      // If we have no results (or very few) and the query is long enough, 
+      // try matching individual words. This helps with typos in long names 
+      // (e.g. "pancreak" vs "Excision of Pancreas").
+      if (scoredPackages.isEmpty && query.length > 3) {
+         final queryWords = query.split(RegExp(r'\s+'));
+         
+         for (var pkg in preFiltered) {
+            double maxWordScore = 0.0;
+            // Split package name and speciality into tokens
+            final pkgTokens = [
+              ...pkg.packageName.toLowerCase().split(RegExp(r'\s+')),
+              ...pkg.speciality.toLowerCase().split(RegExp(r'\s+'))
+            ];
+            
+            for (var qWord in queryWords) {
+               if (qWord.length < 3) continue; 
+               
+               for (var pToken in pkgTokens) {
+                  // Skip short tokens in package name to avoid matching "of", "in" etc randomly
+                  if (pToken.length < 3) continue; 
+
+                  final sim = StringSimilarity.compareTwoStrings(qWord, pToken);
+                  if (sim > maxWordScore) maxWordScore = sim;
+               }
+            }
+            
+            // Threshold: 0.55 allows "pancreak" (0.85) but filters noise
+            if (maxWordScore > 0.55) { 
+               // Add with a slight score penalty to ensure they rank below exact matches if mixed
+               scoredPackages.add(MapEntry(pkg, maxWordScore * 0.8)); 
+            }
+         }
+         // Re-sort with new additions
+         scoredPackages.sort((a, b) => b.value.compareTo(a.value));
+      }
+
+      filtered = scoredPackages.map((e) => e.key).toList();
+    }
+
+    // Sort (Only if not searching or if explicit sort column is set overriding relevance)
+    if (_searchQuery.isNotEmpty && _sortColumn == null) {
+       // already sorted by relevance in the search block above
+    } else if (_currentDataset == 'frequent' && _sortColumn == null) {
       // Default sort for frequent: Descending view count
       filtered.sort((a, b) {
         final countA = _viewCounts[a.packageCode] ?? 0;
@@ -427,12 +554,12 @@ class DataService extends ChangeNotifier {
     _filteredData = filtered;
     _totalRows = _filteredData.length;
     _totalPages = (_totalRows / _pageSize).ceil();
-    if (_currentPage > _totalPages && _totalPages > 0) _currentPage = _totalPages;
-    if (_currentPage < 1) _currentPage = 1;
+    if (_totalPages == 0) _currentPage = 1;
+    else if (_currentPage > _totalPages) _currentPage = _totalPages;
   }
 
   List<MedicalPackage> get _currentTabPackages {
-    if (_currentDataset == 'uploaded') return _uploadedData;
+    if (_currentDataset == 'uploaded') return uploadedData;
     
     // For favorites/frequent, we start with allData but strictly limited to the subset
     if (_currentDataset == 'favorites') {
