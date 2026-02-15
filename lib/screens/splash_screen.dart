@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../services/data_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../services/auth_service.dart';
 import 'home_screen.dart';
+import 'auth/onboarding_screen.dart';
+import 'disclaimer_screen.dart';
+import 'auth/login_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -13,90 +18,138 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
   late AnimationController _controller;
   late Animation<double> _iconScaleAnimation;
-  late Animation<double> _findOpacityAnimation;
-  late Animation<Offset> _findSlideAnimation;
-  late Animation<double> _myOpacityAnimation;
-  late Animation<Offset> _mySlideAnimation;
-  late Animation<double> _subtitleOpacityAnimation;
-  late Animation<double> _pulseAnimation;
-  late Animation<double> _exitOpacityAnimation;
-  late Animation<Offset> _exitSlideAnimation;
+  late Animation<double> _textFadeAnimation;
+  late Animation<Offset> _textSlideAnimation;
+  late Animation<double> _subtitleFadeAnimation;
+  late Animation<double> _lineWidthAnimation;
+  late Animation<double> _loadingFadeAnimation;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2000),
+      duration: const Duration(milliseconds: 2500),
     );
 
-    // Phase 1: Icon Scale (0-600ms of 2000ms -> 0.0 to 0.3)
+    // Phase 1: Icon Scales (0-500ms)
     _iconScaleAnimation = CurvedAnimation(
       parent: _controller,
-      curve: const Interval(0.0, 0.3, curve: Curves.elasticOut),
+      curve: const Interval(0.0, 0.2, curve: Curves.elasticOut),
     );
 
-    // Phase 2: "Find" Text (400-1000ms -> 0.2 to 0.5)
-    _findOpacityAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.2, 0.5, curve: Curves.easeOut)),
+    // Phase 2: "MedAssist Pro" fades in + slides up (300-900ms)
+    _textFadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.12, 0.36, curve: Curves.easeIn),
     );
-    _findSlideAnimation = Tween<Offset>(begin: const Offset(0, 0.5), end: Offset.zero).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.2, 0.5, curve: Curves.easeOut)),
+    _textSlideAnimation = Tween<Offset>(
+      begin: const Offset(0, 0.5), // Start slightly lower (relative to itself)
+      end: Offset.zero,
+    ).animate(CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.12, 0.36, curve: Curves.easeOut),
+    ));
+
+    // Phase 3: Subtitle + Line (700-1300ms)
+    _subtitleFadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.28, 0.52, curve: Curves.easeIn),
+    );
+    _lineWidthAnimation = Tween<double>(begin: 0.0, end: 80.0).animate(CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.28, 0.52, curve: Curves.easeOut),
+    ));
+
+    // Phase 4: Loading Dots (1500-2200ms)
+    _loadingFadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: const Interval(0.6, 0.88, curve: Curves.easeInOut),
     );
 
-    // Phase 2: "MY" Text (slightly delayed, 0.25 to 0.55 ?)
-    _myOpacityAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.25, 0.55, curve: Curves.easeOut)),
-    );
-    _mySlideAnimation = Tween<Offset>(begin: const Offset(0, 0.5), end: Offset.zero).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.25, 0.55, curve: Curves.easeOut)),
-    );
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        _navigate();
+      }
+    });
 
-    // Phase 3: Subtitle (800-1400ms -> 0.4 to 0.7)
-    _subtitleOpacityAnimation = Tween<double>(begin: 0.0, end: 0.5).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.4, 0.7, curve: Curves.easeIn)),
-    );
-
-    // Phase 4: Pulse (1200-1800ms -> 0.6 to 0.9) - We'll use this for a subtle scale up/down loop or just one ping
-    _pulseAnimation = Tween<double>(begin: 1.0, end: 1.1).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.6, 0.9, curve: Curves.easeInOut)),
-    );
-
-    // Phase 5: Exit (1800-2000ms -> 0.9 to 1.0)
-    // Actually we will handle exit transition in navigation, but let's animate out slightly
-    _exitOpacityAnimation = Tween<double>(begin: 1.0, end: 0.0).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.9, 1.0, curve: Curves.easeIn)),
-    );
-    _exitSlideAnimation = Tween<Offset>(begin: Offset.zero, end: const Offset(0, -0.1)).animate(
-      CurvedAnimation(parent: _controller, curve: const Interval(0.9, 1.0, curve: Curves.easeIn)),
-    );
-
-    _startApp();
+    _controller.forward();
   }
 
-  Future<void> _startApp() async {
-    // 1. Start Animation
-    _controller.forward();
+  Future<void> _navigate() async {
+    // 1. Minimum wait for animation is handled by the listener, but we ensure at least some time has passed if logic is fast.
+    // actually _navigate is called on animation complete, so we are good on time.
 
-    // 2. Preload Data
-    final dataService = context.read<DataService>();
-    final dataFuture = dataService.loadDataset('packages');
+    final authService = Provider.of<AuthService>(context, listen: false);
+    final prefs = await SharedPreferences.getInstance();
 
-    // 3. Wait for both (min 2 seconds for animation, plus data loading)
-    await Future.wait([
-      Future.delayed(const Duration(milliseconds: 2200)), // slightly longer than animation
-      dataFuture,
-    ]);
+    // 2. Check if user is logged in
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          PageRouteBuilder(
+            pageBuilder: (_, __, ___) => const LoginScreen(),
+            transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+            transitionDuration: const Duration(milliseconds: 800),
+          ),
+        );
+      }
+      return;
+    }
+
+    // 3. Load Profile to check onboarding status
+    try {
+      await authService.loadUserProfile();
+    } catch (e) {
+      // If error loading profile, safe to go to login or maybe home with error? 
+      // User request: "If there's a Firebase error during loading, just navigate to LoginScreen."
+      if (mounted) {
+        authService.signOut(); // Ensure clean state
+        Navigator.of(context).pushReplacement(
+             PageRouteBuilder(
+            pageBuilder: (_, __, ___) => const LoginScreen(),
+            transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+            transitionDuration: const Duration(milliseconds: 800),
+          ),
+        );
+      }
+      return;
+    }
 
     if (!mounted) return;
 
-    // 4. Navigate
+    // 4. Check Onboarding
+    if (!authService.isOnboarded) {
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder(
+          pageBuilder: (_, __, ___) => const OnboardingScreen(),
+          transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+          transitionDuration: const Duration(milliseconds: 800),
+        ),
+      );
+      return;
+    }
+
+    // 5. Check Disclaimer
+    final disclaimerAccepted = prefs.getBool('disclaimer_accepted') ?? false;
+    if (!disclaimerAccepted) {
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder(
+          pageBuilder: (_, __, ___) => const DisclaimerScreen(),
+          transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+          transitionDuration: const Duration(milliseconds: 800),
+        ),
+      );
+      return;
+    }
+
+    // 6. All clear -> Home
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => const HomeScreen(),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(opacity: animation, child: child);
-        },
+        pageBuilder: (_, __, ___) => const HomeScreen(),
+        transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
         transitionDuration: const Duration(milliseconds: 800),
       ),
     );
@@ -111,129 +164,142 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0D9488), Color(0xFF0F766E)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-          ),
-        ),
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, child) {
-            return FadeTransition(
-              opacity: _exitOpacityAnimation,
-              child: SlideTransition(
-                position: _exitSlideAnimation,
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      // Icon Layer
-                      ScaleTransition(
-                        scale: _iconScaleAnimation,
-                        child: Transform.scale(
-                          scale: _pulseAnimation.value,
-                          child: Container(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.white.withOpacity(0.2 * _findOpacityAnimation.value),
-                                    blurRadius: 20,
-                                    spreadRadius: 5,
-                                  )
-                              ]
-                            ),
-                            child: const Icon(
-                              Icons.search,
-                              size: 100,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      
-                      // Text Layer
-                      Column(
-                        children: [
-                          FadeTransition(
-                            opacity: _findOpacityAnimation,
-                            child: SlideTransition(
-                              position: _findSlideAnimation,
-                              child: const Text(
-                                'Find',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 28,
-                                  fontWeight: FontWeight.w300,
-                                  fontFamily: 'Roboto',
-                                  height: 1.0,
-                                ),
-                              ),
-                            ),
-                          ),
-                          FadeTransition(
-                            opacity: _myOpacityAnimation,
-                            child: SlideTransition(
-                              position: _mySlideAnimation,
-                              child: const Text(
-                                'MY',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 48,
-                                  fontWeight: FontWeight.w900,
-                                  fontFamily: 'Roboto',
-                                  height: 1.0,
-                                  letterSpacing: 2.0,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      
-                      // Subtitle Layer
-                      FadeTransition(
-                        opacity: _subtitleOpacityAnimation,
-                        child: const Text(
-                          'Medical Packages • Yojana',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.normal,
-                            letterSpacing: 1.0,
-                          ),
-                        ),
-                      ),
-                      
-                      const SizedBox(height: 60),
-                      
-                      // Loading Indicator (only visible in later stages if needed, or constant)
-                      // Prompt asked for a small loading dots animation or progress bar in Phase 4.
-                      // Let's just create a custom simple one or use LinearProgressIndicator
-                      Opacity(
-                        opacity: (_controller.value > 0.6 && _controller.value < 0.9) ? 1.0 : 0.0,
-                        child: SizedBox(
-                          width: 40,
-                          height: 40,
-                          child: CircularProgressIndicator(
-                            color: Colors.white.withOpacity(0.5),
-                            strokeWidth: 2,
-                          ),
-                        ),
-                      ),
-                    ],
+      backgroundColor: const Color(0xFF0080FF), // Premium Blue
+      body: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // Phase 1: Icon
+            ScaleTransition(
+              scale: _iconScaleAnimation,
+              child: const Icon(
+                Icons.local_hospital,
+                size: 80,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 24),
+            
+            // Phase 2: App Name
+            SlideTransition(
+              position: _textSlideAnimation,
+              child: FadeTransition(
+                opacity: _textFadeAnimation,
+                child: const Text(
+                  'Find n Claim',
+                  style: TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    letterSpacing: 1.2,
                   ),
                 ),
               ),
-            );
-          },
+            ),
+            const SizedBox(height: 16),
+
+            // Phase 3: Subtitle & Line
+            FadeTransition(
+              opacity: _subtitleFadeAnimation,
+              child: Column(
+                children: [
+                  Text(
+                    'Clinical Support System',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.white.withOpacity(0.9),
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'by AIIMS Jodhpur',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.white.withOpacity(0.9),
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  AnimatedBuilder(
+                    animation: _lineWidthAnimation,
+                    builder: (context, child) {
+                      return Container(
+                        height: 2,
+                        width: _lineWidthAnimation.value,
+                        color: Colors.white.withOpacity(0.5),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 60),
+
+            // Phase 4: Pulse Loading Dots
+            FadeTransition(
+              opacity: _loadingFadeAnimation,
+              child: const _PulsingDots(),
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+class _PulsingDots extends StatefulWidget {
+  const _PulsingDots();
+
+  @override
+  State<_PulsingDots> createState() => _PulsingDotsState();
+}
+
+class _PulsingDotsState extends State<_PulsingDots> with SingleTickerProviderStateMixin {
+  late AnimationController _pulseController;
+  
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    )..repeat();
+  }
+  
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: List.generate(3, (index) {
+        return FadeTransition(
+          opacity: CurvedAnimation(
+            parent: _pulseController,
+            curve: Interval(
+              index * 0.2, 
+              0.6 + (index * 0.2), 
+              curve: Curves.easeInOut
+            ),
+          ),
+          child: Container(
+            margin: const EdgeInsets.symmetric(horizontal: 4),
+            width: 8,
+            height: 8,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+          ),
+        );
+      }),
     );
   }
 }

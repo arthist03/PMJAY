@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:animate_do/animate_do.dart';
 import '../models/medical_package.dart';
 import '../utils/animations.dart';
+import '../widgets/custom_snackbar.dart';
 
 class DetailScreen extends StatelessWidget {
   final MedicalPackage package;
@@ -13,7 +15,7 @@ class DetailScreen extends StatelessWidget {
     final text = _getPackageAsText();
     Clipboard.setData(ClipboardData(text: text));
     Clipboard.setData(ClipboardData(text: text));
-    showCustomSnackBar(context, 'Copied to clipboard');
+    CustomSnackBar.show(context, 'Copied to clipboard'); // Correct call
   }
 
   void _sharePackage(BuildContext context) {
@@ -44,15 +46,17 @@ ${package.claimDocument}
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         title: Text(
           package.packageCode,
           style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace'),
         ),
-        backgroundColor: const Color(0xFF0D9488),
-        foregroundColor: Colors.white,
+        backgroundColor: theme.appBarTheme.backgroundColor,
+        foregroundColor: theme.appBarTheme.foregroundColor,
         actions: [
           IconButton(
             icon: const Icon(Icons.copy),
@@ -71,13 +75,21 @@ ${package.claimDocument}
 
         child: Column(
           children: [
-            StaggeredSlideFade(index: 0, child: _buildHeroHeader()),
+            FadeInUp(duration: const Duration(milliseconds: 300), delay: const Duration(milliseconds: 0), child: _buildHeroHeader(context, theme)),
             const SizedBox(height: 12),
-            StaggeredSlideFade(index: 1, child: _buildInfoCard()),
+            FadeInUp(duration: const Duration(milliseconds: 300), delay: const Duration(milliseconds: 100), child: _buildInfoCard(context, theme)),
             const SizedBox(height: 12),
-            StaggeredSlideFade(index: 2, child: _buildDocumentsCard('📋 Pre-Authorization Documents', package.preAuthDocument, const Color(0xFFEFF6FF))),
+            FadeInUp(
+              duration: const Duration(milliseconds: 300), 
+              delay: const Duration(milliseconds: 200), 
+              child: _buildDocumentsCard(context, '📋 Pre-Authorization Documents', package.preAuthDocument, theme.cardColor, theme)
+            ),
             const SizedBox(height: 12),
-            StaggeredSlideFade(index: 3, child: _buildDocumentsCard('📋 Claim Documents', package.claimDocument, const Color(0xFFF0FDF4))),
+            FadeInUp(
+              duration: const Duration(milliseconds: 300), 
+              delay: const Duration(milliseconds: 300), 
+              child: _buildDocumentsCard(context, '📋 Claim Documents', package.claimDocument, theme.cardColor, theme)
+            ),
             const SizedBox(height: 32),
           ],
         ),
@@ -85,16 +97,17 @@ ${package.claimDocument}
     );
   }
 
-  Widget _buildHeroHeader() {
+  Widget _buildHeroHeader(BuildContext context, ThemeData theme) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.cardTheme.color,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2)),
+        boxShadow: theme.brightness == Brightness.dark ? [] : [
+           BoxShadow(color: theme.shadowColor.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2)),
         ],
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -105,10 +118,10 @@ ${package.claimDocument}
               color: Colors.transparent,
               child: Text(
                 package.packageCode,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFF0D9488),
+                  color: theme.colorScheme.primary,
                   fontFamily: 'monospace',
                 ),
               ),
@@ -117,17 +130,17 @@ ${package.claimDocument}
           const SizedBox(height: 8),
           Text(
             package.packageName,
-            style: const TextStyle(fontSize: 16, color: Colors.black87),
+            style: theme.textTheme.titleLarge?.copyWith(fontSize: 18),
           ),
           const SizedBox(height: 16),
-          const Divider(),
+          Divider(color: theme.dividerColor),
           const SizedBox(height: 16),
           Text(
             '₹ ${package.rate}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
-              color: Color(0xFFF97316),
+              color: theme.colorScheme.secondary,
             ),
           ),
           const SizedBox(height: 16),
@@ -136,26 +149,26 @@ ${package.claimDocument}
             spacing: 8,
             runSpacing: 8,
             children: [
-              StaggeredSlideFade(index: 2, delay: const Duration(milliseconds: 100), offset: const Offset(0.1, 0), child: _buildBadge('CATEGORY', package.packageCategory, Colors.blueGrey)),
-              StaggeredSlideFade(
-                  index: 3, 
-                  delay: const Duration(milliseconds: 100), 
-                  offset: const Offset(0.1, 0),
+              ZoomIn(duration: const Duration(milliseconds: 400), delay: const Duration(milliseconds: 400), child: _buildBadge('CATEGORY', package.packageCategory, Colors.blueGrey, theme)),
+              ZoomIn(
+                  duration: const Duration(milliseconds: 400), 
+                  delay: const Duration(milliseconds: 500), 
                   child: _buildBadge(
                     'RESERVE: ${package.govtReserve}', 
                     package.govtReserve, 
-                    package.govtReserve == 'YES' ? const Color(0xFF10B981) : const Color(0xFFF43F5E)
+                    package.govtReserve == 'YES' ? const Color(0xFF009C46) : const Color(0xFFD90000),
+                    theme
                   )
               ),
               if (package.implant.isNotEmpty && package.implant != 'No')
-                StaggeredSlideFade(
-                    index: 4, 
-                    delay: const Duration(milliseconds: 100),
-                    offset: const Offset(0.1, 0),
+                ZoomIn(
+                    duration: const Duration(milliseconds: 400),
+                    delay: const Duration(milliseconds: 600),
                     child: _buildBadge(
                       'IMPLANT: ${package.implant}', 
                       package.implant, 
-                      (package.implant == 'YES' || package.implant == 'Yes') ? const Color(0xFF10B981) : const Color(0xFFF43F5E)
+                      (package.implant == 'YES' || package.implant == 'Yes') ? const Color(0xFF009C46) : const Color(0xFFD90000),
+                      theme
                     )
                 ),
             ],
@@ -165,30 +178,31 @@ ${package.claimDocument}
     );
   }
 
-  Widget _buildInfoCard() {
+  Widget _buildInfoCard(BuildContext context, ThemeData theme) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: theme.cardTheme.color,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2)),
+        boxShadow: theme.brightness == Brightness.dark ? [] : [
+          BoxShadow(color: theme.shadowColor.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2)),
         ],
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         children: [
-          _buildInfoRow('Speciality', package.speciality),
-          const Divider(height: 24),
-          _buildInfoRow('Stratification', package.packageStratification),
-          const Divider(height: 24),
-          _buildInfoRow('SR No', package.srNo),
+          _buildInfoRow(context, 'Speciality', package.speciality, theme),
+          Divider(height: 24, color: theme.dividerColor),
+          _buildInfoRow(context, 'Stratification', package.packageStratification, theme),
+          Divider(height: 24, color: theme.dividerColor),
+          _buildInfoRow(context, 'SR No', package.srNo, theme),
         ],
       ),
     );
   }
 
-  Widget _buildInfoRow(String label, String value) {
+  Widget _buildInfoRow(BuildContext context, String label, String value, ThemeData theme) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -196,71 +210,73 @@ ${package.claimDocument}
           width: 100,
           child: Text(
             label.toUpperCase(),
-            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: theme.textTheme.bodySmall?.color),
           ),
         ),
         Expanded(
           child: Text(
             value,
-            style: const TextStyle(fontSize: 14, color: Colors.black87),
+            style: theme.textTheme.bodyLarge,
           ),
         ),
       ],
     );
   }
 
-  Widget _buildDocumentsCard(String title, String content, Color bgColor) {
+  Widget _buildDocumentsCard(BuildContext context, String title, String content, Color bgColor, ThemeData theme) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: bgColor,
+        color: theme.cardTheme.color,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2)),
+        boxShadow: theme.brightness == Brightness.dark ? [] : [
+          BoxShadow(color: theme.shadowColor.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2)),
         ],
+        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.black87),
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.textTheme.bodyLarge?.color),
           ),
           const SizedBox(height: 12),
           if (content.trim().isEmpty)
             Text(
               'No documents specified',
-              style: TextStyle(fontSize: 14, color: Colors.grey.shade600, fontStyle: FontStyle.italic),
+              style: TextStyle(fontSize: 14, color: theme.textTheme.bodySmall?.color, fontStyle: FontStyle.italic),
             )
           else
             Text(
               content.trim(),
-              style: const TextStyle(fontSize: 14, height: 1.5, color: Colors.black87),
+              style: TextStyle(fontSize: 14, height: 1.5, color: theme.textTheme.bodyLarge?.color),
             ),
         ],
       ),
     );
   }
 
-  Widget _buildBadge(String label, String valueToCheck, Color color) {
-    // Logic for outlined vs filled based on value could be here, 
-    // but the prompt asked for specific color treatment which is passed in.
-    // For 'NO', prompt said outlined red badge for reserve.
-    // Let's refine based on prompt specifics if strict adherence is needed.
-    // Prompt: "Govt Reserve: green filled YES or red outlined NO"
-    
+  Widget _buildBadge(String label, String valueToCheck, Color color, ThemeData theme) {
     bool isOutlined = false;
     Color displayColor = color;
+    
+    // Adjust colors for dark mode if needed, effectively
+    if (theme.brightness == Brightness.dark) {
+       if (color == Colors.blueGrey) displayColor = Colors.blueGrey.shade200;
+       // Keep Red and Green vibrant but maybe slightly pastel?
+    }
+
     Color textColor = Colors.white;
 
     if (label.startsWith('RESERVE') || label.startsWith('IMPLANT')) {
        if (valueToCheck == 'NO' || valueToCheck == 'No') {
-         displayColor = const Color(0xFFF43F5E); // Rose
+         displayColor = theme.colorScheme.error; // Red
          isOutlined = true;
-         textColor = const Color(0xFFF43F5E);
+         textColor = theme.colorScheme.error;
        } else {
-         displayColor = const Color(0xFF10B981); // Emerald
+         displayColor = theme.colorScheme.secondary; // Green
          textColor = Colors.white; 
        }
     }

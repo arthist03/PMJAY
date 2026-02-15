@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:provider/provider.dart';
+import 'firebase_options.dart';
 import 'screens/home_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/data_service.dart';
+import 'services/auth_service.dart';
 
-void main() {
+import 'providers/theme_provider.dart';
+
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
   runApp(const MyApp());
 }
 
@@ -16,46 +25,126 @@ class MyApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => DataService()),
+        ChangeNotifierProvider(create: (_) => ThemeProvider()),
+        ChangeNotifierProvider(create: (_) => AuthService()),
       ],
-      child: MaterialApp(
-        title: 'Find MY',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF0D9488), // Deep Teal
-            primary: const Color(0xFF0D9488),
-            secondary: const Color(0xFFF97316), // Warm Coral
-            surface: Colors.white,
-            background: const Color(0xFFF0FDFA), // Minty background
-          ),
-          useMaterial3: true,
-          fontFamily: 'Roboto',
-          scaffoldBackgroundColor: const Color(0xFFF0FDFA),
-          appBarTheme: const AppBarTheme(
-            backgroundColor: Color(0xFF0D9488), 
-            foregroundColor: Colors.white,
-          ),
-          pageTransitionsTheme: const PageTransitionsTheme(
-            builders: {
-              TargetPlatform.android: ZoomPageTransitionsBuilder(), // Standard consistent feel for android
-              TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-            },
-          ),
-        ),
-        darkTheme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF0D9488),
-            brightness: Brightness.dark,
-            surface: const Color(0xFF1E293B),
-            background: const Color(0xFF0F172A),
-            secondary: const Color(0xFFF97316),
-          ),
-          useMaterial3: true,
-          fontFamily: 'Roboto',
-          scaffoldBackgroundColor: const Color(0xFF0F172A),
-        ),
-        themeMode: ThemeMode.system,
-        home: const SplashScreen(),
+      child: Consumer<ThemeProvider>(
+        builder: (context, themeProvider, child) {
+          return MaterialApp(
+            title: 'Find n Claim',
+            debugShowCheckedModeBanner: false,
+            // LIGHT THEME
+            theme: ThemeData(
+              brightness: Brightness.light,
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: const Color(0xFF0080FF), // AIIMS Blue
+                primary: const Color(0xFF0080FF),
+                onPrimary: Colors.white,
+                secondary: const Color(0xFF009C46), // Accent Green
+                surface: Colors.white,
+                background: const Color(0xFFF5F8FF), // Pale Blue Tint
+                onBackground: const Color(0xFF1E293B), // Dark Slate Text
+                onSurface: const Color(0xFF1E293B),
+              ),
+              useMaterial3: true,
+              fontFamily: 'Roboto',
+              scaffoldBackgroundColor: const Color(0xFFF5F8FF),
+              cardTheme: CardThemeData(
+                color: Colors.white,
+                elevation: 0, // Flat premium look
+                margin: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: Colors.grey.withOpacity(0.1)),
+                ),
+              ),
+              appBarTheme: const AppBarTheme(
+                backgroundColor: Color(0xFF0080FF), 
+                foregroundColor: Colors.white,
+                elevation: 0,
+                centerTitle: false,
+                iconTheme: IconThemeData(color: Colors.white),
+              ),
+              inputDecorationTheme: InputDecorationTheme(
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Colors.grey.shade200),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFF0080FF), width: 1.5),
+                ),
+                hintStyle: const TextStyle(color: Colors.grey),
+              ),
+              iconTheme: const IconThemeData(color: Color(0xFF64748B)),
+              dividerColor: Colors.grey.shade200,
+            ),
+            
+            // DARK THEME
+            darkTheme: ThemeData(
+              brightness: Brightness.dark,
+              colorScheme: const ColorScheme.dark(
+                primary: Color(0xFF3B82F6), // Lighter Blue for Dark Mode
+                onPrimary: Colors.white,
+                secondary: Color(0xFF10B981), // Lighter Green
+                surface: Color(0xFF1E293B), // Dark Slate Cards
+                background: Color(0xFF0F172A), // Deep Navy Bg
+                onBackground: Color(0xFFE2E8F0), // Light Grey Text
+                onSurface: Color(0xFFE2E8F0),
+                error: Color(0xFFEF4444),
+              ),
+              useMaterial3: true,
+              fontFamily: 'Roboto',
+              scaffoldBackgroundColor: const Color(0xFF0F172A),
+              cardTheme: CardThemeData(
+                color: const Color(0xFF1E293B),
+                elevation: 0,
+                margin: EdgeInsets.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: Colors.white.withOpacity(0.05)),
+                ),
+              ),
+              appBarTheme: const AppBarTheme(
+                backgroundColor: Color(0xFF0F172A), 
+                foregroundColor: Colors.white,
+                elevation: 0,
+                centerTitle: false,
+                iconTheme: IconThemeData(color: Colors.white),
+              ),
+              inputDecorationTheme: InputDecorationTheme(
+                filled: true,
+                fillColor: const Color(0xFF1E293B),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: Color(0xFF3B82F6), width: 1.5),
+                ),
+                hintStyle: TextStyle(color: Colors.grey.shade500),
+              ),
+              iconTheme: const IconThemeData(color: Color(0xFF94A3B8)),
+              dividerColor: Colors.white.withOpacity(0.1),
+              textButtonTheme: TextButtonThemeData(
+                style: TextButton.styleFrom(foregroundColor: const Color(0xFF3B82F6)),
+              ),
+            ),
+            themeMode: themeProvider.themeMode,
+            home: const SplashScreen(),
+          );
+        },
       ),
     );
   }

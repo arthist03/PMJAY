@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:path_provider/path_provider.dart';
-import 'dart:io';
+import '../utils/page_transitions.dart';
 import 'dart:async';
 import '../services/data_service.dart';
-import '../services/views_service.dart';
 import '../models/medical_package.dart';
 import '../utils/animations.dart';
 import 'detail_screen.dart';
+import '../providers/theme_provider.dart';
+import '../services/auth_service.dart';
+import 'settings_screen.dart';
+import 'admin_dashboard.dart';
+import '../widgets/department_category_list.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -19,8 +22,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _searchController = TextEditingController();
-  final ViewsService _viewsService = ViewsService(); // Can also be provided
-
+  final ScrollController _scrollController = ScrollController();
+  
   @override
   void initState() {
     super.initState();
@@ -37,12 +40,11 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     _debounce?.cancel();
     super.dispose();
   }
 
-  // --- Actions ---
-  
   void _onSearchChanged(String query, DataService ds) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () {
@@ -50,580 +52,366 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Future<void> _exportCsv(DataService dataService) async {
-    try {
-      final csvData = await dataService.generateCsv();
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/packages_export.csv');
-      await file.writeAsString(csvData);
-      await Share.shareXFiles([XFile(file.path)], text: 'MAA-YOJANA Packages Export (CSV)');
-      showCustomSnackBar(context, 'Exported CSV');
-    } catch (e) {
-      showCustomSnackBar(context, 'Export failed: $e', isError: true);
-    }
-  }
-
-  Future<void> _exportExcel(DataService dataService) async {
-    try {
-      final excelBytes = await dataService.generateExcelData();
-      if (excelBytes == null) return;
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/packages_export.xlsx');
-      await file.writeAsBytes(excelBytes);
-      await Share.shareXFiles([XFile(file.path)], text: 'MAA-YOJANA Packages Export (XLSX)');
-      showCustomSnackBar(context, 'Exported XLSX');
-    } catch (e) {
-      showCustomSnackBar(context, 'Export failed: $e', isError: true);
-    }
-  }
-
-  void _showAboutDialog(DataService ds) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(children: [Icon(Icons.info_outline, color: Colors.indigo), SizedBox(width: 8), Text('About')]),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('MAA-YOJANA Medical Package Tracker', style: TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Text('Version: 1.0.0'),
-            const SizedBox(height: 16),
-            Text('Data Loaded:'),
-            Text('• ${ds.totalRows} packages in current view'),
-            // Note: To show total across datasets we'd need to load both or store counts separately. 
-            // For now showing current dataset stats.
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-        ],
-      ),
-    );
-  }
-
-
-  void _saveCurrentView(DataService ds) {
-    final TextEditingController nameCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Save Current View'),
-        content: TextField(
-          controller: nameCtrl,
-          decoration: const InputDecoration(labelText: 'View Name', hintText: 'e.g. "Knee Implants"'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () async {
-              if (nameCtrl.text.trim().isEmpty) return;
-              final view = SavedView(
-                name: nameCtrl.text.trim(),
-                searchQuery: ds.currentPageData.isNotEmpty ? _searchController.text : '', // Use actual query text from state if possible, but _searchController is sync'd
-                activeFilters: Map.from(ds.activeFilters.map((k, v) => MapEntry(k, v.toList()))),
-                sortColumn: ds.sortColumn,
-                sortAscending: ds.sortAscending,
-              );
-              await _viewsService.saveView(view);
-              Navigator.pop(ctx);
-              showCustomSnackBar(context, 'View saved');
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _loadSavedView(DataService ds) async {
-    final views = await _viewsService.getAllViews();
-    if (!mounted) return;
-    
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Load Saved View'),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: views.isEmpty 
-             ? const Text('No saved views found.')
-             : ListView.builder(
-              shrinkWrap: true,
-              itemCount: views.length,
-              itemBuilder: (ctx, i) {
-                final v = views[i];
-                return ListTile(
-                  title: Text(v.name),
-                  subtitle: Text(v.searchQuery.isNotEmpty ? 'Q: ${v.searchQuery}' : 'No search'),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete, color: Colors.red),
-                    onPressed: () async {
-                      await _viewsService.deleteView(v.name);
-                      Navigator.pop(ctx);
-                      _loadSavedView(ds); // Reload dialog
-                    },
-                  ),
-                  onTap: () {
-                    ds.restoreView(v.searchQuery, v.activeFilters, v.sortColumn, v.sortAscending);
-                    _searchController.text = v.searchQuery;
-                    Navigator.pop(ctx);
-                    _searchController.text = v.searchQuery;
-                    Navigator.pop(ctx);
-                    showCustomSnackBar(context, 'View loaded: ${v.name}');
-                  },
-                );
-              },
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-        ],
-      ),
-    );
-  }
-
-  void _showHelp() {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(24.0),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('Search Help', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 16),
-            _helpRow('Word', 'Search all fields'),
-            _helpRow('code:2847', 'Search by package code'),
-            _helpRow('spec:Burns', 'Search by speciality'),
-            _helpRow('cat:Tertiary', 'Search by category'),
-            _helpRow('name:thermal', 'Search by package name'),
-            _helpRow('reserve:yes', 'Filter by govt reserve'),
-            _helpRow('implant:no', 'Filter by implant status'),
-            _helpRow('burns electric', 'Finds rows with BOTH words'),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _helpRow(String syntax, String desc) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8.0),
-      child: RichText(
-        text: TextSpan(
-          style: const TextStyle(color: Colors.black87),
-          children: [
-            TextSpan(text: syntax, style: const TextStyle(fontWeight: FontWeight.bold, fontFamily: 'monospace', color: Colors.indigo)),
-            const TextSpan(text: ' — '),
-            TextSpan(text: desc),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showSortSheet(DataService ds) {
-    final cols = {
-      'rate': 'Rate (Price)',
-      'code': 'Package Code',
-      'name': 'Package Name',
-      'speciality': 'Speciality',
-      'category': 'Category',
-      'srNo': 'SR No'
-    };
-    
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
-      builder: (ctx) => Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Padding(
-             padding: EdgeInsets.all(16),
-             child: Text('Sort By', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          ),
-          ...cols.entries.map((e) => ListTile(
-            title: Text(e.value),
-            trailing: ds.sortColumn == e.key 
-                ? Icon(ds.sortAscending ? Icons.arrow_upward : Icons.arrow_downward, color: Colors.indigo)
-                : null,
-            onTap: () {
-              ds.setSort(e.key);
-              Navigator.pop(ctx);
-            },
-          )),
-          const SizedBox(height: 16),
-        ],
-      ),
-    );
-  }
-
-  // Replaced by showCustomSnackBar from utils
-  // void _showSnack(String msg) { ... }
-
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Consumer<DataService>(
         builder: (context, dataService, child) {
           return RefreshIndicator(
             onRefresh: () async {
               await dataService.loadDataset(dataService.currentDataset);
             },
-            color: const Color(0xFF0D9488),
+            color: theme.colorScheme.primary,
+            backgroundColor: theme.cardColor,
             child: CustomScrollView(
+              controller: _scrollController,
               slivers: [
-                _buildAppBar(context, dataService),
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildDatasetToggle(context, dataService),
-                      const SizedBox(height: 16),
-                      _buildStatsRow(context, dataService),
-                      const SizedBox(height: 16),
-                      _buildFilterChipsRow(context, dataService),
-                      _buildActiveFilters(context, dataService),
-                    ],
-                  ),
-                ),
-              ),
-              if (dataService.isLoading)
-                // ... loading
-                const SliverFillRemaining(
-                  child: Center(
+                _buildModernAppBar(context, theme, isDark),
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
                     child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        CircularProgressIndicator(),
-                        SizedBox(height: 16),
-                        Text('Loading packages...'),
+                        _buildSearchBar(context, dataService, theme),
+                        const SizedBox(height: 24),
+                        _buildDatasetTabs(context, dataService, theme),
+                        const SizedBox(height: 24),
+                        const DepartmentCategoryList(), // Added Department Wise View
+                        const SizedBox(height: 24),
+                        _buildStatsSummary(context, dataService, theme),
+                        const SizedBox(height: 24),
+                        _buildFilterSection(context, dataService, theme),
+                        _buildActiveFilters(context, dataService, theme),
                       ],
                     ),
                   ),
-                )
-              else if (dataService.filteredData.isEmpty)
-                const SliverFillRemaining(
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.search_off, size: 64, color: Colors.grey),
-                        SizedBox(height: 16),
-                        Text(
-                          'No packages found',
-                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.grey),
-                        ),
-                        Text('Try a different search or filter', style: TextStyle(color: Colors.grey)),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, index) {
-                        final pkg = dataService.currentPageData[index];
-                        // Animate mainly the visible ones for performance
-                        if (index < 10) {
-                           return StaggeredSlideFade(
-                             key: ValueKey('${pkg.packageCode}_$index'), // Unique key triggers animation on change
-                             index: index,
-                             child: _buildPackageCard(context, pkg, dataService),
-                           );
-                        }
-                        return _buildPackageCard(context, pkg, dataService);
-                      },
-                      childCount: dataService.currentPageData.length,
-                    ),
-                  ),
                 ),
-              // Bottom padding for pagination bar
-              const SliverToBoxAdapter(child: SizedBox(height: 80)),
-            ],
-          ), // CustomScrollView
-          ); // RefreshIndicator
+                if (dataService.isLoading)
+                  SliverFillRemaining(
+                    child: Center(
+                      child: CircularProgressIndicator(color: theme.colorScheme.primary),
+                    ),
+                  )
+                else if (dataService.filteredData.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.search_off, size: 64, color: theme.disabledColor),
+                          const SizedBox(height: 16),
+                          Text(
+                            'No packages found',
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: theme.colorScheme.onBackground.withOpacity(0.6),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text('Try a different search or filter', style: TextStyle(color: theme.colorScheme.onBackground.withOpacity(0.5))),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                    sliver: SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final pkg = dataService.currentPageData[index];
+                          // Simple fade in for performance
+                          if (index < 6) {
+                             return FadeInUp(
+                               duration: const Duration(milliseconds: 400),
+                               delay: Duration(milliseconds: index * 50),
+                               child: _buildCleanPackageCard(context, pkg, theme, isDark),
+                             );
+                          }
+                          return _buildCleanPackageCard(context, pkg, theme, isDark);
+                        },
+                        childCount: dataService.currentPageData.length,
+                      ),
+                    ),
+                  ),
+                const SliverToBoxAdapter(child: SizedBox(height: 100)),
+              ],
+            ),
+          );
         },
       ),
       bottomNavigationBar: Consumer<DataService>(
-        builder: (context, dataService, _) => _buildPaginationBar(context, dataService),
+        builder: (context, dataService, _) => _buildPaginationBar(context, dataService, theme),
       ),
     );
   }
 
-  Widget _buildAppBar(BuildContext context, DataService dataService) {
+  Widget _buildModernAppBar(BuildContext context, ThemeData theme, bool isDark) {
     return SliverAppBar(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      elevation: 0,
       pinned: true,
-      floating: true,
-      expandedHeight: 180, // Increased height
-      backgroundColor: const Color(0xFF0D9488),
-      flexibleSpace: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0D9488), Color(0xFF14B8A6)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: FlexibleSpaceBar(
-          title: RichText(
-            text: const TextSpan(
+      expandedHeight: 80, // Reduced height for cleaner look
+      titleSpacing: 20,
+      title: FadeInDown(
+        duration: const Duration(milliseconds: 800),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Image.asset('assets/icon/icon.png', height: 24, width: 24),
+            ),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextSpan(
-                  text: 'Find MY\n',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20, letterSpacing: 1.1),
+                Text(
+                  'Find n Claim',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800, 
+                    fontSize: 20, 
+                    color: theme.colorScheme.onBackground,
+                    letterSpacing: -0.5,
+                  ),
                 ),
-                TextSpan(
-                  text: 'Medical Packages • Yojana',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.normal, letterSpacing: 0.5),
+                Text(
+                  'Clinical Support System',
+                  style: TextStyle(
+                    fontSize: 11, 
+                    color: theme.colorScheme.onBackground.withOpacity(0.5), 
+                    fontWeight: FontWeight.w500
+                  ),
                 ),
               ],
             ),
-          ),
-          centerTitle: false,
-          titlePadding: const EdgeInsets.only(left: 16, bottom: 70),
+          ],
         ),
       ),
       actions: [
-         PopupMenuButton<String>(
-          icon: const Icon(Icons.more_vert, color: Colors.white),
-          onSelected: (val) {
-             switch(val) {
-               case 'csv': _exportCsv(dataService); break;
-               case 'xlsx': _exportExcel(dataService); break;
-               case 'save': _saveCurrentView(dataService); break;
-               case 'load': _loadSavedView(dataService); break;
-               case 'help': _showHelp(); break;
-               case 'about': _showAboutDialog(dataService); break;
-             }
-          },
-          itemBuilder: (context) => [
-            const PopupMenuItem(value: 'csv', child: Row(children: [Icon(Icons.file_download, color: Colors.green), SizedBox(width:8), Text('Export CSV')])),
-            const PopupMenuItem(value: 'xlsx', child: Row(children: [Icon(Icons.table_chart, color: Colors.green), SizedBox(width:8), Text('Export Excel')])),
-            const PopupMenuItem(value: 'save', child: Row(children: [Icon(Icons.save, color: Colors.blue), SizedBox(width:8), Text('Save View')])),
-            const PopupMenuItem(value: 'load', child: Row(children: [Icon(Icons.folder_open, color: Colors.orange), SizedBox(width:8), Text('Load View')])),
-            const PopupMenuItem(value: 'help', child: Row(children: [Icon(Icons.help_outline, color: Colors.grey), SizedBox(width:8), Text('Help')])),
-            const PopupMenuItem(value: 'about', child: Row(children: [Icon(Icons.info_outline, color: Colors.indigo), SizedBox(width:8), Text('About')])),
+         Padding(
+           padding: const EdgeInsets.only(right: 20),
+           child: FadeInDown(
+             duration: const Duration(milliseconds: 800),
+             delay: const Duration(milliseconds: 100),
+             child: Row(
+               children: [
+                  Consumer<ThemeProvider>(
+                    builder: (context, themeProvider, _) {
+                      return IconButton(
+                        icon: Icon(themeProvider.isDarkMode ? Icons.light_mode : Icons.dark_mode, color: theme.colorScheme.onBackground),
+                        onPressed: () => themeProvider.toggleTheme(!themeProvider.isDarkMode),
+                        splashRadius: 20,
+                      );
+                    },
+                  ),
+                  Consumer<AuthService>(
+                    builder: (context, auth, _) {
+                      if (auth.isAdmin) {
+                        return IconButton(
+                          icon: Icon(Icons.admin_panel_settings, color: theme.colorScheme.primary),
+                          onPressed: () => Navigator.push(context, SlideUpRoute(page: const AdminDashboard())),
+                          splashRadius: 20,
+                        );
+                      }
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.settings, color: theme.colorScheme.onBackground),
+                    onPressed: () => Navigator.push(context, SlideUpRoute(page: const SettingsScreen())),
+                    splashRadius: 20,
+                  ),
+               ],
+             ),
+           ),
+         ),
+      ],
+    );
+  }
+
+  Widget _buildSearchBar(BuildContext context, DataService dataService, ThemeData theme) {
+    return FadeIn(
+      duration: const Duration(milliseconds: 800),
+      delay: const Duration(milliseconds: 200),
+      child: Container(
+        decoration: BoxDecoration(
+          color: theme.cardTheme.color,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: theme.shadowColor.withOpacity(0.05),
+              blurRadius: 20,
+              offset: const Offset(0, 4),
+            ),
           ],
         ),
-      ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(80),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: AnimatedBuilder(
-             animation: _searchController, // Just to trigger rebuild if needed, or use FocusNode
-             builder: (context, _) {
-               return AnimatedContainer(
-                 duration: const Duration(milliseconds: 200),
-                 height: 54, // Slight expansion effect could be done with FocusNode, keeping simple for now
-                 decoration: BoxDecoration(
-                   borderRadius: BorderRadius.circular(30),
-                   boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4, offset: Offset(0, 2))],
-                 ),
-                 child: TextField(
-                    controller: _searchController,
-                    onChanged: (val) => _onSearchChanged(val, dataService),
-                    style: const TextStyle(color: Colors.black87),
-                    decoration: InputDecoration(
-                      hintText: 'Search procedures, codes, rates...',
-                      hintStyle: TextStyle(color: Colors.grey.shade500),
-                      fillColor: Colors.white,
-                      filled: true,
-                      prefixIcon: const Icon(Icons.search, color: Color(0xFF0D9488)),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear, color: Colors.grey),
-                              onPressed: () {
-                                _searchController.clear();
-                                dataService.setSearch('');
-                              },
-                            )
-                          : null,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(30),
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(30),
-                        borderSide: const BorderSide(color: Color(0xFF0D9488), width: 2),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-                    ),
-                  ),
-               );
-             }
+        child: TextField(
+          controller: _searchController,
+          onChanged: (val) => _onSearchChanged(val, dataService),
+          style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 16),
+          decoration: InputDecoration(
+            hintText: 'Search packages, codes, speciality...',
+            hintStyle: TextStyle(color: theme.hintColor.withOpacity(0.5)),
+            prefixIcon: Icon(Icons.search, color: theme.colorScheme.primary),
+            suffixIcon: dataService.currentSearchQuery.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      _searchController.clear();
+                      dataService.setSearch('');
+                    },
+                  )
+                : null,
+            border: InputBorder.none,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           ),
         ),
       ),
     );
   }
 
-  // ... (Previous methods like _buildDatasetToggle, _buildToggleButton, _buildStatsRow, _buildStatCard remain same)
-  // ... (I will re-include them to ensure file integrity)
-
-  Widget _buildDatasetToggle(BuildContext context, DataService dataService) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        AnimatedSwitcher(
-           duration: const Duration(milliseconds: 300),
-           transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: SizeTransition(sizeFactor: animation, axis: Axis.horizontal, child: child)),
-           child: Row(
-             key: ValueKey(dataService.currentDataset),
-             mainAxisSize: MainAxisSize.min,
-             children: [
-                _buildToggleButton(
-                  context,
-                  '📦 Packages',
-                  dataService.currentDataset == 'packages',
-                  dataService.currentDataset == 'packages' ? dataService.totalRows : null,
-                  () => dataService.loadDataset('packages'),
-                ),
-                const SizedBox(width: 12),
-                _buildToggleButton(
-                  context,
-                  '🤖 Robotic',
-                  dataService.currentDataset == 'robotic',
-                  dataService.currentDataset == 'robotic' ? dataService.totalRows : null,
-                  () => dataService.loadDataset('robotic'),
-                ),
-             ],
-           ),
-        ),
-      ],
+  Widget _buildDatasetTabs(BuildContext context, DataService dataService, ThemeData theme) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          _buildTab(context, 'Standard Packages', 'packages', dataService, theme),
+          const SizedBox(width: 12),
+          _buildTab(context, 'Robotic Surgeries', 'robotic', dataService, theme),
+          if (dataService.hasUploadedData) ...[
+            const SizedBox(width: 12),
+            _buildTab(context, 'My Uploads', 'uploaded', dataService, theme),
+          ]
+        ],
+      ),
     );
   }
 
-  Widget _buildToggleButton(BuildContext context, String label, bool isActive, int? count, VoidCallback onTap) {
+  Widget _buildTab(BuildContext context, String label, String value, DataService ds, ThemeData theme) {
+    final isSelected = ds.currentDataset == value;
+    final primary = theme.colorScheme.primary;
+    
     return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
+      onTap: () => ds.loadDataset(value),
+      borderRadius: BorderRadius.circular(30),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: BoxDecoration(
-          color: isActive ? const Color(0xFF0D9488) : Colors.transparent,
-          border: Border.all(color: isActive ? const Color(0xFF0D9488) : Colors.grey.shade400),
-          borderRadius: BorderRadius.circular(24),
+          color: isSelected ? primary : theme.cardTheme.color,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: isSelected ? primary : theme.dividerColor.withOpacity(0.5)),
+          boxShadow: isSelected ? [
+            BoxShadow(color: primary.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 2))
+          ] : [],
         ),
         child: Text(
-          count != null ? '$label ($count)' : label,
+          label,
           style: TextStyle(
-            color: isActive ? Colors.white : Colors.grey.shade700,
-            fontWeight: FontWeight.bold,
+            color: isSelected ? Colors.white : theme.colorScheme.onBackground.withOpacity(0.6),
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
           ),
         ),
       ),
     );
   }
 
-  Widget _buildStatsRow(BuildContext context, DataService dataService) {
-    if (dataService.allData.isEmpty) return const SizedBox.shrink();
-    
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          _buildStatCard('ROWS', '${dataService.totalRows}'),
-          _buildStatCard('CODES', '${dataService.uniqueCodes.length}'),
-          _buildStatCard('SPECIALITIES', '${dataService.uniqueSpecialities.length}'),
-          _buildStatCard('CATEGORIES', '${dataService.uniqueCategories.length}'),
-          _buildStatCard('DUPLICATES', '${dataService.duplicateCount}'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatCard(String label, String value) {
-    // Try parse int for animation, else plain text
-    int? intVal = int.tryParse(value);
-
-    return Container(
-      key: ValueKey('$label$value'), // Rebuild triggers animation? No, simple Text change doesn't.
-      margin: const EdgeInsets.only(right: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2)),
-        ],
-      ),
-      child: Column(
-        children: [
-          Text(label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.grey.shade600)),
-          const SizedBox(height: 4),
-          intVal != null 
-             ? AnimatedCount(count: intVal, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'monospace'))
-             : Text(value, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, fontFamily: 'monospace')),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFilterChipsRow(BuildContext context, DataService dataService) {
+  Widget _buildStatsSummary(BuildContext context, DataService dataService, ThemeData theme) {
     if (dataService.isLoading) return const SizedBox.shrink();
-    
-    // Sort logic handled in popup now, but keeping quick sort chip
+
+    return FadeInUp(
+      duration: const Duration(milliseconds: 600),
+      delay: const Duration(milliseconds: 200),
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: theme.cardTheme.color,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            _buildStat('Total', dataService.filteredRows, theme),
+            Container(width: 1, height: 40, color: theme.dividerColor),
+            _buildStat('Specialities', dataService.uniqueSpecialities.length, theme),
+            Container(width: 1, height: 40, color: theme.dividerColor),
+            _buildStat('Categories', dataService.uniqueCategories.length, theme),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStat(String label, int value, ThemeData theme) {
+    return Column(
+      children: [
+        TweenAnimationBuilder<int>(
+          tween: IntTween(begin: 0, end: value),
+          duration: const Duration(milliseconds: 1500),
+          curve: Curves.easeOutExpo,
+          builder: (context, val, child) {
+            return Text(
+              '$val',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+                color: theme.colorScheme.primary,
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 4),
+        Text(
+          label.toUpperCase(),
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+            color: theme.disabledColor,
+            letterSpacing: 0.5,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFilterSection(BuildContext context, DataService dataService, ThemeData theme) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
-          // Sort Chip
-          Padding(
-            padding: const EdgeInsets.only(right: 8.0),
-            child: SpringScale(
-              onTap: () => _showSortSheet(dataService), // Pass null if SpringScale handles tap, or wrap InkWell
-              // SpringScale handles tap but ActionChip also has onPressed. 
-              // Better to wrap ActionChip in SpringScale and let ActionChip handle tap? 
-              // SpringScale wraps GestureDetector. ActionChip also has one.
-              // Let's use SpringScale just for the effect and let ActionChip handle the tap? 
-              // Actually SpringScale consumes tap.
-              // So: SpringScale(child: Chip(...), onTap: ...)
-              child: ActionChip(
-                avatar: const Icon(Icons.sort, size: 16, color: Colors.black87),
-                label: const Text('Sort'),
-                onPressed: () => _showSortSheet(dataService), // Duplicate? No, if SpringScale wraps it, it might intercept.
-                // ActionChip swallows taps.
-                // If I wrap ActionChip in SpringScale, SpringScale's GestureDetector might not get the tap if ActionChip gets it.
-                // Standard way: Wrap the whole thing in SpringScale and use a non-interactive Chip or ignore pointer?
-                // Or just use SpringScale with Container/InkWell instead of Chip widget.
-                // But replacing Chip is much code.
-                // Let's try wrapping. If ActionChip captures gesture, SpringScale won't trigger.
-                // User requirement: "When filter chip becomes active... scale up".
-                // I'll stick to wrapping it. If it doesn't work perfectly I'll stick to standard behavior.
-                // For now, let's wrap it.
-                backgroundColor: Colors.white,
-                shape: RoundedRectangleBorder(side: BorderSide(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(20)),
-              ),
-            ),
+          _buildActionChip(
+            context: context, 
+            label: 'Sort', 
+            icon: Icons.sort, 
+            onTap: () => _showSortSheet(context, dataService, theme),
+            theme: theme
           ),
-          
+          const SizedBox(width: 12),
           if (dataService.activeFilters.isNotEmpty)
              Padding(
-                padding: const EdgeInsets.only(right: 8.0),
-                child: ActionChip(
-                  avatar: const Icon(Icons.highlight_off, size: 16, color: Colors.red),
-                  label: const Text('Clear All', style: TextStyle(color: Colors.red)),
-                  onPressed: () => dataService.clearFilters(),
-                  backgroundColor: Colors.red.withOpacity(0.1),
-                  shape: RoundedRectangleBorder(side: BorderSide.none, borderRadius: BorderRadius.circular(20)),
+                padding: const EdgeInsets.only(right: 12.0),
+                child: _buildActionChip(
+                  context: context,
+                  label: 'Clear',
+                  icon: Icons.close,
+                  isDestructive: true,
+                  onTap: () => dataService.clearFilters(),
+                  theme: theme,
                 ),
              ),
 
-          // Dynamic Filters
           ...['category', 'speciality', 'implant', 'govtReserve', 'packageStratification'].map((field) {
              final isActive = dataService.activeFilters.containsKey(field);
              String label = field;
@@ -632,20 +420,23 @@ class _HomeScreenState extends State<HomeScreen> {
              
              return Padding(
                padding: const EdgeInsets.only(right: 8.0),
-               child: SpringScale(
-                 child: FilterChip(
-                   label: Text(label[0].toUpperCase() + label.substring(1)),
-                     selected: isActive,
-                   onSelected: (_) => _showFilterBottomSheet(context, dataService, field, label.toUpperCase()),
-                   backgroundColor: Colors.white,
-                   selectedColor: const Color(0xFF0D9488).withOpacity(0.1),
-                   labelStyle: TextStyle(color: isActive ? const Color(0xFF0D9488) : Colors.black87, fontWeight: isActive ? FontWeight.bold : FontWeight.normal),
-                   checkmarkColor: const Color(0xFF0D9488),
-                   shape: RoundedRectangleBorder(
-                     borderRadius: BorderRadius.circular(20),
-                     side: BorderSide(color: isActive ? const Color(0xFF0D9488) : Colors.grey.shade300),
-                   ),
+               child: FilterChip(
+                 label: Text(label[0].toUpperCase() + label.substring(1)),
+                 selected: isActive,
+                 onSelected: (_) => _showFilterBottomSheet(context, dataService, field, label.toUpperCase(), theme),
+                 backgroundColor: theme.cardTheme.color,
+                 selectedColor: theme.colorScheme.primary.withOpacity(0.1),
+                 labelStyle: TextStyle(
+                   color: isActive ? theme.colorScheme.primary : theme.colorScheme.onSurface,
+                   fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+                   fontSize: 13,
                  ),
+                 checkmarkColor: theme.colorScheme.primary,
+                 side: BorderSide(
+                   color: isActive ? theme.colorScheme.primary : theme.dividerColor.withOpacity(0.5)
+                 ),
+                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
                ),
              );
           }).toList(),
@@ -653,8 +444,38 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
-  
-  Widget _buildActiveFilters(BuildContext context, DataService dataService) {
+
+  Widget _buildActionChip({
+    required BuildContext context, 
+    required String label, 
+    required IconData icon, 
+    required VoidCallback onTap,
+    required ThemeData theme,
+    bool isDestructive = false,
+  }) {
+    final color = isDestructive ? Colors.red : theme.colorScheme.onBackground;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(20),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: theme.cardTheme.color,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: isDestructive ? Colors.red.withOpacity(0.3) : theme.dividerColor),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: color),
+            const SizedBox(width: 6),
+            Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600, fontSize: 13)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActiveFilters(BuildContext context, DataService dataService, ThemeData theme) {
      if (dataService.activeFilters.isEmpty) return const SizedBox.shrink();
      
      List<Widget> chips = [];
@@ -664,23 +485,238 @@ class _HomeScreenState extends State<HomeScreen> {
            InputChip(
              label: Text(val),
              onDeleted: () => dataService.toggleFilter(field, val),
-             deleteIconColor: Colors.red,
-             backgroundColor: const Color(0xFF0D9488).withOpacity(0.1),
-             labelStyle: const TextStyle(color: Color(0xFF0D9488), fontSize: 12),
+             deleteIconColor: theme.colorScheme.onPrimary,
+             backgroundColor: theme.colorScheme.primary,
+             labelStyle: TextStyle(color: theme.colorScheme.onPrimary, fontSize: 12),
+             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide.none),
            )
          );
        }
      });
 
      return Padding(
-       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-       child: Wrap(spacing: 8, children: chips),
+       padding: const EdgeInsets.only(top: 12),
+       child: Wrap(spacing: 8, runSpacing: 8, children: chips),
      );
   }
 
-  void _showFilterBottomSheet(BuildContext context, DataService dataService, String field, String label) {
+  Widget _buildCleanPackageCard(BuildContext context, MedicalPackage pkg, ThemeData theme, bool isDark) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        color: theme.cardTheme.color,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: isDark ? [] : [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.05),
+            blurRadius: 15,
+            offset: const Offset(0, 5),
+          )
+        ],
+        border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () {
+            Navigator.push(context, SlideUpRoute(page: DetailScreen(package: pkg)));
+          },
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildCodeBadge(pkg.packageCode, theme),
+                          const SizedBox(height: 8),
+                          Text(
+                            pkg.packageName,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold, 
+                              height: 1.3,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 16),
+                    Text(
+                      '₹${pkg.rate}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold, 
+                        color: theme.colorScheme.primary,
+                        fontSize: 18
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Divider(height: 1, color: theme.dividerColor.withOpacity(0.5)),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        pkg.speciality,
+                        style: TextStyle(
+                          color: theme.disabledColor,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (pkg.govtReserve == 'YES') ...[
+                      const SizedBox(width: 8),
+                      _buildMiniBadge('Reserved', Colors.orange, theme),
+                    ],
+                    if (pkg.implant.isNotEmpty && pkg.implant != 'No') ...[
+                      const SizedBox(width: 8),
+                       _buildMiniBadge('Implant', Colors.purple, theme),
+                    ]
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCodeBadge(String code, ThemeData theme) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        code,
+        style: TextStyle(
+          fontSize: 12, 
+          fontWeight: FontWeight.w600, 
+          color: theme.colorScheme.onSurfaceVariant,
+          fontFamily: 'monospace'
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMiniBadge(String label, MaterialColor color, ThemeData theme) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color.withOpacity(0.3)),
+      ),
+      child: Text(
+        label.toUpperCase(),
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
+      ),
+    );
+  }
+
+  Widget _buildPaginationBar(BuildContext context, DataService dataService, ThemeData theme) {
+    return Container(
+       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+       decoration: BoxDecoration(
+         color: theme.scaffoldBackgroundColor,
+         border: Border(top: BorderSide(color: theme.dividerColor)),
+       ),
+       child: Row(
+         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+         children: [
+           Text(
+             dataService.pageInfo,
+             style: TextStyle(fontSize: 13, color: theme.disabledColor, fontWeight: FontWeight.w500),
+           ),
+           Row(
+             children: [
+               IconButton(
+                 icon: const Icon(Icons.chevron_left),
+                 onPressed: dataService.currentPage > 1 
+                   ? () => dataService.setPage(dataService.currentPage - 1) 
+                   : null,
+                 splashRadius: 20,
+               ),
+               Container(
+                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                 decoration: BoxDecoration(
+                   color: theme.cardTheme.color,
+                   borderRadius: BorderRadius.circular(8),
+                   border: Border.all(color: theme.dividerColor),
+                 ),
+                 child: Text(
+                   '${dataService.currentPage} / ${dataService.totalPages}',
+                   style: TextStyle(color: theme.colorScheme.onBackground, fontWeight: FontWeight.bold),
+                 ),
+               ),
+               IconButton(
+                 icon: const Icon(Icons.chevron_right),
+                 onPressed: dataService.currentPage < dataService.totalPages
+                   ? () => dataService.setPage(dataService.currentPage + 1)
+                   : null,
+                 splashRadius: 20,
+               ),
+             ],
+           ),
+         ],
+       ),
+    );
+  }
+
+  void _showSortSheet(BuildContext context, DataService dataService, ThemeData theme) {
     showModalBottomSheet(
       context: context,
+      backgroundColor: theme.cardTheme.color,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (context) {
+        return Container(
+          padding: const EdgeInsets.symmetric(vertical: 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Sort Packages By', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: theme.colorScheme.onBackground)),
+              const SizedBox(height: 16),
+              ...['Rate', 'Code', 'Name', 'SrNo'].map((sort) {
+                final key = sort.toLowerCase() == 'srno' ? 'srNo' : sort.toLowerCase();
+                final isSelected = dataService.sortColumn == key;
+                 return ListTile(
+                  leading: Icon(
+                    isSelected 
+                      ? (dataService.sortAscending ? Icons.arrow_upward : Icons.arrow_downward)
+                      : Icons.sort,
+                    color: isSelected ? theme.colorScheme.primary : theme.disabledColor,
+                  ),
+                  title: Text(sort, style: TextStyle(color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onBackground, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+                  onTap: () {
+                    dataService.setSort(key);
+                    Navigator.pop(context);
+                  },
+                );
+              }),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _showFilterBottomSheet(BuildContext context, DataService dataService, String field, String label, ThemeData theme) {
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: theme.cardTheme.color,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(16))),
       builder: (context) {
@@ -696,42 +732,51 @@ class _HomeScreenState extends State<HomeScreen> {
                 return Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Text('Filter by $label', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      padding: const EdgeInsets.all(20.0),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('Filter by $label', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: theme.colorScheme.onBackground)),
+                          IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.close, color: theme.disabledColor)),
+                        ],
+                      ),
                     ),
                     Expanded(
-                      child: ListView.builder(
+                      child: ListView.separated(
                         controller: scrollController,
                         itemCount: uniqueValues.length,
+                        separatorBuilder: (_, __) => Divider(height: 1, color: theme.dividerColor.withOpacity(0.5)),
                         itemBuilder: (context, index) {
                            final val = uniqueValues[index];
                            final isSelected = dataService.activeFilters[field]?.contains(val) ?? false;
                            return CheckboxListTile(
-                             title: Text(val),
+                             title: Text(val, style: TextStyle(color: theme.colorScheme.onBackground, fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal)),
                              value: isSelected,
                              onChanged: (bool? v) {
                                dataService.toggleFilter(field, val);
                                setState(() {}); 
                              },
-                             activeColor: const Color(0xFF0D9488),
+                             activeColor: theme.colorScheme.primary,
+                             checkColor: theme.colorScheme.onPrimary,
+                             contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                            );
                         },
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.all(16.0),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () {
-                                // dataService.activeFilters.remove(field); 
-                                Navigator.pop(context);
-                              },
-                              child: const Text('Close'),
-                            ),
+                      padding: const EdgeInsets.all(20.0),
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: 50,
+                        child: ElevatedButton(
+                          onPressed: () => Navigator.pop(context),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: theme.colorScheme.primary,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                            foregroundColor: theme.colorScheme.onPrimary,
                           ),
-                        ],
+                          child: const Text('Apply Filters', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                        ),
                       ),
                     ),
                   ],
@@ -741,188 +786,6 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         );
       },
-    );
-  }
-
-  Widget _buildPackageCard(BuildContext context, MedicalPackage pkg, DataService ds) {
-    return Card(
-      elevation: 2,
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () {
-          Navigator.push(context, SlideUpRoute(page: DetailScreen(package: pkg)));
-        },
-        child: Container(
-          decoration: const BoxDecoration(
-            border: Border(left: BorderSide(color: Color(0xFF0D9488), width: 4)),
-          ),
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                   Expanded(
-                     child: Text(
-                       pkg.packageName,
-                       style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, height: 1.3),
-                       maxLines: 2,
-                       overflow: TextOverflow.ellipsis,
-                     ),
-                   ),
-                   const SizedBox(width: 8),
-                   // Rate Badge
-                   InkWell(
-                     onTap: () => ds.setSort('rate'),
-                     child: Container(
-                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                       decoration: BoxDecoration(
-                         color: Colors.green.shade50,
-                         borderRadius: BorderRadius.circular(12),
-                         border: Border.all(color: Colors.green.shade200),
-                       ),
-                       child: Row(
-                         mainAxisSize: MainAxisSize.min,
-                         children: [
-                           Text(
-                             '₹${pkg.rate}',
-                             style: const TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFF97316)), // Coral
-                           ),
-                           if (ds.sortColumn == 'rate')
-                              Icon(ds.sortAscending ? Icons.arrow_upward : Icons.arrow_downward, size: 14, color: Color(0xFFF97316)),
-                         ],
-                       ),
-                     ),
-                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  _buildTag(Icons.category, pkg.packageCategory, Colors.blue),
-                  const SizedBox(width: 8),
-                  // Code Tag
-                  InkWell(
-                    onTap: () => ds.setSort('code'),
-                    child: Container(
-                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                       decoration: BoxDecoration(
-                         color: const Color(0xFF0D9488).withOpacity(0.1), // Teal focus
-                         borderRadius: BorderRadius.circular(6),
-                       ),
-                       child: Row(
-                         mainAxisSize: MainAxisSize.min,
-                         children: [
-                           const Icon(Icons.code, size: 12, color: Color(0xFF0D9488)),
-                           const SizedBox(width: 4),
-                           Text(
-                             pkg.packageCode,
-                             style: const TextStyle(color: Color(0xFF0D9488), fontSize: 12, fontWeight: FontWeight.w500, fontFamily: 'monospace'),
-                           ),
-                            if (ds.sortColumn == 'code')
-                               Icon(ds.sortAscending ? Icons.arrow_upward : Icons.arrow_downward, size: 12, color: Color(0xFF0D9488)),
-                         ],
-                       ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              // Reserve & Implant Row
-              if (pkg.govtReserve == 'YES' || (pkg.implant.isNotEmpty && pkg.implant.toLowerCase() != 'no'))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8.0),
-                  child: Row(
-                    children: [
-                      if (pkg.govtReserve == 'YES') ...[
-                         _buildTag(Icons.lock, 'RESERVED', const Color(0xFF10B981)), // Emerald
-                         const SizedBox(width: 8),
-                      ],
-                      if (pkg.implant.isNotEmpty && pkg.implant.toLowerCase() != 'no') 
-                         _buildTag(Icons.medical_services, 'IMPLANT', const Color(0xFFF97316)), // Coral for implant highlight
-                    ],
-                  ),
-                ),
-              
-             Text(
-                pkg.speciality,
-                style: const TextStyle(color: Colors.grey, fontSize: 13, fontStyle: FontStyle.italic),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTag(IconData icon, String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(6),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: color),
-          const SizedBox(width: 4),
-          Text(
-            label, 
-            style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w500),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPaginationBar(BuildContext context, DataService dataService) {
-    return Container(
-       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-       decoration: BoxDecoration(
-         color: Colors.white,
-         border: Border(top: BorderSide(color: Colors.grey.shade200)),
-       ),
-       child: Row(
-         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-         children: [
-           Text(
-             dataService.pageInfo,
-             style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-           ),
-           Row(
-             children: [
-               IconButton(
-                 icon: const Icon(Icons.chevron_left),
-                 onPressed: dataService.currentPage > 1 
-                   ? () => dataService.setPage(dataService.currentPage - 1) 
-                   : null,
-               ),
-               Text('${dataService.currentPage}/${dataService.totalPages}'),
-               IconButton(
-                 icon: const Icon(Icons.chevron_right),
-                 onPressed: dataService.currentPage < dataService.totalPages
-                   ? () => dataService.setPage(dataService.currentPage + 1)
-                   : null,
-               ),
-             ],
-           ),
-           DropdownButton<int>(
-             value: dataService.pageSize,
-             items: [10, 25, 50, 100].map((s) => DropdownMenuItem(value: s, child: Text('$s'))).toList(),
-             onChanged: (val) {
-               if (val != null) dataService.setPageSize(val);
-             },
-             underline: Container(),
-             style: const TextStyle(fontSize: 12, color: Colors.black),
-           ),
-         ],
-       ),
     );
   }
 }

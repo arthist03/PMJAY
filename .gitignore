@@ -1,6 +1,4 @@
-build/
+app/google-services.json
+android\app\google-services.json
 .dart_tool/
-.packages
-pubspec.lock
-android/.gradle/
-ios/Pods/
+build/

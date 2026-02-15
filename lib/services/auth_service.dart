@@ -1,0 +1,323 @@
+import 'package:flutter/foundation.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+class AuthService extends ChangeNotifier {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  final GoogleSignIn _googleSignIn = GoogleSignIn();
+
+  User? get currentUser => _auth.currentUser;
+
+  bool _isLoading = false;
+  bool get isLoading => _isLoading;
+
+  String? _error;
+  String? get error => _error;
+
+  // App specific user fields
+  bool _isOnboarded = false;
+  bool get isOnboarded => _isOnboarded;
+
+  bool _isAdmin = false;
+  bool get isAdmin => _isAdmin;
+
+  String? _userName;
+  String? get userName => _userName;
+
+  String? _userDepartment;
+  String? get userDepartment => _userDepartment;
+  
+  String? _userPosition;
+  String? get userPosition => _userPosition;
+
+  int _loginCount = 0;
+  int get loginCount => _loginCount;
+  
+  String? _userMedicalCollege;
+  String? get userMedicalCollege => _userMedicalCollege;
+
+  String? _userSpeciality;
+  String? get userSpeciality => _userSpeciality;
+
+  bool get shouldShowFeedback => _loginCount > 0 && _loginCount % 3 == 0;
+
+  AuthService() {
+    _auth.authStateChanges().listen((User? user) {
+      if (user != null) {
+        loadUserProfile();
+      } else {
+        _clearLocalState();
+      }
+      notifyListeners();
+    });
+  }
+
+  void _setLoading(bool val) {
+    _isLoading = val;
+    if (val) _error = null; // Clear error on new op
+    notifyListeners();
+  }
+
+  void _setError(String msg) {
+    _error = msg;
+    notifyListeners();
+  }
+
+  void _clearLocalState() {
+    _isOnboarded = false;
+    _isAdmin = false;
+    _userName = null;
+    _userDepartment = null;
+    _userPosition = null;
+    _userMedicalCollege = null;
+    _userSpeciality = null;
+    _loginCount = 0;
+  }
+
+  // --- Auth Actions ---
+
+  Future<bool> signUpWithEmail(String email, String password, String fullName) async {
+    _setLoading(true);
+    try {
+      final credential = await _auth.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      
+      if (credential.user != null) {
+        // Create user document with name
+        await _firestore.collection('users').doc(credential.user!.uid).set({
+          'email': email,
+          'fullName': fullName,
+          'uid': credential.user!.uid,
+          'createdAt': FieldValue.serverTimestamp(),
+          'onboarded': false,
+          'role': 'user', // Default role
+          'loginCount': 0, // Initial login count
+          'lastLogin': FieldValue.serverTimestamp(), // Initial login timestamp
+        });
+        return true;
+      }
+      return false;
+    } on FirebaseAuthException catch (e) {
+      String msg = 'An unknown error occurred.';
+      if (e.code == 'weak-password') msg = 'The password provided is too weak.';
+      else if (e.code == 'email-already-in-use') msg = 'The account already exists for that email.';
+      else if (e.code == 'invalid-email') msg = 'The email address is invalid.';
+      
+      _setError(msg);
+      return false;
+    } catch (e) {
+      _setError(e.toString());
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<bool> signInWithEmail(String email, String password) async {
+    _setLoading(true);
+    try {
+      final cred = await _auth.signInWithEmailAndPassword(email: email, password: password);
+      if (cred.user != null) {
+        await _updateLoginStats(cred.user!.uid);
+        await loadUserProfile();
+        return true;
+      }
+    } on FirebaseAuthException catch (e) {
+      String msg = 'An unknown error occurred.';
+      if (e.code == 'user-not-found') msg = 'No user found for that email.';
+      else if (e.code == 'wrong-password') msg = 'Wrong password provided.';
+      else if (e.code == 'invalid-email') msg = 'The email address is invalid.';
+      else if (e.code == 'user-disabled') msg = 'This user account has been disabled.';
+      
+      _setError(msg);
+    } catch (e) {
+      _setError(e.toString());
+    } finally {
+      _setLoading(false);
+    }
+    return false;
+  }
+
+  Future<bool> signInWithGoogle() async {
+    _setLoading(true);
+    try {
+      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+      if (googleUser == null) {
+        _setLoading(false);
+        return false; // User canceled
+      }
+
+      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final AuthCredential credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      final UserCredential cred = await _auth.signInWithCredential(credential);
+      final User? user = cred.user;
+
+      if (user != null) {
+        final docRef = _firestore.collection('users').doc(user.uid);
+        final doc = await docRef.get();
+
+        if (!doc.exists) {
+          // New Google User
+          await docRef.set({
+            'uid': user.uid,
+            'email': user.email,
+            'fullName': user.displayName, // Grab name from Google
+            'photoUrl': user.photoURL,
+            'createdAt': FieldValue.serverTimestamp(),
+            'onboarded': false,
+            'role': 'user',
+            'loginCount': 0, // Will inc below
+            'lastLogin': FieldValue.serverTimestamp(),
+          });
+        }
+        
+        await _updateLoginStats(user.uid);
+        await loadUserProfile();
+        return true;
+      }
+    } catch (e) {
+      _setError(e.toString());
+    } finally {
+      _setLoading(false);
+    }
+    return false;
+  }
+
+  Future<void> forgotPassword(String email) async {
+    _setLoading(true);
+    try {
+      await _auth.sendPasswordResetEmail(email: email);
+      // Success is just completing without error
+    } on FirebaseAuthException catch (e) {
+      String msg = 'Error sending reset email.';
+      if (e.code == 'user-not-found') msg = 'No user found with this email.';
+      else if (e.code == 'invalid-email') msg = 'Invalid email address.';
+      _setError(msg);
+      rethrow; // Let UI handle nice message if successful vs error
+    } catch (e) {
+      _setError(e.toString());
+      rethrow;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<void> signOut() async {
+    _setLoading(true);
+    try {
+      await _googleSignIn.signOut();
+      await _auth.signOut();
+      _clearLocalState();
+    } catch (e) {
+      _setError(e.toString());
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  // --- Firestore & Profile Helpers ---
+
+  Future<void> _updateLoginStats(String uid) async {
+    try {
+      final docRef = _firestore.collection('users').doc(uid);
+      await docRef.update({
+        'lastLogin': FieldValue.serverTimestamp(),
+        'loginCount': FieldValue.increment(1),
+      });
+    } catch (e) {
+      // Non-critical, just log
+      debugPrint('Error updating login stats: $e');
+    }
+  }
+
+  Future<void> loadUserProfile() async {
+    if (_auth.currentUser == null) return;
+    
+    try {
+      final doc = await _firestore.collection('users').doc(_auth.currentUser!.uid).get();
+      if (doc.exists) {
+        final data = doc.data()!;
+        _isOnboarded = data['onboarded'] ?? false;
+        _isAdmin = data['role'] == 'admin';
+        _userName = data['fullName'];
+        _userDepartment = data['department'];
+        _userPosition = data['position'];
+        _userMedicalCollege = data['medicalCollege'];
+        _userSpeciality = data['speciality'];
+        _loginCount = data['loginCount'] ?? 0;
+      }
+      notifyListeners();
+    } catch (e) {
+      debugPrint('Error loading profile: $e');
+    }
+  }
+
+  Future<bool> completeOnboarding() async {
+    if (_auth.currentUser == null) return false;
+    _setLoading(true);
+
+    try {
+      await _firestore.collection('users').doc(_auth.currentUser!.uid).update({
+        'onboarded': true,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      _isOnboarded = true;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _setError(e.toString());
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
+  Future<bool> saveOnboardingData({
+    required String fullName,
+    required String department,
+    required String position,
+    required String yearsOfExperience,
+    required String medicalCollege,
+    required String speciality,
+  }) async {
+    if (_auth.currentUser == null) return false;
+    _setLoading(true);
+
+    try {
+      await _firestore.collection('users').doc(_auth.currentUser!.uid).set({
+        'fullName': fullName,
+        'department': department,
+        'position': position,
+        'yearsOfExperience': yearsOfExperience,
+        'medicalCollege': medicalCollege,
+        'speciality': speciality,
+        'onboarded': true,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      _isOnboarded = true;
+      _userName = fullName;
+      _userDepartment = department;
+      _userPosition = position;
+      _userMedicalCollege = medicalCollege;
+      _userSpeciality = speciality;
+      
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _setError(e.toString());
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+}

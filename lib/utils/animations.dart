@@ -237,29 +237,4 @@ class _TopSnackBarState extends State<_TopSnackBar> with SingleTickerProviderSta
   }
 }
 
-// 5. Custom Page Route (Slide Up)
-class SlideUpRoute extends PageRouteBuilder {
-  final Widget page;
-  SlideUpRoute({required this.page})
-      : super(
-          pageBuilder: (context, animation, secondaryAnimation) => page,
-          transitionsBuilder: (context, animation, secondaryAnimation, child) {
-            const begin = Offset(0.0, 0.1); // Slide from slightly below
-            const end = Offset.zero;
-            const curve = Curves.easeOut;
-
-            var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-            var offsetAnimation = animation.drive(tween);
-            var fadeAnimation = animation.drive(Tween(begin: 0.0, end: 1.0));
-
-            return SlideTransition(
-              position: offsetAnimation,
-              child: FadeTransition(
-                opacity: fadeAnimation,
-                child: child,
-              ),
-            );
-          },
-          transitionDuration: const Duration(milliseconds: 300),
-        );
-}
+// 5. Custom Page Route (Slide Up) - REMOVED (Moved to page_transitions.dart)

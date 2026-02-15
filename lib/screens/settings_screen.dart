@@ -1,0 +1,346 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../services/auth_service.dart';
+import '../services/data_service.dart';
+import 'auth/login_screen.dart';
+import '../utils/page_transitions.dart';
+import 'edit_profile_screen.dart';
+import '../widgets/custom_snackbar.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: Text('Settings', style: TextStyle(color: theme.appBarTheme.foregroundColor, fontWeight: FontWeight.bold)),
+        backgroundColor: theme.appBarTheme.backgroundColor,
+        elevation: 0,
+        iconTheme: theme.appBarTheme.iconTheme,
+      ),
+      body: Consumer<AuthService>(
+        builder: (context, auth, _) {
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              // 1. Profile Card
+              _buildProfileCard(context, auth, theme, isDark),
+              const SizedBox(height: 24),
+
+              // 2. Data Management
+              _buildSectionHeader('Data Management', theme),
+              Consumer<DataService>(
+                builder: (context, dataService, _) => _buildListTile(
+                  context,
+                  icon: Icons.upload_file,
+                  title: 'Upload Excel File',
+                  subtitle: 'Load optional dataset (.xlsx)',
+                  theme: theme,
+                  onTap: () async {
+                    try {
+                      await dataService.uploadExcelFile();
+                      if (context.mounted && dataService.hasUploadedData) {
+                         CustomSnackBar.show(context, 'Loaded ${dataService.uploadedData.length} rows from file.', isError: false);
+                      }
+                    } catch (e) {
+                      if (context.mounted) {
+                         CustomSnackBar.show(context, 'Upload failed: $e', isError: true);
+                      }
+                    }
+                  },
+                  trailing: dataService.isLoading 
+                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) 
+                    : null,
+                ),
+              ),
+              const Divider(height: 32),
+
+              // 3. Account
+              _buildSectionHeader('Account', theme),
+              _buildListTile(
+                context,
+                icon: Icons.lock_outline,
+                title: 'Change Password',
+                subtitle: 'Update your login password',
+                theme: theme,
+                onTap: () => _showChangePasswordDialog(context, auth),
+              ),
+              _buildListTile(
+                context,
+                icon: Icons.edit_outlined,
+                title: 'Edit Profile',
+                subtitle: 'Update name, role, etc.',
+                theme: theme,
+                onTap: () {
+                   Navigator.push(context, SlideUpRoute(page: const EditProfileScreen()));
+                },
+              ),
+              const Divider(height: 32),
+
+              // 4. About
+              _buildSectionHeader('About', theme),
+              _buildListTile(
+                context,
+                icon: Icons.info_outline,
+                title: 'App Version',
+                subtitle: 'MedAssist Pro v1.0.0',
+                theme: theme,
+                onTap: null, // Static
+              ),
+               _buildListTile(
+                context,
+                icon: Icons.gavel_outlined,
+                title: 'Disclaimer',
+                subtitle: 'Read our disclaimer',
+                theme: theme,
+                onTap: () => _showDisclaimerDialog(context),
+              ),
+              _buildListTile(
+                context,
+                icon: Icons.security,
+                title: 'Security Info',
+                subtitle: 'Data privacy details',
+                theme: theme,
+                onTap: () => _showSecurityDialog(context),
+              ),
+              const SizedBox(height: 32),
+
+              // 5. Sign Out
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: () => _showLogoutDialog(context, auth),
+                  style: TextButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    backgroundColor: isDark ? Colors.red.withOpacity(0.1) : const Color(0xFFFEE2E2),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: const Text('Sign Out', style: TextStyle(color: Colors.red, fontSize: 16, fontWeight: FontWeight.bold)),
+                ),
+              ),
+              const SizedBox(height: 40),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildProfileCard(BuildContext context, AuthService auth, ThemeData theme, bool isDark) {
+    final initials = (auth.userName?.isNotEmpty ?? false) ? auth.userName![0].toUpperCase() : 'U';
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: theme.cardTheme.color,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: isDark ? [] : [BoxShadow(color: Colors.grey.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
+        border: Border(left: BorderSide(color: theme.colorScheme.primary, width: 4)),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 28,
+            backgroundColor: theme.colorScheme.primary,
+            child: Text(initials, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: theme.colorScheme.onPrimary)),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(auth.userName ?? 'User', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: theme.textTheme.titleLarge?.color)),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    if (auth.userDepartment != null && auth.userDepartment!.isNotEmpty)
+                      _buildChip(auth.userDepartment!, theme, isDark),
+                    if (auth.userPosition != null && auth.userPosition!.isNotEmpty)
+                      _buildChip(auth.userPosition!, theme, isDark),
+                  ],
+                ),
+                 const SizedBox(height: 4),
+                 Text(auth.currentUser?.email ?? '', style: TextStyle(color: theme.textTheme.bodySmall?.color, fontSize: 13)),
+              ],
+            ),
+          ),
+          IconButton(
+            icon: Icon(Icons.edit_outlined, color: theme.colorScheme.primary),
+            onPressed: () {
+               Navigator.push(context, SlideUpRoute(page: const EditProfileScreen()));
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChip(String label, ThemeData theme, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: isDark ? theme.colorScheme.primary.withOpacity(0.2) : const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: isDark ? theme.colorScheme.primary.withOpacity(0.5) : const Color(0xFFBFDBFE)),
+      ),
+      child: Text(
+        label, 
+        style: TextStyle(
+          fontSize: 10, 
+          color: isDark ? theme.colorScheme.primary : const Color(0xFF1E40AF), 
+          fontWeight: FontWeight.w500
+        )
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title, ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text(title.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.disabledColor, letterSpacing: 1.0)),
+    );
+  }
+
+  Widget _buildListTile(BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback? onTap,
+    required ThemeData theme,
+    Widget? trailing,
+  }) {
+    return ListTile(
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      tileColor: theme.cardTheme.color,
+      leading: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primary.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, color: theme.colorScheme.primary, size: 20),
+      ),
+      title: Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: theme.textTheme.bodyLarge?.color)),
+      subtitle: Text(subtitle, style: TextStyle(fontSize: 12, color: theme.textTheme.bodySmall?.color)),
+      trailing: trailing ?? Icon(Icons.chevron_right, color: theme.disabledColor, size: 20),
+    );
+  }
+
+  void _showChangePasswordDialog(BuildContext context, AuthService auth) {
+    final passController = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Change Password'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+             const Text('Enter your new password below.'),
+             const SizedBox(height: 16),
+             TextField(
+               controller: passController,
+               obscureText: true,
+               decoration: const InputDecoration(
+                 hintText: 'New Password',
+                 border: OutlineInputBorder(),
+               ),
+             ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () async {
+               if (passController.text.length < 6) {
+                 CustomSnackBar.show(context, 'Password must be at least 6 characters', isError: true);
+                 return;
+               }
+               Navigator.pop(ctx);
+               try {
+                 await auth.currentUser?.updatePassword(passController.text);
+                 if (context.mounted) CustomSnackBar.show(context, 'Password updated successfully', isError: false);
+               } catch (e) {
+                 if (context.mounted) CustomSnackBar.show(context, 'Failed to update password. Relogin might be required.', isError: true);
+               }
+            },
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showDisclaimerDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Disclaimer'),
+         content: const SingleChildScrollView(
+          child: Text(
+            'This application is intended for reference and educational purposes only. '
+            'It is designed to assist medical professionals in identifying potential PMJAY packages '
+            'but does NOT guarantee pre-authorization or claim approval.\n\n'
+            'The final decision regarding package eligibility, coding, and claims rests with the '
+            'insurance provider and government authorities. Users are advised to verify all information '
+            'against official guidelines.',
+            style: TextStyle(fontSize: 14, height: 1.5),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+        ],
+      ),
+    );
+  }
+
+  void _showSecurityDialog(BuildContext context) {
+     showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Security Info'),
+        content: const Text(
+          'Your data privacy is important to us.\n\n'
+          '• Dataset uploads are processed locally on your device.\n'
+          '• Profile information is stored securely in the cloud.\n'
+          '• No patient data is collected or transmitted by this app.',
+          style: TextStyle(fontSize: 14, height: 1.5),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
+        ],
+      ),
+    );
+  }
+
+  void _showLogoutDialog(BuildContext context, AuthService auth) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign Out'),
+        content: const Text('Are you sure you want to sign out?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(ctx); // Close dialog
+              auth.signOut();
+              Navigator.of(context).pushAndRemoveUntil(
+                SlideUpRoute(page: const LoginScreen()),
+                (route) => false,
+              );
+            },
+            child: const Text('Sign Out', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+}

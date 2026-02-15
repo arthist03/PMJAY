@@ -1,0 +1,213 @@
+﻿Running Gradle task 'assembleDebug'...                          
+flutter : Warning: Flutter 
+support for your project's 
+Gradle version (8.4.0) will 
+soon be dropped. Please 
+upgrade your Gradle version 
+to a version of at least 
+8.7.0 soon.
+At line:1 char:1
++ flutter build apk --debug 
+*> build_log.txt
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~
+    + CategoryInfo          : 
+    NotSpecified: (Warning:   
+  Flutte...ast 8.7.0 soon.:   
+ String) [], RemoteExcepti    
+on
+    + FullyQualifiedErrorId : 
+    NativeCommandError
+ 
+Alternatively, use the flag "-
+-android-skip-build-dependency
+-validation" to bypass this 
+check.
+
+Potential fix: Your project's 
+gradle version is typically 
+defined in the gradle wrapper 
+file. By default, this can be 
+found at C:\Users\KADIYA\Deskt
+op\ARTH\Personal\Mission Proje
+cts\PMJAY\maa_yojana_tracker\a
+ndroid/gradle/wrapper/gradle-w
+rapper.properties. 
+For more information, see http
+s://docs.gradle.org/current/us
+erguide/gradle_wrapper.html.
+
+Warning: Flutter support for 
+your project's Android Gradle 
+Plugin version (Android 
+Gradle Plugin version 8.2.1) 
+will soon be dropped. Please 
+upgrade your Android Gradle 
+Plugin version to a version 
+of at least Android Gradle 
+Plugin version 8.6.0 soon.
+Alternatively, use the flag "-
+-android-skip-build-dependency
+-validation" to bypass this 
+check.
+
+Potential fix: Your project's 
+AGP version is typically 
+defined in the plugins block 
+of the `settings.gradle` file 
+(C:\Users\KADIYA\Desktop\ARTH\
+Personal\Mission Projects\PMJA
+Y\maa_yojana_tracker\android/s
+ettings.gradle), by a plugin 
+with the id of 
+com.android.application. 
+If you don't see a plugins 
+block, your project was 
+likely created with an older 
+template version. In this 
+case it is most likely 
+defined in the top-level 
+build.gradle file (C:\Users\KA
+DIYA\Desktop\ARTH\Personal\Mis
+sion Projects\PMJAY\maa_yojana
+_tracker\android/build.gradle)
+ by the following line in the 
+dependencies block of the 
+buildscript: "classpath 'com.a
+ndroid.tools.build:gradle:<ver
+sion>'".
+
+Warning: Flutter support for 
+your project's Kotlin version 
+(1.9.10) will soon be 
+dropped. Please upgrade your 
+Kotlin version to a version 
+of at least 2.1.0 soon.
+Alternatively, use the flag "-
+-android-skip-build-dependency
+-validation" to bypass this 
+check.
+
+Potential fix: Your project's 
+KGP version is typically 
+defined in the plugins block 
+of the `settings.gradle` file 
+(C:\Users\KADIYA\Desktop\ARTH\
+Personal\Mission Projects\PMJA
+Y\maa_yojana_tracker\android/s
+ettings.gradle), by a plugin 
+with the id of 
+org.jetbrains.kotlin.android. 
+If you don't see a plugins 
+block, your project was 
+likely created with an older 
+template version, in which 
+case it is most likely 
+defined in the top-level 
+build.gradle file (C:\Users\KA
+DIYA\Desktop\ARTH\Personal\Mis
+sion Projects\PMJAY\maa_yojana
+_tracker\android/build.gradle)
+ by the ext.kotlin_version 
+property.
+
+Warning: SDK processing. This 
+version only understands SDK 
+XML versions up to 3 but an 
+SDK XML file of version 4 was 
+encountered. This can happen 
+if you use versions of 
+Android Studio and the 
+command-line tools that were 
+released at different times.
+lib/screens/home_screen.dart:4
+39:56: Error: 'SlideUpRoute' 
+is imported from both 'package
+:maa_yojana_tracker/utils/anim
+ations.dart' and 'package:maa_
+yojana_tracker/utils/page_tran
+sitions.dart'.
+                 Navigator.of(
+context).pushReplacement(Slide
+UpRoute(page: const 
+LoginScreen()));
+                              
+                         
+^^^^^^^^^^^^
+lib/screens/home_screen.dart:7
+87:35: Error: 'SlideUpRoute' 
+is imported from both 'package
+:maa_yojana_tracker/utils/anim
+ations.dart' and 'package:maa_
+yojana_tracker/utils/page_tran
+sitions.dart'.
+          
+Navigator.push(context, 
+SlideUpRoute(page: 
+DetailScreen(package: pkg)));
+                              
+    ^^^^^^^^^^^^
+lib/screens/auth/onboarding_sc
+reen.dart:77:23: Error: The 
+method 'showCustomSnackBar' 
+isn't defined for the type 
+'_OnboardingScreenState'.
+ - '_OnboardingScreenState' 
+is from 'package:maa_yojana_tr
+acker/screens/auth/onboarding_
+screen.dart' ('lib/screens/aut
+h/onboarding_screen.dart').
+Try correcting the name to 
+the name of an existing 
+method, or defining a method 
+named 'showCustomSnackBar'.
+         if (mounted) 
+showCustomSnackBar(context, 
+authService.error ?? 'Failed 
+to save profile', isError: 
+true);
+                      
+^^^^^^^^^^^^^^^^^^
+lib/screens/disclaimer_screen.
+dart:112:42: Error: The 
+argument type 'Future<void> 
+Function()?' can't be 
+assigned to the parameter 
+type 'void Function()'.
+ - 'Future' is from 
+'dart:async'.
+                      onTap: 
+_isAccepted ? 
+_completeDisclaimer : null,
+                              
+           ^
+Target 
+kernel_snapshot_program 
+failed: Exception
+
+
+FAILURE: Build failed with an 
+exception.
+
+* What went wrong:
+Execution failed for task ':ap
+p:compileFlutterBuildDebug'.
+> Process 'command 
+'C:\flutter\bin\flutter.bat'' 
+finished with non-zero exit 
+value 1
+
+* Try:
+> Run with --stacktrace 
+option to get the stack trace.
+> Run with --info or --debug 
+option to get more log output.
+> Run with --scan to get full 
+insights.
+> Get more help at 
+https://help.gradle.org.
+
+BUILD FAILED in 26s
+Running Gradle task 'assembleDebug'...                             27.1s
+Gradle task assembleDebug 
+failed with exit code 1

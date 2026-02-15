@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "75260101878",
+    "project_id": "findnclaim",
+    "storage_bucket": "findnclaim.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:75260101878:android:7bdb16e1ffa44aefc658d7",
+        "android_client_info": {
+          "package_name": "com.example.maa_yojana_tracker"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "75260101878-96smc4vhrh1p8hhvbe5h1lk00r9bs1ji.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC64EmKF6RpLbVL8mRFCa0PoMxsw1ix8Qw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "75260101878-96smc4vhrh1p8hhvbe5h1lk00r9bs1ji.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:75260101878:android:ffcfb224e8df12c1c658d7",
+        "android_client_info": {
+          "package_name": "com.findnclaim.pro"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "75260101878-96smc4vhrh1p8hhvbe5h1lk00r9bs1ji.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC64EmKF6RpLbVL8mRFCa0PoMxsw1ix8Qw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "75260101878-96smc4vhrh1p8hhvbe5h1lk00r9bs1ji.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

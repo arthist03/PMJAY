@@ -6,8 +6,8 @@ import 'package:csv/csv.dart';
 import 'package:excel/excel.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import 'package:file_picker/file_picker.dart';
 
-// Top-level function for compute
 // Top-level function for compute
 List<MedicalPackage> parsePackages(String jsonString) {
   try {
@@ -20,20 +20,14 @@ List<MedicalPackage> parsePackages(String jsonString) {
     }
 
     // 2. Fix trailing comma inside the array (e.g. "...,]")
-    // If the file ended with "},", after wrapping we have "},]".
     if (jsonString.endsWith(',]')) {
       jsonString = jsonString.substring(0, jsonString.length - 2) + ']';
     }
-    
-    // 3. Handle case where file ends with "}" (no comma) but we wrapped it.
-    // That case "..., {}]" is valid.
     
     final List<dynamic> parsed = jsonDecode(jsonString);
     return parsed.map<MedicalPackage>((json) => MedicalPackage.fromJson(json)).toList();
   } catch (e) {
     debugPrint("JSON Parse Error: $e");
-    // Fallback: If strict parsing fails, try to parse line by line or object by object?
-    // For now, return empty to avoid crashing.
     return [];
   }
 }
@@ -49,6 +43,9 @@ class DataService extends ChangeNotifier {
   int _currentPage = 1;
   int _pageSize = 25;
   bool _isLoading = false;
+  List<MedicalPackage> _uploadedData = [];
+  int _totalRows = 0;
+  int _totalPages = 0;
 
   // Getters
   List<MedicalPackage> get allData => _allData;
@@ -60,6 +57,9 @@ class DataService extends ChangeNotifier {
   String? get sortColumn => _sortColumn;
   bool get sortAscending => _sortAscending;
   Map<String, Set<String>> get activeFilters => _activeFilters;
+  String get currentSearchQuery => _searchQuery;
+  List<MedicalPackage> get uploadedData => _uploadedData;
+  bool get hasUploadedData => _uploadedData.isNotEmpty;
 
   List<MedicalPackage> get currentPageData {
     if (_filteredData.isEmpty) return [];
@@ -73,12 +73,20 @@ class DataService extends ChangeNotifier {
 
   int get totalPages => (_filteredData.length / _pageSize).ceil();
   int get totalRows => _allData.length;
-  int get filteredRows => _filteredData.length; // Added for convenience 
+  int get filteredRows => _filteredData.length;
   
   Set<String> get uniqueCodes => _allData.map((e) => e.packageCode).toSet();
   Set<String> get uniqueSpecialities => _allData.map((e) => e.speciality).toSet();
   Set<String> get uniqueCategories => _allData.map((e) => e.packageCategory).toSet();
   
+  Map<String, int> get specialityCounts {
+     final map = <String, int>{};
+     for (var pkg in _allData) {
+       map[pkg.speciality] = (map[pkg.speciality] ?? 0) + 1;
+     }
+     return Map.fromEntries(map.entries.toList()..sort((a, b) => a.key.compareTo(b.key)));
+  }
+
   int get duplicateCount {
      if (_allData.isEmpty) return 0;
      final codes = _allData.map((e) => e.packageCode).toList();
@@ -91,263 +99,238 @@ class DataService extends ChangeNotifier {
     final end = (start + _pageSize - 1 < _filteredData.length)
         ? start + _pageSize - 1
         : _filteredData.length;
-    // Using filtered total as context generally makes more sense in search UIs
-    // But user prompt example "1-25 of 3,453" suggests total dataset.
-    // I will return "X-Y of Z" where Z is filtered count to be standard standard,
-    // unless user explicitly meant total dataset even when filtered.
-    // Let's assume standard behavior: Z is the count of items matching the criteria.
     return '$start-$end of ${_filteredData.length}'; 
   }
 
-  // Methods
-  Future<void> loadDataset(String name) async {
-    _isLoading = true;
-    notifyListeners();
+  // --- Public Methods for UI ---
 
-    try {
-      final String fileName = name == 'robotic' 
-          ? 'assets/robotic_surgeries.json' 
-          : 'assets/packages.json';
-          
-      final String jsonString = await rootBundle.loadString(fileName);
-      
-      // Compute in background
-      _allData = await compute(parsePackages, jsonString);
-      _currentDataset = name;
-      _cacheValues();
-      
-      // Reset state
-      _activeFilters.clear();
-      _searchQuery = '';
-      _sortColumn = null;
-      _sortAscending = true;
-      _currentPage = 1;
-      
-      _applyFiltersAndSearch();
-    } catch (e) {
-      debugPrint('Error loading dataset: $e');
-      _allData = [];
-      _filteredData = [];
-      _applyFiltersAndSearch(); // Ensure filtered data is refined (empty)
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
+  void setSearch(String query) {
+    _searchQuery = query;
+    _currentPage = 1;
+    _processData();
+    notifyListeners();
   }
 
-  void _applyFiltersAndSearch() {
-    List<MedicalPackage> temp = List.from(_allData);
-
-    // 1. Active Filters (Applied FIRST as requested)
-    if (_activeFilters.isNotEmpty) {
-      temp = temp.where((pkg) {
-        for (var entry in _activeFilters.entries) {
-          final field = entry.key;
-          final validValues = entry.value;
-          if (validValues.isEmpty) continue;
-          
-          String val = '';
-          switch (field) {
-             case 'category': val = pkg.packageCategory; break;
-             case 'speciality': val = pkg.speciality; break;
-             case 'govtReserve': val = pkg.govtReserve; break;
-             case 'implant': val = pkg.implant; break;
-             case 'packageStratification': val = pkg.packageStratification; break;
-             default: val = '';
-          }
-          if (!validValues.contains(val)) return false;
-        }
-        return true;
-      }).toList();
+  void setSort(String column) {
+    if (_sortColumn == column) {
+      _sortAscending = !_sortAscending;
+    } else {
+      _sortColumn = column;
+      _sortAscending = true;
     }
+    _processData();
+    notifyListeners();
+  }
 
-    // 2. Advanced Search
-    if (_searchQuery.isNotEmpty) {
-      // Regex to tokenize: "quoted string" OR key:value OR non-whitespace
-      // Matches: 
-      // 1. key: "value"  -> \w+:\s*"[^"]+"
-      // 2. key:value     -> \w+:\S+
-      // 3. "phrase"      -> "[^"]+"
-      // 4. word          -> \S+
-      final regex = RegExp(r'(\w+:\s*"[^"]+"|\w+:\S+|"[^"]+"|\S+)', caseSensitive: false);
-      final tokens = regex.allMatches(_searchQuery)
-          .map((m) => m.group(0)!)
-          .toList();
+  void toggleFilter(String field, String value) {
+    if (_activeFilters.containsKey(field) && _activeFilters[field]!.contains(value)) {
+      _activeFilters[field]!.remove(value);
+      if (_activeFilters[field]!.isEmpty) _activeFilters.remove(field);
+    } else {
+      if (!_activeFilters.containsKey(field)) _activeFilters[field] = {};
+      _activeFilters[field]!.add(value);
+    }
+    _currentPage = 1;
+    _processData();
+    notifyListeners();
+  }
+  
+  void clearFilters() {
+    _activeFilters.clear();
+    _currentPage = 1;
+    _processData();
+    notifyListeners();
+  }
 
-      debugPrint('Search Query: $_searchQuery');
-      debugPrint('Tokens: $tokens');
+  void setPage(int page) {
+    _currentPage = page;
+    notifyListeners();
+  }
 
-      temp = temp.where((pkg) {
-        for (var token in tokens) {
-            String t = token;
-            bool isNegated = false; // Could add -term support later if needed
+  void setPageSize(int size) {
+    _pageSize = size;
+    _currentPage = 1;
+    _totalPages = (_totalRows / _pageSize).ceil();
+    notifyListeners();
+  }
 
-            // Handle Quotes inside token
-            if (t.startsWith('"') && t.endsWith('"') && t.length >= 2) {
-              final phrase = t.substring(1, t.length - 1).toLowerCase();
-              // Quoted phrase -> Exact match across all fields (or loose match?)
-              // Request says: "Burns Management" -> exact phrase match across all fields
-              // We'll search concatenated string.
-              final fullText = '${pkg.packageCode} ${pkg.packageName} ${pkg.speciality} ${pkg.packageCategory} ${pkg.srNo} ${pkg.govtReserve} ${pkg.implant} ${pkg.preAuthDocument} ${pkg.claimDocument}'.toLowerCase();
-              if (!fullText.contains(phrase)) return false;
+  // --- Data Loading & Processing ---
+
+  Future<void> uploadExcelFile() async {
+    try {
+      FilePickerResult? result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['xlsx'],
+      );
+
+      if (result != null) {
+        _isLoading = true;
+        notifyListeners();
+
+        File file = File(result.files.single.path!);
+        var bytes = file.readAsBytesSync();
+        var excel = Excel.decodeBytes(bytes);
+
+        _uploadedData.clear();
+
+        for (var table in excel.tables.keys) {
+          int rowIndex = 0;
+          for (var row in excel.tables[table]!.rows) {
+            if (rowIndex == 0) { // Skip header
+              rowIndex++;
               continue; 
             }
             
-            // Handle Key:Value
-            if (t.contains(':') && !t.startsWith('"') && !t.endsWith('"')) {
-               final parts = t.split(':');
-               if (parts.length >= 2) { 
-                 final key = parts[0].toLowerCase();
-                 var val = parts.sublist(1).join(':').toLowerCase();
-                 
-                 // Remove quotes from value if present (e.g. name:"thermal burns")
-                 if (val.startsWith('"') && val.endsWith('"') && val.length >= 2) {
-                   val = val.substring(1, val.length - 1);
-                 }
+            try {
+               // rate parsing from Excel (assuming column 3)
+               final rateStr = row[3]?.value?.toString() ?? '0';
+               final rateNum = num.tryParse(rateStr.replaceAll(',', '')) ?? 0;
 
-                 bool match = false;
-                 switch (key) {
-                   case 'code': match = pkg.packageCode.toLowerCase().contains(val); break;
-                   case 'spec': match = pkg.speciality.toLowerCase().contains(val); break;
-                   case 'cat': match = pkg.packageCategory.toLowerCase().contains(val); break;
-                   case 'name': match = pkg.packageName.toLowerCase().contains(val); break;
-                   case 'reserve': match = pkg.govtReserve.toLowerCase().contains(val); break;
-                   case 'implant': match = pkg.implant.toLowerCase().contains(val); break;
-                   default: 
-                     // Unknown key, treat as free text search? 
-                     // Or ignore? Let's treat as text for robustness.
-                     match = '${pkg.packageCode} ${pkg.packageName}'.toLowerCase().contains(val);
-                 }
-                 if (!match) return false;
-                 continue;
-               }
+               _uploadedData.add(MedicalPackage(
+                srNo: row[0]?.value?.toString() ?? '',
+                packageCode: row[1]?.value?.toString() ?? '',
+                packageName: row[2]?.value?.toString() ?? '',
+                rate: rateNum,
+                speciality: row[4]?.value?.toString() ?? 'Unknown',
+                packageCategory: row[5]?.value?.toString() ?? 'General',
+                implant: row[6]?.value?.toString() ?? '',
+                govtReserve: '', // Assuming not in simplified excel or col index
+                packageStratification: '',
+                preAuthDocument: '',
+                claimDocument: '',
+               ));
+            } catch (e) {
+              debugPrint('Error parsing row $rowIndex: $e');
             }
-            
-            // Plain Text Token -> Search ALL fields
-            final q = t.toLowerCase();
-            final fullText = '${pkg.packageCode} ${pkg.packageName} ${pkg.speciality} ${pkg.packageCategory} ${pkg.srNo} ${pkg.govtReserve} ${pkg.implant} ${pkg.preAuthDocument} ${pkg.claimDocument}'.toLowerCase();
-            if (!fullText.contains(q)) return false;
+            rowIndex++;
+          }
         }
-        return true;
-      }).toList();
-      
-      debugPrint('Results found: ${temp.length}');
+
+        _currentDataset = 'uploaded';
+        _processData();
+        _isLoading = false;
+        notifyListeners();
+      }
+    } catch (e) {
+      _isLoading = false;
+      notifyListeners();
+      debugPrint('Error picking/parsing file: $e');
+      rethrow; 
+    }
+  }
+
+  Future<void> loadDataset(String type) async {
+    _isLoading = true;
+    _currentDataset = type;
+    notifyListeners();
+
+    if (type == 'uploaded') {
+       if (_uploadedData.isEmpty) {
+         _filteredData = [];
+         _totalRows = 0;
+       }
+       _processData();
+       _isLoading = false;
+       notifyListeners();
+       return;
     }
 
-    // 3. Sort
+    try {
+      final String response = await rootBundle.loadString(type == 'robotic' ? 'assets/robotic_surgeries.json' : 'assets/packages.json');
+      
+      // Compute in background
+      _allData = await compute(parsePackages, response);
+      
+      _processData();
+    } catch (e) {
+      debugPrint('Error loading dataset: $e');
+      _allData = [];
+    }
+
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  void _processData() {
+    List<MedicalPackage> sourceData;
+    if (_currentDataset == 'uploaded') {
+      sourceData = _uploadedData;
+    } else {
+      sourceData = _allData;
+    }
+    
+    var filtered = sourceData.where((pkg) {
+      bool matchesSearch = true;
+      if (_searchQuery.isNotEmpty) {
+        final query = _searchQuery.toLowerCase();
+        matchesSearch = pkg.packageName.toLowerCase().contains(query) ||
+                        pkg.packageCode.toLowerCase().contains(query) || 
+                        pkg.speciality.toLowerCase().contains(query);
+      }
+
+      bool matchesFilters = true;
+      if (_activeFilters.isNotEmpty) {
+         for (var entry in _activeFilters.entries) {
+           final field = entry.key;
+           final values = entry.value;
+           if (values.isEmpty) continue;
+           
+           String? pkgVal;
+           if (field == 'category') pkgVal = pkg.packageCategory;
+           else if (field == 'speciality') pkgVal = pkg.speciality;
+           else if (field == 'implant') pkgVal = pkg.implant;
+           else if (field == 'govtReserve') pkgVal = pkg.govtReserve;
+           else if (field == 'packageStratification') pkgVal = pkg.packageStratification;
+
+           if (pkgVal == null || !values.contains(pkgVal)) {
+             matchesFilters = false;
+             break;
+           }
+         }
+      }
+
+      return matchesSearch && matchesFilters;
+    }).toList();
+
+    // Sort
     if (_sortColumn != null) {
-      temp.sort((a, b) {
+      filtered.sort((a, b) {
         int cmp = 0;
         switch (_sortColumn) {
           case 'rate': cmp = a.rate.compareTo(b.rate); break;
           case 'code': cmp = a.packageCode.compareTo(b.packageCode); break;
           case 'name': cmp = a.packageName.compareTo(b.packageName); break;
-          case 'speciality': cmp = a.speciality.compareTo(b.speciality); break;
-          case 'category': cmp = a.packageCategory.compareTo(b.packageCategory); break;
           case 'srNo': 
-             final nA = num.tryParse(a.srNo) ?? 0;
-             final nB = num.tryParse(b.srNo) ?? 0;
-             cmp = nA.compareTo(nB);
+             final sA = int.tryParse(a.srNo) ?? 0;
+             final sB = int.tryParse(b.srNo) ?? 0;
+             cmp = sA.compareTo(sB);
              break;
-          default: cmp = 0;
         }
         return _sortAscending ? cmp : -cmp;
       });
     }
 
-    _filteredData = temp;
-    _currentPage = 1;
-    notifyListeners();
+    _filteredData = filtered;
+    _totalRows = _filteredData.length;
+    _totalPages = (_totalRows / _pageSize).ceil();
+    if (_currentPage > _totalPages && _totalPages > 0) _currentPage = _totalPages;
+    if (_currentPage < 1) _currentPage = 1;
   }
-
-  Map<String, List<String>> _cachedUniqueValues = {};
-
-  // ... (inside loadDataset after _allData = await compute...)
-  
-  void _cacheValues() {
-    _cachedUniqueValues.clear();
-    final fields = ['category', 'speciality', 'govtReserve', 'implant', 'packageStratification'];
-    
-    for (var field in fields) {
-      Set<String> values = {};
-      for (var p in _allData) {
-         switch(field) {
-           case 'category': values.add(p.packageCategory); break;
-           case 'speciality': values.add(p.speciality); break;
-           case 'govtReserve': values.add(p.govtReserve); break;
-           case 'implant': values.add(p.implant); break;
-           case 'packageStratification': values.add(p.packageStratification); break;
-         }
-      }
-      final list = values.toList()..sort();
-      _cachedUniqueValues[field] = list;
-    }
-  }
-
-  // Update loadDataset to call this
-  // ...
 
   List<String> getUniqueValues(String field) {
-    if (_cachedUniqueValues.containsKey(field)) {
-      return _cachedUniqueValues[field]!;
+    if (field == 'implant') {
+       return _allData.map((e) => e.implant).where((e) => e.isNotEmpty).toSet().toList()..sort();
     }
-    return [];
-  }
-
-  void setSearch(String query) {
-    _searchQuery = query;
-    _applyFiltersAndSearch();
-  }
-  
-  void toggleFilter(String field, String value) {
-     if (!_activeFilters.containsKey(field)) {
-       _activeFilters[field] = {};
-     }
-     if (_activeFilters[field]!.contains(value)) {
-       _activeFilters[field]!.remove(value);
-     } else {
-       _activeFilters[field]!.add(value);
-     }
-     _applyFiltersAndSearch();
-  }
-
-  void clearFilters() {
-    _activeFilters.clear();
-    _applyFiltersAndSearch();
-  }
-
-  void setSort(String col) {
-    if (_sortColumn == col) {
-      _sortAscending = !_sortAscending;
-    } else {
-      _sortColumn = col;
-      _sortAscending = true;
+    switch (field) {
+      case 'category': return uniqueCategories.toList()..sort();
+      case 'speciality': return uniqueSpecialities.toList()..sort();
+      case 'govtReserve': return _allData.map((e) => e.govtReserve).toSet().toList()..sort();
+      case 'packageStratification': return _allData.map((e) => e.packageStratification).toSet().toList()..sort();
+      default: return [];
     }
-    _applyFiltersAndSearch(); // apply calling notifyListeners
   }
 
-  void setPage(int p) {
-    _currentPage = p;
-    notifyListeners();
-  }
-  
-  void setPageSize(int s) {
-    _pageSize = s;
-    _currentPage = 1; 
-    notifyListeners();
-  }
-  void restoreView(String query, Map<String, List<String>> filters, String? sortCol, bool sortAsc) {
-     _searchQuery = query;
-     _activeFilters.clear();
-     filters.forEach((key, value) {
-       _activeFilters[key] = value.toSet();
-     });
-     _sortColumn = sortCol;
-     _sortAscending = sortAsc;
-     _currentPage = 1;
-     _applyFiltersAndSearch();
-  }
-
+  // Keeping export methods as helpers
   Future<String> generateCsv() async {
     List<List<dynamic>> rows = [];
     rows.add([
