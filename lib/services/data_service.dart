@@ -330,6 +330,25 @@ class DataService extends ChangeNotifier {
     }
   }
 
+  String? findMatchingSpeciality(String userSpeciality) {
+    if (userSpeciality.isEmpty) return null;
+    final normalizedInput = userSpeciality.toLowerCase().trim();
+    
+    // 1. Exact match (case-insensitive)
+    for (var spec in uniqueSpecialities) {
+      if (spec.toLowerCase() == normalizedInput) return spec;
+    }
+
+    // 2. Contains match (e.g. "Cardio" in "Cardiology")
+    for (var spec in uniqueSpecialities) {
+      if (spec.toLowerCase().contains(normalizedInput) || normalizedInput.contains(spec.toLowerCase())) {
+        return spec;
+      }
+    }
+    
+    return null;
+  }
+
   // Keeping export methods as helpers
   Future<String> generateCsv() async {
     List<List<dynamic>> rows = [];

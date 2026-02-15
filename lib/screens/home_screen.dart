@@ -11,7 +11,9 @@ import '../providers/theme_provider.dart';
 import '../services/auth_service.dart';
 import 'settings_screen.dart';
 import 'admin_dashboard.dart';
+import 'admin_dashboard.dart';
 import '../widgets/department_category_list.dart';
+import '../services/feedback_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -27,10 +29,46 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       final ds = context.read<DataService>();
+      final auth = context.read<AuthService>();
+      final feedbackService = FeedbackService();
+
       if (ds.totalRows == 0) {
         ds.loadDataset('packages');
+      }
+      
+      // Notify app launch to increment count
+      await auth.notifyAppLaunch();
+      
+      // Auto-filter by department
+      if (mounted && auth.userSpeciality != null && auth.userSpeciality!.isNotEmpty) {
+        // Only apply if no filters are currently active (first launch)
+        if (ds.activeFilters.isEmpty) {
+           final match = ds.findMatchingSpeciality(auth.userSpeciality!);
+           if (match != null) {
+             ds.toggleFilter('speciality', match);
+             if (mounted) {
+               ScaffoldMessenger.of(context).showSnackBar(
+                 SnackBar(
+                   content: Text('Showing packages for $match based on your profile'),
+                   backgroundColor: Theme.of(context).colorScheme.primary,
+                   behavior: SnackBarBehavior.floating,
+                   action: SnackBarAction(
+                     label: 'Show All', 
+                     textColor: Colors.white,
+                     onPressed: () => ds.clearFilters(),
+                   ),
+                 ),
+               );
+             }
+           }
+        }
+      }
+      
+      // Check for feedback trigger
+      if (mounted) {
+        feedbackService.checkAndShowFeedback(context);
       }
     });
   }

@@ -1,4 +1,18 @@
-app/google-services.json
-android\app\google-services.json
+# Flutter
 .dart_tool/
+.packages
 build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Firebase
+android/app/google-services.json
+
+# Logs
+*.log
+
+# Misc
+analysis.txt
+build_log.txt
+build_log_utf8.txt
+run_log.txt
