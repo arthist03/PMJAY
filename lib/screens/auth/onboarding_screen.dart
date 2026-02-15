@@ -22,6 +22,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _medicalCollegeController = TextEditingController();
   final TextEditingController _experienceController = TextEditingController();
+  final TextEditingController _otherDepartmentController = TextEditingController();
+  final TextEditingController _otherPositionController = TextEditingController();
 
   String? _selectedDepartment;
   String? _selectedPosition;
@@ -45,9 +47,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   void initState() {
     super.initState();
-    // Defer accessing context to after build or use addPostFrameCallback if needed, 
-    // but Provider.of with listen:false is safe in initState usually.
-    // However, to be super safe and avoid dependOnInheritedWidgetOfExactType error:
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final authService = Provider.of<AuthService>(context, listen: false);
       if (authService.userName != null) {
@@ -61,27 +60,45 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _nameController.dispose();
     _medicalCollegeController.dispose();
     _experienceController.dispose();
+    _otherDepartmentController.dispose();
+    _otherPositionController.dispose();
     super.dispose();
+  }
+
+  String _toTitleCase(String text) {
+    if (text.isEmpty) return text;
+    return text.split(' ').map((word) {
+      if (word.isEmpty) return '';
+      return word[0].toUpperCase() + word.substring(1).toLowerCase();
+    }).join(' ');
   }
 
   Future<void> _submitProfile() async {
     if (_formKey.currentState!.validate()) {
       final authService = context.read<AuthService>();
       
+      String finalDepartment = _selectedDepartment!;
+      if (_selectedDepartment == 'Other') {
+        finalDepartment = _toTitleCase(_otherDepartmentController.text.trim());
+      }
+
+      String finalPosition = _selectedPosition!;
+      if (_selectedPosition == 'Other') {
+        finalPosition = _toTitleCase(_otherPositionController.text.trim());
+      }
+      
       final success = await authService.saveOnboardingData(
         fullName: _nameController.text.trim(),
-        department: _selectedDepartment!,
-        position: _selectedPosition!,
+        department: finalDepartment,
+        position: finalPosition,
         yearsOfExperience: _experienceController.text.trim(),
         medicalCollege: _medicalCollegeController.text.trim(),
-        speciality: _selectedDepartment!, // Using department as speciality
+        speciality: finalDepartment, // Using department as speciality
       );
 
       if (success) {
         if (!mounted) return;
         
-        // Check if disclaimer is already accepted (edge case if they uninstalled but account exists)
-        // Usually creating profile implies new install or new user.
         final prefs = await SharedPreferences.getInstance();
         final disclaimerAccepted = prefs.getBool('disclaimer_accepted') ?? false;
 
@@ -105,7 +122,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       backgroundColor: const Color(0xFFF5F8FF),
       appBar: AppBar(
         title: const Text('Complete Your Profile'),
-        automaticallyImplyLeading: false, // No back button
+        automaticallyImplyLeading: false, 
         centerTitle: true,
         backgroundColor: const Color(0xFF0080FF),
         foregroundColor: Colors.white,
@@ -189,6 +206,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                              onChanged: (val) => setState(() => _selectedDepartment = val),
                              validator: (val) => val == null ? 'Select your speciality' : null,
                            ),
+                           if (_selectedDepartment == 'Other') ...[
+                             const SizedBox(height: 12),
+                             TextFormField(
+                               controller: _otherDepartmentController,
+                               decoration: InputDecoration(
+                                 labelText: 'Enter Speciality',
+                                 prefixIcon: const Icon(Icons.edit, color: Color(0xFF0080FF)),
+                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                 filled: true,
+                                 fillColor: Colors.grey[50],
+                               ),
+                               validator: (val) {
+                                 if (val == null || val.trim().isEmpty) return 'Please enter your speciality';
+                                 return null;
+                               },
+                             ),
+                           ],
                            const SizedBox(height: 16),
                 
                            // Position Dropdown
@@ -205,6 +239,23 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                              onChanged: (val) => setState(() => _selectedPosition = val),
                              validator: (val) => val == null ? 'Select your position' : null,
                            ),
+                           if (_selectedPosition == 'Other') ...[
+                             const SizedBox(height: 12),
+                             TextFormField(
+                               controller: _otherPositionController,
+                               decoration: InputDecoration(
+                                 labelText: 'Enter Position',
+                                 prefixIcon: const Icon(Icons.edit, color: Color(0xFF0080FF)),
+                                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                                 filled: true,
+                                 fillColor: Colors.grey[50],
+                               ),
+                               validator: (val) {
+                                 if (val == null || val.trim().isEmpty) return 'Please enter your position';
+                                 return null;
+                               },
+                             ),
+                           ],
                            const SizedBox(height: 16),
                 
                            // Years of Experience

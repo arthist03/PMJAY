@@ -235,40 +235,80 @@ class SettingsScreen extends StatelessWidget {
   }
 
   void _showChangePasswordDialog(BuildContext context, AuthService auth) {
-    final passController = TextEditingController();
+    final currentPassController = TextEditingController();
+    final newPassController = TextEditingController();
+    final confirmPassController = TextEditingController();
+    
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Change Password'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-             const Text('Enter your new password below.'),
-             const SizedBox(height: 16),
-             TextField(
-               controller: passController,
-               obscureText: true,
-               decoration: const InputDecoration(
-                 hintText: 'New Password',
-                 border: OutlineInputBorder(),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+               const Text('In order to set a new password, you must verify your current one.'),
+               const SizedBox(height: 16),
+               TextField(
+                 controller: currentPassController,
+                 obscureText: true,
+                 decoration: const InputDecoration(
+                   labelText: 'Current Password',
+                   border: OutlineInputBorder(),
+                   contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                 ),
                ),
-             ),
-          ],
+               const SizedBox(height: 12),
+               TextField(
+                 controller: newPassController,
+                 obscureText: true,
+                 decoration: const InputDecoration(
+                   labelText: 'New Password',
+                   border: OutlineInputBorder(),
+                   contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                 ),
+               ),
+               const SizedBox(height: 12),
+               TextField(
+                 controller: confirmPassController,
+                 obscureText: true,
+                 decoration: const InputDecoration(
+                   labelText: 'Confirm New Password',
+                   border: OutlineInputBorder(),
+                   contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                 ),
+               ),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           TextButton(
             onPressed: () async {
-               if (passController.text.length < 6) {
-                 CustomSnackBar.show(context, 'Password must be at least 6 characters', isError: true);
+               final current = currentPassController.text;
+               final newPass = newPassController.text;
+               final confirm = confirmPassController.text;
+
+               if (current.isEmpty) {
+                 CustomSnackBar.show(context, 'Please enter your current password', isError: true);
                  return;
                }
-               Navigator.pop(ctx);
-               try {
-                 await auth.currentUser?.updatePassword(passController.text);
-                 if (context.mounted) CustomSnackBar.show(context, 'Password updated successfully', isError: false);
-               } catch (e) {
-                 if (context.mounted) CustomSnackBar.show(context, 'Failed to update password. Relogin might be required.', isError: true);
+               if (newPass.length < 6) {
+                 CustomSnackBar.show(context, 'New password must be at least 6 characters', isError: true);
+                 return;
+               }
+               if (newPass != confirm) {
+                 CustomSnackBar.show(context, 'New passwords do not match', isError: true);
+                 return;
+               }
+               
+               Navigator.pop(ctx); // Close dialog
+
+               // Call auth service
+               final success = await auth.changePassword(current, newPass);
+               if (success && context.mounted) {
+                 CustomSnackBar.show(context, 'Password updated successfully', isError: false);
                }
             },
             child: const Text('Update'),

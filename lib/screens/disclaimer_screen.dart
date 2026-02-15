@@ -42,10 +42,30 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
             children: [
               FadeInDown(
                 duration: const Duration(milliseconds: 600),
-                child: const Icon(
-                  Icons.verified_user_rounded,
-                  size: 64,
-                  color: Color(0xFF0080FF),
+                child: Container(
+                  height: 120,
+                  width: 120,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.1),
+                        blurRadius: 10,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: Image.asset(
+                      'assets/aiims_logo.png',
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) => const Icon(
+                        Icons.verified_user_rounded,
+                        size: 64,
+                        color: Color(0xFF0080FF),
+                      ),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 24),

@@ -10,8 +10,8 @@ import 'detail_screen.dart';
 import '../providers/theme_provider.dart';
 import '../services/auth_service.dart';
 import 'settings_screen.dart';
-import 'admin_dashboard.dart';
-import 'admin_dashboard.dart';
+import 'admin/admin_dashboard.dart';
+import '../widgets/department_category_list.dart';
 import '../widgets/department_category_list.dart';
 import '../services/feedback_service.dart';
 
@@ -119,8 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(height: 24),
                         _buildDatasetTabs(context, dataService, theme),
                         const SizedBox(height: 24),
-                        const DepartmentCategoryList(), // Added Department Wise View
-                        const SizedBox(height: 24),
+                        // DepartmentCategoryList removed as per request
                         _buildStatsSummary(context, dataService, theme),
                         const SizedBox(height: 24),
                         _buildFilterSection(context, dataService, theme),
@@ -201,15 +200,26 @@ class _HomeScreenState extends State<HomeScreen> {
         duration: const Duration(milliseconds: 800),
         child: Row(
           children: [
+            // 1. App Icon
             Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withOpacity(0.1),
+                color: theme.colorScheme.primary.withOpacity(0.05),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Image.asset('assets/icon/icon.png', height: 24, width: 24),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: Image.asset(
+                  'assets/icon/icon.png',
+                  height: 32,
+                  width: 32,
+                  fit: BoxFit.cover,
+                ),
+              ),
             ),
             const SizedBox(width: 12),
+            
+            // 2. Text
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -231,6 +241,20 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
               ],
+            ),
+            
+            const SizedBox(width: 12),
+
+            // 3. AIIMS Logo
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.asset(
+                'assets/aiims_logo.png',
+                height: 36, 
+                width: 36,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
+              ),
             ),
           ],
         ),

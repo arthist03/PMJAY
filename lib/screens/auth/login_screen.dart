@@ -9,6 +9,7 @@ import 'forgot_password_screen.dart';
 import '../../utils/page_transitions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../disclaimer_screen.dart';
+import '../../widgets/app_logo.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -116,7 +117,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               color: Colors.white.withOpacity(0.2),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.local_hospital, size: 56, color: Colors.white),
+                            child: const AppLogo(size: 56),
                           ),
                         ),
                         const SizedBox(height: 16),

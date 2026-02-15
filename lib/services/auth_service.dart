@@ -223,6 +223,37 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  Future<bool> changePassword(String currentPassword, String newPassword) async {
+    if (_auth.currentUser == null) return false;
+    _setLoading(true);
+
+    try {
+      final user = _auth.currentUser!;
+      final cred = EmailAuthProvider.credential(email: user.email!, password: currentPassword);
+      
+      // Re-authenticate first
+      await user.reauthenticateWithCredential(cred);
+      
+      // Update password
+      await user.updatePassword(newPassword);
+      
+      return true;
+    } on FirebaseAuthException catch (e) {
+      String msg = 'An error occurred.';
+      if (e.code == 'wrong-password') msg = 'The current password is incorrect.';
+      else if (e.code == 'weak-password') msg = 'The new password is too weak.';
+      else if (e.code == 'requires-recent-login') msg = 'Please log in again before changing your password.';
+      
+      _setError(msg);
+      return false;
+    } catch (e) {
+      _setError(e.toString());
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
   // --- Firestore & Profile Helpers ---
 
   Future<void> _updateLoginStats(String uid) async {

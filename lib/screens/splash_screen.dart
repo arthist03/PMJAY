@@ -7,6 +7,7 @@ import 'home_screen.dart';
 import 'auth/onboarding_screen.dart';
 import 'disclaimer_screen.dart';
 import 'auth/login_screen.dart';
+import '../widgets/app_logo.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -172,11 +173,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
             // Phase 1: Icon
             ScaleTransition(
               scale: _iconScaleAnimation,
-              child: const Icon(
-                Icons.local_hospital,
-                size: 80,
-                color: Colors.white,
-              ),
+              child: const AppLogo(size: 80),
             ),
             const SizedBox(height: 24),
             

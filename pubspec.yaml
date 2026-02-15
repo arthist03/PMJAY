@@ -48,6 +48,7 @@ dependencies:
   cloud_firestore: ^5.6.5
   google_sign_in: ^6.2.2
   flutter_secure_storage: ^9.2.4
+  intl: ^0.20.2
 
 dev_dependencies:
   flutter_test:
@@ -59,9 +60,8 @@ dev_dependencies:
 flutter_launcher_icons:
   android: true
   ios: true
+  adaptive_icon_background: "#0080FF"
   image_path: "assets/icon/icon.png"
-  adaptive_icon_background: "#0D9488"
-  adaptive_icon_foreground: "assets/icon/icon.png" # Using same image for foreground for now as placeholder
 
 flutter_native_splash:
   color: "#0080FF"
@@ -86,6 +86,7 @@ flutter:
     - assets/packages.json
     - assets/robotic_surgeries.json
     - assets/icon/
+    - assets/
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

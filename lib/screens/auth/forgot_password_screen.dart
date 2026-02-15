@@ -88,6 +88,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                        textAlign: TextAlign.center,
                        style: TextStyle(color: Color(0xFF64748B), fontSize: 15),
                      ),
+                     const SizedBox(height: 12),
+                     const Text(
+                       'Note: The email will be sent from "noreply@findnclaim.firebaseapp.com".\nPlease check your spam/junk folder if not found.',
+                       textAlign: TextAlign.center,
+                       style: TextStyle(color: Color(0xFFDC2626), fontSize: 13, height: 1.4),
+                     ),
                      const SizedBox(height: 32),
                      
                      TextField(
