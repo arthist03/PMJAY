@@ -44,6 +44,7 @@ class DataService extends ChangeNotifier {
   List<MedicalPackage> _allData = [];
   List<MedicalPackage> _filteredData = [];
   String _currentDataset = 'packages';
+  String _lastActiveDataset = 'packages'; // Track the user's selected tab
   String _searchQuery = '';
   final Map<String, Set<String>> _activeFilters = {};
   String? _sortColumn;
@@ -197,9 +198,41 @@ class DataService extends ChangeNotifier {
 
   // --- Public Methods for UI ---
 
-  void setSearch(String query) {
+  Future<void> setSearch(String query) async {
     _searchQuery = query;
     _currentPage = 1;
+
+    if (query.isNotEmpty) {
+      if (_currentDataset != 'all_search') {
+        _lastActiveDataset = _currentDataset; // Save current tab
+        _currentDataset = 'all_search';
+        
+        // Load EVERYTHING for global search
+        _isLoading = true;
+        notifyListeners();
+        
+        try {
+          final String standardJson = await rootBundle.loadString('assets/packages.json');
+          final String roboticJson = await rootBundle.loadString('assets/robotic_surgeries.json');
+          
+          final standardList = await compute(parsePackages, standardJson);
+          final roboticList = await compute(parsePackages, roboticJson);
+          
+          _allData = [...standardList, ...roboticList];
+        } catch (e) {
+          debugPrint('Error loading all data for search: $e');
+        }
+        
+        _isLoading = false;
+      }
+    } else {
+      // Restore previous state if clearing search
+      if (_currentDataset == 'all_search') {
+         await loadDataset(_lastActiveDataset);
+         return; // loadDataset will notifyListeners
+      }
+    }
+
     _processData();
     notifyListeners();
   }

@@ -33,11 +33,12 @@ class UpdateScreen extends StatelessWidget {
         body: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(24.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Spacer(),
-                // Icon / Illustration
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const SizedBox(height: 40),
+                  // Icon / Illustration
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
@@ -105,7 +106,7 @@ class UpdateScreen extends StatelessWidget {
                   ),
                 ),
                 
-                const Spacer(),
+                const SizedBox(height: 32),
 
                 // Buttons
                 if (!forceUpdate)
@@ -153,9 +154,11 @@ class UpdateScreen extends StatelessWidget {
                      textAlign: TextAlign.center,
                      style: TextStyle(fontSize: 12, color: Colors.red),
                    ),
-                ]
+                ],
+                const SizedBox(height: 20),
               ],
             ),
+          ),
           ),
         ),
       ),

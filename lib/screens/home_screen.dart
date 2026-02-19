@@ -49,30 +49,9 @@ class _HomeScreenState extends State<HomeScreen> {
       // Notify app launch to increment count
       await auth.notifyAppLaunch();
       
-      // Auto-filter by department
-      if (mounted && auth.userSpeciality != null && auth.userSpeciality!.isNotEmpty) {
-        // Only apply if no filters are currently active (first launch)
-        if (ds.activeFilters.isEmpty) {
-           final match = ds.findMatchingSpeciality(auth.userSpeciality!);
-           if (match != null) {
-             ds.toggleFilter('speciality', match);
-             if (mounted) {
-               ScaffoldMessenger.of(context).showSnackBar(
-                 SnackBar(
-                   content: Text('Showing packages for $match based on your profile'),
-                   backgroundColor: Theme.of(context).colorScheme.primary,
-                   behavior: SnackBarBehavior.floating,
-                   action: SnackBarAction(
-                     label: 'Show All', 
-                     textColor: Colors.white,
-                     onPressed: () => ds.clearFilters(),
-                   ),
-                 ),
-               );
-             }
-           }
-        }
-      }
+      
+      // Auto-filter by department removed as per request
+      
       
       // Check for daily feedback trigger
       if (mounted) {
@@ -90,15 +69,17 @@ class _HomeScreenState extends State<HomeScreen> {
         onWillPop: () async => !forceUpdate,
         child: AlertDialog(
           title: const Text('Update Available'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('A new version (${updateInfo['latestVersion']}) is available.'),
-              const SizedBox(height: 8),
-              const Text('What\'s New:', style: TextStyle(fontWeight: FontWeight.bold)),
-              Text(updateInfo['releaseNotes']),
-            ],
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('A new version (${updateInfo['latestVersion']}) is available.'),
+                const SizedBox(height: 8),
+                const Text('What\'s New:', style: TextStyle(fontWeight: FontWeight.bold)),
+                Text(updateInfo['releaseNotes']),
+              ],
+            ),
           ),
           actions: [
             if (!forceUpdate)
@@ -132,8 +113,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onSearchChanged(String query, DataService ds) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () {
-      ds.setSearch(query);
+    _debounce = Timer(const Duration(milliseconds: 300), () async {
+      await ds.setSearch(query);
     });
   }
 
@@ -414,10 +395,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _buildTab(context, 'Standard Packages', 'packages', dataService, theme),
           const SizedBox(width: 12),
           _buildTab(context, 'Robotic Surgeries', 'robotic', dataService, theme),
-          if (dataService.hasUploadedData) ...[
-            const SizedBox(width: 12),
-            _buildTab(context, 'My Uploads', 'uploaded', dataService, theme),
-          ]
+          // My Uploads tab removed as per request
         ],
       ),
     );

@@ -128,15 +128,15 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
                    Row(
                      children: [
                        _buildStatCard('Registered Users', '$totalUsers', Icons.people, Colors.blue, theme),
-                       const SizedBox(width: 12),
+                       const SizedBox(width: 8),
                        _buildStatCard('Active Today', '$activeToday', Icons.circle, Colors.green, theme),
                      ],
                    ),
-                   const SizedBox(height: 12),
+                   const SizedBox(height: 8),
                    Row(
                      children: [
                        _buildStatCard('Avg Rating', avgRating.toStringAsFixed(1), Icons.star, Colors.orange, theme),
-                       const SizedBox(width: 12),
+                       const SizedBox(width: 8),
                        _buildStatCard('Total Feedback', '$totalFeedback', Icons.chat, Colors.blue, theme),
                      ],
                    ),
@@ -152,23 +152,26 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
   Widget _buildStatCard(String label, String value, IconData icon, Color color, ThemeData theme) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
           color: theme.cardColor,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(10),
           boxShadow: [
-            BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 10, offset: const Offset(0, 4))
+            BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 6, offset: const Offset(0, 2))
           ],
           border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Icon(icon, color: color, size: 28),
-            const SizedBox(height: 12),
-            Text(value, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface)),
-            const SizedBox(height: 4),
-            Text(label, style: TextStyle(fontSize: 12, color: theme.disabledColor, fontWeight: FontWeight.w500)),
+            Icon(icon, color: color, size: 20),
+            const SizedBox(width: 10),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface)),
+                Text(label, style: TextStyle(fontSize: 10, color: theme.disabledColor, fontWeight: FontWeight.w500)),
+              ],
+            ),
           ],
         ),
       ),

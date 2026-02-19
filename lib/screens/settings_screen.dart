@@ -35,20 +35,32 @@ class SettingsScreen extends StatelessWidget {
               const SizedBox(height: 24),
 
               // 2. Data Management
-              _buildSectionHeader('Data Management', theme),
-              Consumer<DataService>(
-                builder: (context, dataService, _) => _buildListTile(
-                  context,
-                  icon: Icons.upload_file,
-                  title: 'Manage Datasets',
-                  subtitle: dataService.hasUploadedData 
-                      ? '${dataService.uploadedFiles.length} file(s) loaded' 
-                      : 'Upload up to 3 Excel files (.xlsx)',
-                  theme: theme,
-                  onTap: () => _showUploadManagementDialog(context, dataService, theme),
-                  trailing: dataService.isLoading 
-                    ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) 
-                    : null,
+              // 2. Feedback Note
+              _buildSectionHeader('Packages', theme),
+              Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isDark ? theme.primaryColor.withOpacity(0.1) : Colors.blue.shade50,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: isDark ? theme.primaryColor.withOpacity(0.3) : Colors.blue.shade100),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                     Row(
+                       children: [
+                         Icon(Icons.info_outline, color: isDark ? theme.primaryColor : Colors.blue.shade700, size: 20),
+                         const SizedBox(width: 8),
+                         Text('More Packages Coming Soon', style: TextStyle(fontWeight: FontWeight.bold, color: isDark ? theme.primaryColor : Colors.blue.shade900)),
+                       ],
+                     ),
+                     const SizedBox(height: 8),
+                     Text(
+                       'Please be patient, we will soon upload more packages. Whatever packages you need you can give us in feedback, your feedback will help us to improve your experience.',
+                       style: TextStyle(fontSize: 13, height: 1.4, color: isDark ? theme.textTheme.bodyMedium?.color : Colors.blue.shade800),
+                     ),
+                  ],
                 ),
               ),
               const Divider(height: 32),
@@ -279,109 +291,8 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _showUploadManagementDialog(BuildContext context, DataService ds, ThemeData theme) {
-    showDialog(
-      context: context,
-      builder: (ctx) {
-        // Use StatefulBuilder to refresh the dialog when files are added/removed
-        return StatefulBuilder(
-          builder: (context, setState) {
-            final files = ds.uploadedFiles;
-            final canAdd = files.length < 3;
-            
-            return AlertDialog(
-              title: const Text('Manage Datasets'),
-              content: SizedBox(
-                width: double.maxFinite,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (files.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 20.0),
-                        child: Text(
-                          'No files uploaded yet.\nUpload Excel (.xlsx) files to add data.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.grey),
-                        ),
-                      )
-                    else
-                      Flexible(
-                        child: ListView.separated(
-                          shrinkWrap: true,
-                          itemCount: files.length,
-                          separatorBuilder: (_, __) => const Divider(),
-                          itemBuilder: (context, index) {
-                            final file = files[index];
-                            return ListTile(
-                              contentPadding: EdgeInsets.zero,
-                              leading: const Icon(Icons.description, color: Colors.green),
-                              title: Text(
-                                file.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontWeight: FontWeight.w500),
-                              ),
-                              subtitle: Text('${file.data.length} records'),
-                              trailing: IconButton(
-                                icon: const Icon(Icons.delete_outline, color: Colors.red),
-                                tooltip: 'Remove file',
-                                onPressed: () {
-                                  ds.removeUploadedFile(file);
-                                  setState(() {});
-                                },
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    
-                    const SizedBox(height: 16),
-                    
-                    if (ds.isLoading)
-                      const LinearProgressIndicator()
-                    else
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: canAdd ? () async {
-                              try {
-                                await ds.uploadExcelFile();
-                                if (context.mounted) {
-                                  setState(() {});
-                                  CustomSnackBar.show(context, 'File uploaded successfully!', isError: false);
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  CustomSnackBar.show(context, e.toString(), isError: true);
-                                }
-                              }
-                          } : null,
-                          icon: const Icon(Icons.add_circle_outline),
-                          label: Text(canAdd ? 'Add New File (${files.length}/3)' : 'Limit Reached (3/3)'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: theme.colorScheme.primary,
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Done'),
-                ),
-              ],
-            );
-          }
-        );
-      },
-    );
-  }
+  // _showUploadManagementDialog removed as per request
+
 
   void _showChangePasswordDialog(BuildContext context, AuthService auth) {
     // ... (keep existing)
