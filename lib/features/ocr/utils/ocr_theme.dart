@@ -1,48 +1,23 @@
 import 'package:flutter/material.dart';
 
 class OcrTheme {
-  // Light Mode Colors
-  static const Color lightBgPrimary = Color(0xFFFAFAFA);
-  static const Color lightBgSecondary = Color(0xFFF5F5F5);
-  static const Color lightBgTertiary = Color(0xFFEEEEEE);
-  static const Color lightTextPrimary = Color(0xFF111111);
-  static const Color lightTextSecondary = Color(0xFF555555);
-  static const Color lightTextTertiary = Color(0xFF999999);
-  static const Color lightBorder = Color(0xFFE0E0E0);
-  static const Color lightBorderLight = Color(0xFFF0F0F0);
-  static const Color lightAccent = Color(0xFF000000);
-
-  // Dark Mode Colors
-  static const Color darkBgPrimary = Color(0xFF0A0A0A);
-  static const Color darkBgSecondary = Color(0xFF141414);
-  static const Color darkBgTertiary = Color(0xFF1E1E1E);
-  static const Color darkTextPrimary = Color(0xFFEEEEEE);
-  static const Color darkTextSecondary = Color(0xFFAAAAAA);
-  static const Color darkTextTertiary = Color(0xFF666666);
-  static const Color darkBorder = Color(0xFF2A2A2A);
-  static const Color darkBorderLight = Color(0xFF202020);
-  static const Color darkAccent = Color(0xFFFFFFFF);
-
-  // Common Colors
-  static const Color white = Color(0xFFFFFFFF);
-  static const Color black = Color(0xFF000000);
-
-  // Adaptive Getters
+  // Adaptive Getters based on global Theme
   static bool isDark(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
 
-  static Color bgPrimary(BuildContext context) => isDark(context) ? darkBgPrimary : lightBgPrimary;
-  static Color bgSecondary(BuildContext context) => isDark(context) ? darkBgSecondary : lightBgSecondary;
-  static Color bgTertiary(BuildContext context) => isDark(context) ? darkBgTertiary : lightBgTertiary;
+  static Color bgPrimary(BuildContext context) => Theme.of(context).scaffoldBackgroundColor;
+  static Color bgSecondary(BuildContext context) => Theme.of(context).cardTheme.color ?? Theme.of(context).colorScheme.surface;
+  static Color bgTertiary(BuildContext context) => isDark(context) ? const Color(0xFF1E1E1E) : const Color(0xFFEEEEEE); // Fallback for subtle background
   
-  static Color textPrimary(BuildContext context) => isDark(context) ? darkTextPrimary : lightTextPrimary;
-  static Color textSecondary(BuildContext context) => isDark(context) ? darkTextSecondary : lightTextSecondary;
-  static Color textTertiary(BuildContext context) => isDark(context) ? darkTextTertiary : lightTextTertiary;
+  static Color textPrimary(BuildContext context) => Theme.of(context).textTheme.bodyLarge?.color ?? (isDark(context) ? const Color(0xFFEEEEEE) : const Color(0xFF111111));
+  static Color textSecondary(BuildContext context) => Theme.of(context).textTheme.bodyMedium?.color ?? (isDark(context) ? const Color(0xFFAAAAAA) : const Color(0xFF555555));
+  static Color textTertiary(BuildContext context) => Theme.of(context).textTheme.bodySmall?.color ?? (isDark(context) ? const Color(0xFF666666) : const Color(0xFF999999));
   
-  static Color border(BuildContext context) => isDark(context) ? darkBorder : lightBorder;
-  static Color borderLight(BuildContext context) => isDark(context) ? darkBorderLight : lightBorderLight;
-  static Color accent(BuildContext context) => isDark(context) ? darkAccent : lightAccent;
+  static Color border(BuildContext context) => Theme.of(context).dividerColor;
+  static Color borderLight(BuildContext context) => isDark(context) ? const Color(0xFF202020) : const Color(0xFFF0F0F0);
   
-  static Color accentReversed(BuildContext context) => isDark(context) ? black : white;
+  static Color accent(BuildContext context) => Theme.of(context).colorScheme.primary;
+  
+  static Color accentReversed(BuildContext context) => Theme.of(context).colorScheme.onPrimary;
 
   // Typography Elements
   static TextStyle headline(BuildContext context) => TextStyle(

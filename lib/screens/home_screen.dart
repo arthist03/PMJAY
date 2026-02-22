@@ -328,9 +328,29 @@ class _HomeScreenState extends State<HomeScreen> {
                children: [
                   Consumer<ThemeProvider>(
                     builder: (context, themeProvider, _) {
+                      IconData themeIcon;
+                      ThemeMode nextMode;
+                      
+                      switch (themeProvider.themeMode) {
+                        case ThemeMode.light:
+                          themeIcon = Icons.light_mode;
+                          nextMode = ThemeMode.dark;
+                          break;
+                        case ThemeMode.dark:
+                          themeIcon = Icons.dark_mode;
+                          nextMode = ThemeMode.system;
+                          break;
+                        case ThemeMode.system:
+                        default:
+                          themeIcon = Icons.brightness_auto;
+                          nextMode = ThemeMode.light;
+                          break;
+                      }
+
                       return IconButton(
-                        icon: Icon(themeProvider.isDarkMode ? Icons.light_mode : Icons.dark_mode, color: theme.colorScheme.onBackground),
-                        onPressed: () => themeProvider.toggleTheme(!themeProvider.isDarkMode),
+                        icon: Icon(themeIcon, color: theme.colorScheme.onBackground),
+                        onPressed: () => themeProvider.setThemeMode(nextMode),
+                        tooltip: 'Current: ${themeProvider.themeMode.name}. Tap to change.',
                         splashRadius: 20,
                       );
                     },

@@ -8,11 +8,12 @@ class ThemeProvider extends ChangeNotifier {
 
   bool get isDarkMode {
     if (_themeMode == ThemeMode.system) {
-      // access via scheduler binding/window in UI, but here we just return state
-      // For toggle purposes, we might want to know effective brightness, 
-      // but simpler to just toggle manual override vs system.
-      // Let's stick to simple manual toggle: Light <-> Dark.
-      return false; // Default assumption if system, or check platform brightness if context available
+       // We can't cleanly get platform brightness here without context or window, 
+       // so this is mostly for the manual override check. Actually Flutter's 
+       // MaterialApp handles 'system', but if UI needs to know if the CURRENT 
+       // active theme is dark for a toggle switch, it's better to pass context.
+       // However, we'll keep it simple for now or rely on Theme.of(context).brightness
+      return false; 
     }
     return _themeMode == ThemeMode.dark;
   }
@@ -21,23 +22,52 @@ class ThemeProvider extends ChangeNotifier {
     _loadTheme();
   }
 
-  void toggleTheme(bool isDark) {
-    _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
-    _saveTheme(isDark);
+  void setThemeMode(ThemeMode mode) {
+    if (_themeMode == mode) return;
+    _themeMode = mode;
+    _saveTheme();
     notifyListeners();
+  }
+
+  // Legacy method for backwards compatibility with the quick switch
+  void toggleTheme(bool isDark) {
+    setThemeMode(isDark ? ThemeMode.dark : ThemeMode.light);
   }
 
   Future<void> _loadTheme() async {
     final prefs = await SharedPreferences.getInstance();
-    final isDark = prefs.getBool('isDarkMode');
-    if (isDark != null) {
-      _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
+    final String? themeStr = prefs.getString('themeMode');
+    
+    if (themeStr != null) {
+      switch (themeStr) {
+        case 'light':
+          _themeMode = ThemeMode.light;
+          break;
+        case 'dark':
+          _themeMode = ThemeMode.dark;
+          break;
+        case 'system':
+        default:
+          _themeMode = ThemeMode.system;
+          break;
+      }
       notifyListeners();
+    } else {
+      // Legacy migration: check old boolean key
+      final isDark = prefs.getBool('isDarkMode');
+      if (isDark != null) {
+        _themeMode = isDark ? ThemeMode.dark : ThemeMode.light;
+        _saveTheme(); // Migrate to new format
+        notifyListeners();
+      }
     }
   }
 
-  Future<void> _saveTheme(bool isDark) async {
+  Future<void> _saveTheme() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('isDarkMode', isDark);
+    String themeStr = 'system';
+    if (_themeMode == ThemeMode.light) themeStr = 'light';
+    if (_themeMode == ThemeMode.dark) themeStr = 'dark';
+    await prefs.setString('themeMode', themeStr);
   }
 }

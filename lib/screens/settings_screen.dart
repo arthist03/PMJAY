@@ -65,7 +65,26 @@ class SettingsScreen extends StatelessWidget {
               ),
               const Divider(height: 32),
 
-              // 3. Account
+              // 3. Preferences & Account
+              _buildSectionHeader('Preferences', theme),
+              Consumer<ThemeProvider>(
+                builder: (context, themeProvider, _) {
+                  String displayMode = 'System Default';
+                  if (themeProvider.themeMode == ThemeMode.light) displayMode = 'Light Mode';
+                  if (themeProvider.themeMode == ThemeMode.dark) displayMode = 'Dark Mode';
+                  
+                  return _buildListTile(
+                    context,
+                    icon: Icons.brightness_medium_outlined,
+                    title: 'App Theme',
+                    subtitle: displayMode,
+                    theme: theme,
+                    onTap: () => _showThemeSelectionDialog(context, themeProvider),
+                  );
+                },
+              ),
+              const Divider(height: 32),
+
               _buildSectionHeader('Account', theme),
               _buildListTile(
                 context,
@@ -288,6 +307,49 @@ class SettingsScreen extends StatelessWidget {
       title: Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: theme.textTheme.bodyLarge?.color)),
       subtitle: Text(subtitle, style: TextStyle(fontSize: 12, color: theme.textTheme.bodySmall?.color)),
       trailing: trailing ?? Icon(Icons.chevron_right, color: theme.disabledColor, size: 20),
+    );
+  }
+
+  void _showThemeSelectionDialog(BuildContext context, ThemeProvider themeProvider) {
+    showDialog(
+      context: context,
+      builder: (ctx) {
+         return AlertDialog(
+           title: const Text('App Theme'),
+           content: Column(
+             mainAxisSize: MainAxisSize.min,
+             children: [
+               RadioListTile<ThemeMode>(
+                 title: const Text('System Default'),
+                 value: ThemeMode.system,
+                 groupValue: themeProvider.themeMode,
+                 onChanged: (val) {
+                   if (val != null) themeProvider.setThemeMode(val);
+                   Navigator.pop(ctx);
+                 },
+               ),
+               RadioListTile<ThemeMode>(
+                 title: const Text('Light Mode'),
+                 value: ThemeMode.light,
+                 groupValue: themeProvider.themeMode,
+                 onChanged: (val) {
+                   if (val != null) themeProvider.setThemeMode(val);
+                   Navigator.pop(ctx);
+                 },
+               ),
+               RadioListTile<ThemeMode>(
+                 title: const Text('Dark Mode'),
+                 value: ThemeMode.dark,
+                 groupValue: themeProvider.themeMode,
+                 onChanged: (val) {
+                   if (val != null) themeProvider.setThemeMode(val);
+                   Navigator.pop(ctx);
+                 },
+               ),
+             ],
+           ),
+         );
+      }
     );
   }
 
