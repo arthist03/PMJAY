@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
+import '../features/ocr/providers/ocr_provider.dart';
+import '../features/ocr/screens/ocr_home_screen.dart';
+import '../features/ocr/widgets/ocr_error_boundary.dart';
 import '../utils/page_transitions.dart';
 import 'dart:async';
 import '../services/data_service.dart';
@@ -301,9 +304,24 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       actions: [
-         Padding(
-           padding: const EdgeInsets.only(right: 20),
-           child: FadeInDown(
+        IconButton(
+          icon: const Icon(Icons.document_scanner_outlined),
+          tooltip: 'OCR Scanner',
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => OcrErrorBoundary(
+                child: ChangeNotifierProvider(
+                  create: (_) => OcrProvider(),
+                  child: const OcrHomeScreen(),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 20),
+          child: FadeInDown(
              duration: const Duration(milliseconds: 800),
              delay: const Duration(milliseconds: 100),
              child: Row(

@@ -45,6 +45,10 @@
 		<true/>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>
+		<key>NSCameraUsageDescription</key>
+		<string>Camera access is needed to scan documents for text extraction</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Photo library access is needed to select document images for scanning</string>
 		<key>UIStatusBarHidden</key>
 		<false/>
 	</dict>
