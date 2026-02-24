@@ -206,7 +206,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               child: FadeTransition(
                 opacity: _textFadeAnimation,
                 child: const Text(
-                  'Find N Claim',
+                  'MediPackages',
                   style: TextStyle(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
@@ -232,16 +232,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    'by AIIMS Jodhpur',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w500,
-                      color: Colors.white.withOpacity(0.9),
-                      letterSpacing: 0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
+
                   AnimatedBuilder(
                     animation: _lineWidthAnimation,
                     builder: (context, child) {

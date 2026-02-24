@@ -123,7 +123,7 @@ class _SignupScreenState extends State<SignupScreen> {
                           delay: const Duration(milliseconds: 400),
                           duration: const Duration(milliseconds: 800),
                           child: Text(
-                            'Join Find N Claim',
+                            'Join MediPackages',
                             style: TextStyle(
                               fontSize: 13,
                               color: Colors.white.withOpacity(0.6),

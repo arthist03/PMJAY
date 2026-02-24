@@ -89,29 +89,22 @@ const Feedback = () => {
                 }
             }
             return {
-                Department: item.department,
-                Rating: item.rating ? Number(item.rating).toFixed(1) : '-',
+                Date: dateStr,
+                Department: item.department || '-',
+                Position: item.position || '-',
+                'Ease of Use': item.easeOfUseRating ? Number(item.easeOfUseRating).toFixed(1) : '-',
+                'Data Accuracy': item.dataAccuracyRating ? Number(item.dataAccuracyRating).toFixed(1) : '-',
+                'App Speed': item.appSpeedRating ? Number(item.appSpeedRating).toFixed(1) : '-',
+                'Overall Rating': item.rating ? Number(item.rating).toFixed(1) : '-',
                 'Improvement Suggested': item.improvementText || item.improvement || '-',
                 'Additional Feedback': item.additionalFeedback || '-',
-                Date: dateStr
             };
         });
-        exportToExcel(exportData, `FindNClaim_Feedback_${format(new Date(), 'yyyy-MM-dd')}`);
+        exportToExcel(exportData, `MediPackages_Feedback_${format(new Date(), 'yyyy-MM-dd')}`);
     };
 
     const columns = [
         { header: '#', width: '50px', render: (_, index) => index + 1 },
-        { header: 'Department', accessor: 'department' },
-        { header: 'Rating', accessor: 'rating', render: (row) => <StarRating rating={row.rating} /> },
-        {
-            header: 'What to Improve', accessor: 'improvementText', render: (row) => (
-                <span title={row.improvementText || row.improvement}>
-                    {(row.improvementText || row.improvement) && (row.improvementText || row.improvement).length > 50
-                        ? (row.improvementText || row.improvement).substring(0, 50) + '...'
-                        : (row.improvementText || row.improvement) || '-'}
-                </span>
-            )
-        },
         {
             header: 'Date', accessor: 'timestamp', render: (row) => {
                 const ts = row.timestamp || row.createdAt;
@@ -121,6 +114,20 @@ const Feedback = () => {
                 }
                 return '-';
             }
+        },
+        { header: 'Department', accessor: 'department', render: (row) => row.department || '-' },
+        { header: 'Position', accessor: 'position', render: (row) => row.position || '-' },
+        { header: 'Ease of Use', accessor: 'easeOfUseRating', render: (row) => row.easeOfUseRating ? <StarRating rating={row.easeOfUseRating} /> : '-' },
+        { header: 'Data Accuracy', accessor: 'dataAccuracyRating', render: (row) => row.dataAccuracyRating ? <StarRating rating={row.dataAccuracyRating} /> : '-' },
+        { header: 'App Speed', accessor: 'appSpeedRating', render: (row) => row.appSpeedRating ? <StarRating rating={row.appSpeedRating} /> : '-' },
+        {
+            header: 'What to Improve', accessor: 'improvementText', render: (row) => (
+                <span title={row.improvementText || row.improvement}>
+                    {(row.improvementText || row.improvement) && (row.improvementText || row.improvement).length > 25
+                        ? (row.improvementText || row.improvement).substring(0, 25) + '...'
+                        : (row.improvementText || row.improvement) || '-'}
+                </span>
+            )
         },
         {
             header: 'Action', width: '80px', render: (row) => (
@@ -231,9 +238,13 @@ const Feedback = () => {
                             </div>
 
                             <div className="detail-grid">
-                                <div className="detail-item full-width">
+                                <div className="detail-item">
                                     <label>Department</label>
-                                    <p className="detail-value">{selectedFeedback.department}</p>
+                                    <p className="detail-value">{selectedFeedback.department || '-'}</p>
+                                </div>
+                                <div className="detail-item">
+                                    <label>Position</label>
+                                    <p className="detail-value">{selectedFeedback.position || '-'}</p>
                                 </div>
                                 <div className="detail-item full-width">
                                     <label>Date Submitted</label>
@@ -249,6 +260,25 @@ const Feedback = () => {
                                     </p>
                                 </div>
                             </div>
+
+                            <div className="feedback-section">
+                                <label>Detailed Ratings Breakdown</label>
+                                <div className="ratings-breakdown-box">
+                                    <div className="rating-row">
+                                        <span className="rating-label">Ease of Use</span>
+                                        {selectedFeedback.easeOfUseRating ? <StarRating rating={selectedFeedback.easeOfUseRating} /> : 'N/A'}
+                                    </div>
+                                    <div className="rating-row">
+                                        <span className="rating-label">Data Accuracy</span>
+                                        {selectedFeedback.dataAccuracyRating ? <StarRating rating={selectedFeedback.dataAccuracyRating} /> : 'N/A'}
+                                    </div>
+                                    <div className="rating-row">
+                                        <span className="rating-label">App Speed</span>
+                                        {selectedFeedback.appSpeedRating ? <StarRating rating={selectedFeedback.appSpeedRating} /> : 'N/A'}
+                                    </div>
+                                </div>
+                            </div>
+
 
                             <div className="feedback-section">
                                 <label>Area for Improvement</label>
@@ -581,6 +611,34 @@ const Feedback = () => {
                     background-color: #EFF6FF;
                     border: 1px solid #BFDBFE;
                     color: #1E40AF;
+                }
+
+                .ratings-breakdown-box {
+                    background: #F8FAFC;
+                    padding: 1.25rem;
+                    border-radius: 12px;
+                    border: 1px solid #E2E8F0;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 0.75rem;
+                }
+
+                .rating-row {
+                    display: flex;
+                    justify-content: space-between;
+                    align-items: center;
+                    border-bottom: 1px dashed #CBD5E1;
+                    padding-bottom: 0.5rem;
+                }
+
+                .rating-row:last-child {
+                    border-bottom: none;
+                    padding-bottom: 0;
+                }
+
+                .rating-label {
+                    font-weight: 600;
+                    color: #334155;
                 }
             `}</style>
         </div>

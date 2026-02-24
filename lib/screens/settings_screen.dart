@@ -8,6 +8,7 @@ import 'edit_profile_screen.dart';
 import '../widgets/custom_snackbar.dart';
 import '../services/update_service.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import '../providers/theme_provider.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -116,7 +117,7 @@ class SettingsScreen extends StatelessWidget {
                       context,
                       icon: Icons.info_outline,
                       title: 'App Version',
-                      subtitle: 'Find N Claim v$version (Tap to check)',
+                      subtitle: 'MediPackages v$version (Tap to check)',
                       theme: theme,
                       onTap: () async {
                         CustomSnackBar.show(context, 'Checking for updates...', isError: false);

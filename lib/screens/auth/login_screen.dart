@@ -194,7 +194,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           delay: const Duration(milliseconds: 200),
                           duration: const Duration(milliseconds: 800),
                           child: const Text(
-                            'Find N Claim',
+                            'MediPackages',
                             style: TextStyle(
                               fontSize: 26,
                               fontWeight: FontWeight.bold,
@@ -216,19 +216,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                         ),
-                        const SizedBox(height: 8),
-                        FadeInDown(
-                          delay: const Duration(milliseconds: 400),
-                          duration: const Duration(milliseconds: 800),
-                          child: Text(
-                            'by AIIMS Jodhpur',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.white.withOpacity(0.6),
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
+
                       ],
                     ),
                   ),

@@ -56,7 +56,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     'Junior Resident (JR-1)', 'Junior Resident (JR-2)', 'Junior Resident (JR-3)',
     'Senior Resident (SR-1)', 'Senior Resident (SR-2)', 'Senior Resident (SR-3)',
     'Assistant Professor', 'Associate Professor', 'Professor', 
-    'Consultant', 'HOD', 'Other'
+    'Consultant', 'HOD', 'Ayushman Mitra', 'Nursing Staff', 'Other'
   ];
 
   @override

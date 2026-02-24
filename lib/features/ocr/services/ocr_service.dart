@@ -5,7 +5,7 @@ import '../models/ocr_result.dart';
 
 class OcrService {
   // Use 10.0.2.2 for Android Emulator, or localhost for iOS simulator, or specific IP for physical device
-  static const String _serverUrl = 'http://10.0.2.2:8000/extract';
+  static const String _serverUrl = 'https://recruiting-primary-circles-weather.trycloudflare.com/extract';
 
 
   Future<OcrPageResult> processImage(File imageFile, int pageIndex) async {

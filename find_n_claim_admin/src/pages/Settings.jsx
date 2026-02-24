@@ -94,7 +94,7 @@ const Settings = () => {
                         <div className="info-list">
                             <div className="info-item">
                                 <span className="label">App Version</span>
-                                <span className="value">Find N Claim v1.0.0</span>
+                                <span className="value">MediPackages v0.0.1</span>
                             </div>
                             <div className="info-item">
                                 <span className="label">Total Users</span>

@@ -3,7 +3,7 @@
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
-        android:label="Find N Claim"
+        android:label="MediPackages"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

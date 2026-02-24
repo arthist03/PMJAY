@@ -8,7 +8,7 @@ import 'package:excel/excel.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:string_similarity/string_similarity.dart';
+import 'package:fuzzy_bolt/fuzzy_bolt.dart';
 
 // Top-level function for compute
 List<MedicalPackage> parsePackages(String jsonString) {
@@ -147,7 +147,7 @@ class DataService extends ChangeNotifier {
     await prefs.setStringList('favorites', _favoriteIds);
   }
 
-  void toggleFavorite(String packageCode) {
+  Future<void> toggleFavorite(String packageCode) async {
     if (_favoriteIds.contains(packageCode)) {
       _favoriteIds.remove(packageCode);
     } else {
@@ -155,7 +155,7 @@ class DataService extends ChangeNotifier {
     }
     _saveFavorites();
     if (_currentDataset == 'favorites') {
-      _processData();
+      await _processData();
     }
     notifyListeners();
   }
@@ -201,38 +201,6 @@ class DataService extends ChangeNotifier {
   Future<void> setSearch(String query) async {
     _searchQuery = query;
     _currentPage = 1;
-
-    if (query.isNotEmpty) {
-      if (_currentDataset != 'all_search') {
-        _lastActiveDataset = _currentDataset; // Save current tab
-        _currentDataset = 'all_search';
-        
-        // Load EVERYTHING for global search
-        _isLoading = true;
-        notifyListeners();
-        
-        try {
-          final String standardJson = await rootBundle.loadString('assets/packages.json');
-          final String roboticJson = await rootBundle.loadString('assets/robotic_surgeries.json');
-          
-          final standardList = await compute(parsePackages, standardJson);
-          final roboticList = await compute(parsePackages, roboticJson);
-          
-          _allData = [...standardList, ...roboticList];
-        } catch (e) {
-          debugPrint('Error loading all data for search: $e');
-        }
-        
-        _isLoading = false;
-      }
-    } else {
-      // Restore previous state if clearing search
-      if (_currentDataset == 'all_search') {
-         await loadDataset(_lastActiveDataset);
-         return; // loadDataset will notifyListeners
-      }
-    }
-
     _processData();
     notifyListeners();
   }
@@ -244,7 +212,7 @@ class DataService extends ChangeNotifier {
       _sortColumn = column;
       _sortAscending = true;
     }
-    _processData();
+    _processData(); // fire and forget is fine here or we can make it async
     notifyListeners();
   }
 
@@ -257,7 +225,7 @@ class DataService extends ChangeNotifier {
       _activeFilters[field]!.add(value);
     }
     _currentPage = 1;
-    _processData();
+    _processData(); // We will keep this sync wrapper logic and just let it finish 
     notifyListeners();
   }
   
@@ -349,7 +317,7 @@ class DataService extends ChangeNotifier {
         _uploadedFiles.add(UploadedFile(name: fileName, data: newData));
 
         _currentDataset = 'uploaded';
-        _processData(); // This will use the getter uploadedData which combines all files
+        await _processData(); // This will use the getter uploadedData which combines all files
         _isLoading = false;
         notifyListeners();
       }
@@ -382,7 +350,7 @@ class DataService extends ChangeNotifier {
          _filteredData = [];
          _totalRows = 0;
        }
-       _processData();
+       await _processData();
        _isLoading = false;
        notifyListeners();
        return;
@@ -417,7 +385,7 @@ class DataService extends ChangeNotifier {
          _allData = await compute(parsePackages, response);
       }
       
-      _processData();
+      await _processData();
     } catch (e) {
       debugPrint('Error loading dataset: $e');
       if (_allData.isEmpty) _allData = []; // Fallback
@@ -427,7 +395,7 @@ class DataService extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _processData() {
+  Future<void> _processData() async {
     List<MedicalPackage> sourceData;
     if (_currentDataset == 'uploaded') {
       sourceData = uploadedData;
@@ -477,84 +445,78 @@ class DataService extends ChangeNotifier {
     if (_searchQuery.isEmpty) {
       filtered = preFiltered;
     } else {
-      final query = _searchQuery.toLowerCase();
-      // Scoring list: Pair of (Package, Score)
-      // Score > 0.9: Exact/Substring match
-      // Score 0.4 - 0.9: Fuzzy match
-      // Score < 0.4: Drop
+      final query = _searchQuery.toLowerCase().trim();
       
-      var scoredPackages = <MapEntry<MedicalPackage, double>>[];
-
-      for (var pkg in preFiltered) {
-         double score = 0.0;
-         final nameLower = pkg.packageName.toLowerCase();
-         final codeLower = pkg.packageCode.toLowerCase();
-         final specialityLower = pkg.speciality.toLowerCase();
-
-         // 1. Strict substring match (Highest priority)
-         if (nameLower.contains(query) || codeLower.contains(query) || specialityLower.contains(query)) {
-           score = 1.0;
-           // Boost exact code matches
-           if (codeLower == query) score = 1.2;
-         } else {
-           // 2. Fuzzy match
-           // We check Similarity with Package Name and Speciality
-           // StringSimilarity.compareTwoStrings returns 0.0 to 1.0
-           double nameSim = nameLower.similarityTo(query);
-           double specSim = specialityLower.similarityTo(query);
-           
-           score = nameSim > specSim ? nameSim : specSim;
-           
-           // Penalize very short queries to avoid garbage fuzzy matches
-           if (query.length < 3) score *= 0.5;
-         }
-
-         if (score > 0.3) { // Threshold for relevance
-           scoredPackages.add(MapEntry(pkg, score));
-         }
+      bool matchesQuery(MedicalPackage pkg, String searchStr) {
+         final target = "${pkg.packageName} ${pkg.packageCode} ${pkg.speciality}".toLowerCase();
+         final terms = searchStr.split(RegExp(r'\s+'));
+         if (terms.isEmpty) return false;
+         return terms.every((term) => target.contains(term));
       }
-
-      // Sort by score descending
-      scoredPackages.sort((a, b) => b.value.compareTo(a.value));
       
-      // --- Fallback: Token-based Fuzzy Search ---
-      // If we have no results (or very few) and the query is long enough, 
-      // try matching individual words. This helps with typos in long names 
-      // (e.g. "pancreak" vs "Excision of Pancreas").
-      if (scoredPackages.isEmpty && query.length > 3) {
-         final queryWords = query.split(RegExp(r'\s+'));
-         
+      var matchedPackages = preFiltered.where((pkg) => matchesQuery(pkg, query)).toList();
+
+      if (matchedPackages.isEmpty && query.length >= 3) {
+         // Create a vocabulary of unique words
+         final Set<String> vocabulary = {};
          for (var pkg in preFiltered) {
-            double maxWordScore = 0.0;
-            // Split package name and speciality into tokens
-            final pkgTokens = [
-              ...pkg.packageName.toLowerCase().split(RegExp(r'\s+')),
-              ...pkg.speciality.toLowerCase().split(RegExp(r'\s+'))
-            ];
-            
-            for (var qWord in queryWords) {
-               if (qWord.length < 3) continue; 
-               
-               for (var pToken in pkgTokens) {
-                  // Skip short tokens in package name to avoid matching "of", "in" etc randomly
-                  if (pToken.length < 3) continue; 
-
-                  final sim = StringSimilarity.compareTwoStrings(qWord, pToken);
-                  if (sim > maxWordScore) maxWordScore = sim;
-               }
-            }
-            
-            // Threshold: 0.55 allows "pancreak" (0.85) but filters noise
-            if (maxWordScore > 0.55) { 
-               // Add with a slight score penalty to ensure they rank below exact matches if mixed
-               scoredPackages.add(MapEntry(pkg, maxWordScore * 0.8)); 
+            final words = "${pkg.packageName} ${pkg.speciality}".toLowerCase().split(RegExp(r'\W+'));
+            for (var w in words) {
+               if (w.length >= 3) vocabulary.add(w);
             }
          }
-         // Re-sort with new additions
-         scoredPackages.sort((a, b) => b.value.compareTo(a.value));
+         
+         final queryWords = query.split(RegExp(r'\s+'));
+         bool hasCorrected = false;
+         List<String> correctedTerms = [];
+
+         for (var qWord in queryWords) {
+            if (qWord.length < 3) {
+               correctedTerms.add(qWord);
+               continue;
+            }
+            
+            final results = await FuzzyBolt.searchWithScores<String>(
+              vocabulary.toList(),
+              qWord,
+              selectors: [(String s) => s],
+              strictThreshold: 0.85,
+              typeThreshold: 0.60,
+              maxResults: 1,
+            );
+            
+            if (results.isNotEmpty && results.first.score > 0.60) {
+               final bestWord = results.first.item;
+               correctedTerms.add(bestWord);
+               if (bestWord != qWord) hasCorrected = true;
+            } else {
+               correctedTerms.add(qWord);
+            }
+         }
+         
+         if (hasCorrected) {
+             final correctedQuery = correctedTerms.join(' ');
+             matchedPackages = preFiltered.where((pkg) => matchesQuery(pkg, correctedQuery)).toList();
+         }
       }
 
-      filtered = scoredPackages.map((e) => e.key).toList();
+      // Restore exact match boosting / sorting
+      matchedPackages.sort((a, b) {
+          // Boost exact code match
+          if (a.packageCode.toLowerCase() == query) return -1;
+          if (b.packageCode.toLowerCase() == query) return 1;
+
+          // Push those that start with the first search term to the top
+          final firstTerm = query.split(RegExp(r'\s+')).first;
+          final aStarts = a.packageName.toLowerCase().startsWith(firstTerm);
+          final bStarts = b.packageName.toLowerCase().startsWith(firstTerm);
+          if (aStarts && !bStarts) return -1;
+          if (!aStarts && bStarts) return 1;
+
+          return a.packageName.compareTo(b.packageName);
+      });
+
+      filtered = matchedPackages;
     }
 
     // Sort (Only if not searching or if explicit sort column is set overriding relevance)

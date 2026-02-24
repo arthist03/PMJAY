@@ -265,7 +265,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Find N Claim',
+                    'MediPackages',
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontWeight: FontWeight.w800, 
@@ -289,17 +289,7 @@ class _HomeScreenState extends State<HomeScreen> {
             
             const SizedBox(width: 12),
 
-            // 3. AIIMS Logo
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.asset(
-                'assets/aiims_logo.png',
-                height: 36, 
-                width: 36,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => const SizedBox.shrink(),
-              ),
-            ),
+
           ],
         ),
       ),

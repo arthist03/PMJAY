@@ -60,13 +60,20 @@ const Dashboard = () => {
     const recentUsers = useMemo(() => {
         // Sort by joinedAt or similar if available, otherwise just take last 10
         // Assuming 'createdAt' or just order in array (which is random in Firestore without sort)
-        // Let's assume we want to sort by some date field if it exists, otherwise just take slice.
-        // We really should use a query for "recent" but client-side sort is fine for small data.
-        return [...users].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).slice(0, 10);
+        // Sort by timestamp or createdAt
+        return [...users].sort((a, b) => {
+            const timeA = a.timestamp?.seconds || a.createdAt?.seconds || 0;
+            const timeB = b.timestamp?.seconds || b.createdAt?.seconds || 0;
+            return timeB - timeA;
+        }).slice(0, 10);
     }, [users]);
 
     const recentFeedback = useMemo(() => {
-        return [...feedback].sort((a, b) => (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0)).slice(0, 5);
+        return [...feedback].sort((a, b) => {
+            const timeA = a.timestamp?.seconds || a.createdAt?.seconds || 0;
+            const timeB = b.timestamp?.seconds || b.createdAt?.seconds || 0;
+            return timeB - timeA;
+        }).slice(0, 5);
     }, [feedback]);
 
 
@@ -158,10 +165,17 @@ const Dashboard = () => {
                                         recentUsers.length === 0 ? <tr><td colSpan="3">No users yet</td></tr> :
                                             recentUsers.map(user => (
                                                 <tr key={user.id}>
-                                                    <td style={{ fontWeight: 500 }}>{user.fullName || user.email}</td>
+                                                    <td style={{ fontWeight: 500 }}>{user.fullName || user.email || 'N/A'}</td>
                                                     <td style={{ color: 'var(--text-secondary)' }}>{user.department || '-'}</td>
                                                     <td style={{ fontSize: '0.85rem' }}>
-                                                        {user.createdAt ? format(user.createdAt.toDate(), 'dd MMM yyyy') : '-'}
+                                                        {(() => {
+                                                            const ts = user.timestamp || user.createdAt;
+                                                            if (ts && typeof ts.toDate === 'function') return format(ts.toDate(), 'dd MMM yyyy');
+                                                            if (ts) {
+                                                                try { return format(new Date(ts), 'dd MMM yyyy'); } catch (e) { return '-'; }
+                                                            }
+                                                            return '-';
+                                                        })()}
                                                     </td>
                                                 </tr>
                                             ))}
@@ -195,7 +209,14 @@ const Dashboard = () => {
                                                         </div>
                                                     </td>
                                                     <td style={{ fontSize: '0.85rem' }}>
-                                                        {item.createdAt ? format(item.createdAt.toDate(), 'dd MMM') : '-'}
+                                                        {(() => {
+                                                            const ts = item.timestamp || item.createdAt;
+                                                            if (ts && typeof ts.toDate === 'function') return format(ts.toDate(), 'dd MMM');
+                                                            if (ts) {
+                                                                try { return format(new Date(ts), 'dd MMM'); } catch (e) { return '-'; }
+                                                            }
+                                                            return '-';
+                                                        })()}
                                                     </td>
                                                 </tr>
                                             ))}

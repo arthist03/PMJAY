@@ -1,6 +1,6 @@
-# Find N Claim - Admin Dashboard
+# MediPackages - Admin Dashboard
 
-A complete production-ready Admin Dashboard for the "Find N Claim" medical app, built with React + Vite + Firebase.
+A complete production-ready Admin Dashboard for the "MediPackages" medical app, built with React + Vite + Firebase.
 
 ## Features
 
@@ -40,12 +40,12 @@ VITE_FIREBASE_APP_ID=your_app_id
 
 Since the dashboard requires an admin account to login, you must manually create the first admin in Firestore:
 
-1. Go to Firebase Console > Authentication > Users using the "Add user" button. created an account (e.g., `admin@findnclaim.com`).
+1. Go to Firebase Console > Authentication > Users using the "Add user" button. created an account (e.g., `admin@medipackages.com`).
 2. Go to Firestore Database.
 3. Start a collection named `users`.
 4. Add a document with the **Document ID** equal to the **UID** of the user you just created in Authentication.
 5. Add the following fields to the user document:
-   - `email` (string): `admin@findnclaim.com`
+   - `email` (string): `admin@medipackages.com`
    - `role` (string): `admin`
    - `fullName` (string): `Super Admin`
    - `isActive` (boolean): `true`

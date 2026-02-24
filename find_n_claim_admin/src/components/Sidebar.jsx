@@ -11,7 +11,7 @@ const Sidebar = () => {
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { path: '/users', label: 'Users', icon: Users },
     { path: '/feedback', label: 'Feedback', icon: MessageSquare },
-    { path: '/app-updates', label: 'App Updates', icon: Smartphone },
+    ...(user?.role === 'super_admin' ? [{ path: '/app-updates', label: 'App Updates', icon: Smartphone }] : []),
     { path: '/settings', label: 'Settings', icon: Settings },
   ];
 
@@ -28,17 +28,11 @@ const Sidebar = () => {
 
           {/* 2. Text */}
           <div style={{ flex: 1 }}>
-            <h1 className="brand-name">Find N Claim</h1>
+            <h1 className="brand-name">MediPackages</h1>
             <p className="brand-subtitle">Admin Panel</p>
           </div>
 
-          {/* 3. AIIMS Logo */}
-          <img
-            src={`${import.meta.env.BASE_URL}aiims_logo.png`}
-            alt="AIIMS Logo"
-            style={{ width: 36, height: 36, objectFit: 'contain', borderRadius: 18 }}
-            onError={(e) => { e.target.style.display = 'none'; }}
-          />
+
         </div>
       </div>
 
