@@ -1,6 +1,6 @@
 {
-    "name": "Find N Claim Admin",
-    "short_name": "FindNClaim",
+    "name": "MediPackages Admin",
+    "short_name": "MediPackages",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#ffffff",
