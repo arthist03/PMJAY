@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
-import '../features/ocr/providers/ocr_provider.dart';
-import '../features/ocr/screens/ocr_home_screen.dart';
-import '../features/ocr/widgets/ocr_error_boundary.dart';
+import 'coming_soon_screen.dart';
 import '../utils/page_transitions.dart';
 import 'dart:async';
 import '../services/data_service.dart';
@@ -329,12 +327,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     onPressed: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => OcrErrorBoundary(
-                          child: ChangeNotifierProvider(
-                            create: (_) => OcrProvider(),
-                            child: const ComingSoonScreen(),
-                          ),
-                        ),
+                        builder: (_) => const ComingSoonScreen(),
                       ),
                     ),
                   ),
