@@ -221,7 +221,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           delay: const Duration(milliseconds: 400),
                           duration: const Duration(milliseconds: 800),
                           child: Text(
-                            'Clinical Support System',
+                            'Smarter way to choose your healthcare packages',
                             style: TextStyle(
                               fontSize: 13,
                               color: Colors.white.withOpacity(0.6),

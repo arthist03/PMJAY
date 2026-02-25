@@ -276,7 +276,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   Text(
-                    'Clinical Support System',
+                    'Smarter way to choose your healthcare packages',
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 11, 

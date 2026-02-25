@@ -31,10 +31,10 @@
               "client_type": 3
             },
             {
-              "client_id": "75260101878-hmt80ftdabg3o5hjithr03bmp2fg3v0l.apps.googleusercontent.com",
+              "client_id": "75260101878-h3oo5913t80q4lhvcnhj4ggpgle7u1cd.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.example.maaYojanaTracker"
+                "bundle_id": "in.medi.packages"
               }
             }
           ]
@@ -67,10 +67,46 @@
               "client_type": 3
             },
             {
-              "client_id": "75260101878-hmt80ftdabg3o5hjithr03bmp2fg3v0l.apps.googleusercontent.com",
+              "client_id": "75260101878-h3oo5913t80q4lhvcnhj4ggpgle7u1cd.apps.googleusercontent.com",
               "client_type": 2,
               "ios_info": {
-                "bundle_id": "com.example.maaYojanaTracker"
+                "bundle_id": "in.medi.packages"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:75260101878:android:325b8deaf09be58fc658d7",
+        "android_client_info": {
+          "package_name": "in.medi.packages"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "75260101878-96smc4vhrh1p8hhvbe5h1lk00r9bs1ji.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC64EmKF6RpLbVL8mRFCa0PoMxsw1ix8Qw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "75260101878-96smc4vhrh1p8hhvbe5h1lk00r9bs1ji.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "75260101878-h3oo5913t80q4lhvcnhj4ggpgle7u1cd.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "in.medi.packages"
               }
             }
           ]
