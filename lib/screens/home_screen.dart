@@ -18,6 +18,7 @@ import '../widgets/department_category_list.dart';
 import '../widgets/department_category_list.dart';
 import '../services/feedback_service.dart';
 import '../services/update_service.dart';
+import 'coming_soon_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -26,13 +27,31 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
+  AnimationController? _pulseController;
+  Animation<double>? _pulseAnimation;
   
+  Animation<double> get pulseAnim {
+    if (_pulseController == null) {
+      _pulseController = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 1500),
+      )..repeat(reverse: true);
+      _pulseAnimation = Tween<double>(begin: 0.3, end: 1.0).animate(
+        CurvedAnimation(parent: _pulseController!, curve: Curves.easeInOut),
+      );
+    }
+    return _pulseAnimation!;
+  }
+
   @override
   void initState() {
     super.initState();
+    // Force-init the animation
+    pulseAnim;
+
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final ds = context.read<DataService>();
       final auth = context.read<AuthService>();
@@ -111,6 +130,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _searchController.dispose();
     _scrollController.dispose();
     _debounce?.cancel();
+    _pulseController?.dispose();
     super.dispose();
   }
 
@@ -295,21 +315,6 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
       actions: [
-        IconButton(
-          icon: const Icon(Icons.document_scanner_outlined),
-          tooltip: 'OCR Scanner',
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => OcrErrorBoundary(
-                child: ChangeNotifierProvider(
-                  create: (_) => OcrProvider(),
-                  child: const OcrHomeScreen(),
-                ),
-              ),
-            ),
-          ),
-        ),
         Padding(
           padding: const EdgeInsets.only(right: 20),
           child: FadeInDown(
@@ -317,6 +322,22 @@ class _HomeScreenState extends State<HomeScreen> {
              delay: const Duration(milliseconds: 100),
              child: Row(
                children: [
+                  IconButton(
+                    icon: Icon(Icons.document_scanner_outlined, color: theme.colorScheme.onBackground),
+                    tooltip: 'OCR Scanner',
+                    splashRadius: 20,
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => OcrErrorBoundary(
+                          child: ChangeNotifierProvider(
+                            create: (_) => OcrProvider(),
+                            child: const ComingSoonScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                   Consumer<ThemeProvider>(
                     builder: (context, themeProvider, _) {
                       IconData themeIcon;
@@ -426,22 +447,28 @@ class _HomeScreenState extends State<HomeScreen> {
     final rawSelection = hasSelection ? activeListFilters.first : 'Select Package';
     final uiSelection = rawSelection == 'Standard' ? 'PMJAY Standard' : (rawSelection == 'Robotic' ? 'PMJAY Robotic' : rawSelection);
 
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: hasSelection ? Colors.transparent : theme.cardTheme.color,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: hasSelection ? Colors.transparent : theme.dividerColor.withOpacity(0.5),
-        ),
-        boxShadow: hasSelection ? [] : [
-          BoxShadow(
-            color: theme.shadowColor.withOpacity(0.05),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
+    return AnimatedBuilder(
+      animation: pulseAnim,
+      builder: (context, child) {
+        return Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: hasSelection ? Colors.transparent : theme.cardTheme.color,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: hasSelection
+                  ? Colors.transparent
+                  : theme.colorScheme.primary.withOpacity(pulseAnim.value),
+              width: hasSelection ? 1 : 2,
+            ),
+            boxShadow: hasSelection ? [] : [
+              BoxShadow(
+                color: theme.colorScheme.primary.withOpacity(0.15 * pulseAnim.value),
+                blurRadius: 12,
+                spreadRadius: 2,
+              ),
+            ],
           ),
-        ],
-      ),
       child: PopupMenuButton<String>(
         tooltip: 'Select Package List',
         initialValue: rawSelection,
@@ -530,7 +557,9 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-    );
+    );  // end Container
+      },  // end builder
+    );  // end AnimatedBuilder
   }
 
   Widget _buildDatasetTabs(BuildContext context, DataService dataService, ThemeData theme) {

@@ -20,13 +20,43 @@ class _SignupScreenState extends State<SignupScreen> {
   final TextEditingController _confirmPasswordController = TextEditingController();
   bool _isPasswordVisible = false;
 
+  // Password strength tracking
+  bool _hasMinLength = false;
+  bool _hasUppercase = false;
+  bool _hasLowercase = false;
+  bool _hasNumber = false;
+  bool _hasSpecialChar = false;
+  bool _showPasswordRules = false;
+
+  bool get _isPasswordStrong =>
+      _hasMinLength && _hasUppercase && _hasLowercase && _hasNumber && _hasSpecialChar;
+
+  @override
+  void initState() {
+    super.initState();
+    _passwordController.addListener(_checkPasswordStrength);
+  }
+
   @override
   void dispose() {
+    _passwordController.removeListener(_checkPasswordStrength);
     _nameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
+  }
+
+  void _checkPasswordStrength() {
+    final password = _passwordController.text;
+    setState(() {
+      _showPasswordRules = password.isNotEmpty;
+      _hasMinLength = password.length >= 8;
+      _hasUppercase = password.contains(RegExp(r'[A-Z]'));
+      _hasLowercase = password.contains(RegExp(r'[a-z]'));
+      _hasNumber = password.contains(RegExp(r'[0-9]'));
+      _hasSpecialChar = password.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]'));
+    });
   }
 
   void _handleSignup() async {
@@ -41,13 +71,13 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
 
-    if (password != confirmPassword) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Passwords do not match')));
+    if (!_isPasswordStrong) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Please meet all password requirements')));
       return;
     }
-    
-    if (password.length < 8) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Password must be at least 8 characters')));
+
+    if (password != confirmPassword) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Passwords do not match')));
       return;
     }
 
@@ -234,7 +264,7 @@ class _SignupScreenState extends State<SignupScreen> {
                                   icon: Icon(_isPasswordVisible ? Icons.visibility : Icons.visibility_off, color: theme.iconTheme.color),
                                   onPressed: () => setState(() => _isPasswordVisible = !_isPasswordVisible),
                                 ),
-                                hintText: 'Password (Min 8 chars)',
+                                hintText: 'Create a strong password',
                                 filled: true,
                                 fillColor: theme.inputDecorationTheme.fillColor,
                                 border: OutlineInputBorder(
@@ -249,6 +279,58 @@ class _SignupScreenState extends State<SignupScreen> {
                                 hintStyle: theme.inputDecorationTheme.hintStyle,
                               ),
                             ),
+
+                            // Password Strength Checklist
+                            if (_showPasswordRules)
+                              AnimatedSize(
+                                duration: const Duration(milliseconds: 300),
+                                curve: Curves.easeInOut,
+                                child: Container(
+                                  margin: const EdgeInsets.only(top: 12),
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: _isPasswordStrong
+                                        ? Colors.green.withOpacity(0.05)
+                                        : theme.colorScheme.error.withOpacity(0.03),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: _isPasswordStrong
+                                          ? Colors.green.withOpacity(0.3)
+                                          : theme.dividerColor.withOpacity(0.3),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            _isPasswordStrong ? Icons.verified_outlined : Icons.shield_outlined,
+                                            size: 16,
+                                            color: _isPasswordStrong ? Colors.green : theme.disabledColor,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            _isPasswordStrong ? 'Strong password ✓' : 'Password must contain:',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: _isPasswordStrong ? Colors.green : theme.textTheme.bodyMedium?.color,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      _buildPasswordRule('At least 8 characters', _hasMinLength, theme),
+                                      _buildPasswordRule('One uppercase letter (A-Z)', _hasUppercase, theme),
+                                      _buildPasswordRule('One lowercase letter (a-z)', _hasLowercase, theme),
+                                      _buildPasswordRule('One number (0-9)', _hasNumber, theme),
+                                      _buildPasswordRule('One special character (!@#\$%^&*)', _hasSpecialChar, theme),
+                                    ],
+                                  ),
+                                ),
+                              ),
+
                             const SizedBox(height: 16),
                             
                             // Confirm Password Field
@@ -341,6 +423,33 @@ class _SignupScreenState extends State<SignupScreen> {
                   const SizedBox(height: 30), // Padding for bottom safety
                 ],
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPasswordRule(String text, bool isMet, ThemeData theme) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Icon(
+            isMet ? Icons.check_circle : Icons.cancel_outlined,
+            size: 15,
+            color: isMet ? Colors.green : Colors.red.shade300,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              color: isMet
+                  ? Colors.green
+                  : theme.textTheme.bodyMedium?.color?.withOpacity(0.6),
+              fontWeight: isMet ? FontWeight.w600 : FontWeight.normal,
+              decoration: isMet ? TextDecoration.lineThrough : null,
             ),
           ),
         ],

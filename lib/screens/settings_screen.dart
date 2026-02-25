@@ -358,86 +358,133 @@ class SettingsScreen extends StatelessWidget {
 
 
   void _showChangePasswordDialog(BuildContext context, AuthService auth) {
-    // ... (keep existing)
     final currentPassController = TextEditingController();
     final newPassController = TextEditingController();
     final confirmPassController = TextEditingController();
     
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Change Password'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-               const Text('In order to set a new password, you must verify your current one.'),
-               const SizedBox(height: 16),
-               TextField(
-                 controller: currentPassController,
-                 obscureText: true,
-                 decoration: const InputDecoration(
-                   labelText: 'Current Password',
-                   border: OutlineInputBorder(),
-                   contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                 ),
-               ),
-               const SizedBox(height: 12),
-               TextField(
-                 controller: newPassController,
-                 obscureText: true,
-                 decoration: const InputDecoration(
-                   labelText: 'New Password',
-                   border: OutlineInputBorder(),
-                   contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                 ),
-               ),
-               const SizedBox(height: 12),
-               TextField(
-                 controller: confirmPassController,
-                 obscureText: true,
-                 decoration: const InputDecoration(
-                   labelText: 'Confirm New Password',
-                   border: OutlineInputBorder(),
-                   contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                 ),
-               ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final password = newPassController.text;
+          final hasMinLength = password.length >= 8;
+          final hasUppercase = password.contains(RegExp(r'[A-Z]'));
+          final hasLowercase = password.contains(RegExp(r'[a-z]'));
+          final hasNumber = password.contains(RegExp(r'[0-9]'));
+          final hasSpecialChar = password.contains(RegExp(r'[!@#$%^&*(),.?":{}|<>]'));
+          final isStrong = hasMinLength && hasUppercase && hasLowercase && hasNumber && hasSpecialChar;
+          final showRules = password.isNotEmpty;
+
+          Widget ruleRow(String text, bool met) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 3),
+              child: Row(
+                children: [
+                  Icon(met ? Icons.check_circle : Icons.cancel_outlined, size: 14, color: met ? Colors.green : Colors.red.shade300),
+                  const SizedBox(width: 6),
+                  Text(text, style: TextStyle(fontSize: 11, color: met ? Colors.green : Colors.grey, fontWeight: met ? FontWeight.w600 : FontWeight.normal)),
+                ],
+              ),
+            );
+          }
+
+          return AlertDialog(
+            title: const Text('Change Password'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                   const Text('In order to set a new password, you must verify your current one.'),
+                   const SizedBox(height: 16),
+                   TextField(
+                     controller: currentPassController,
+                     obscureText: true,
+                     decoration: const InputDecoration(
+                       labelText: 'Current Password',
+                       border: OutlineInputBorder(),
+                       contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                     ),
+                   ),
+                   const SizedBox(height: 12),
+                   TextField(
+                     controller: newPassController,
+                     obscureText: true,
+                     onChanged: (_) => setDialogState(() {}),
+                     decoration: const InputDecoration(
+                       labelText: 'New Password',
+                       border: OutlineInputBorder(),
+                       contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                     ),
+                   ),
+                   if (showRules) ...[
+                     const SizedBox(height: 10),
+                     Container(
+                       padding: const EdgeInsets.all(10),
+                       decoration: BoxDecoration(
+                         color: isStrong ? Colors.green.withOpacity(0.05) : Colors.red.withOpacity(0.03),
+                         borderRadius: BorderRadius.circular(8),
+                         border: Border.all(color: isStrong ? Colors.green.withOpacity(0.3) : Colors.grey.withOpacity(0.2)),
+                       ),
+                       child: Column(
+                         crossAxisAlignment: CrossAxisAlignment.start,
+                         children: [
+                           ruleRow('At least 8 characters', hasMinLength),
+                           ruleRow('One uppercase letter (A-Z)', hasUppercase),
+                           ruleRow('One lowercase letter (a-z)', hasLowercase),
+                           ruleRow('One number (0-9)', hasNumber),
+                           ruleRow('One special character (!@#\$%^&*)', hasSpecialChar),
+                         ],
+                       ),
+                     ),
+                   ],
+                   const SizedBox(height: 12),
+                   TextField(
+                     controller: confirmPassController,
+                     obscureText: true,
+                     decoration: const InputDecoration(
+                       labelText: 'Confirm New Password',
+                       border: OutlineInputBorder(),
+                       contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                     ),
+                   ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+              TextButton(
+                onPressed: () async {
+                   final current = currentPassController.text;
+                   final newPass = newPassController.text;
+                   final confirm = confirmPassController.text;
+
+                   if (current.isEmpty) {
+                     CustomSnackBar.show(context, 'Please enter your current password', isError: true);
+                     return;
+                   }
+                   if (!isStrong) {
+                     CustomSnackBar.show(context, 'Please meet all password requirements', isError: true);
+                     return;
+                   }
+                   if (newPass != confirm) {
+                     CustomSnackBar.show(context, 'New passwords do not match', isError: true);
+                     return;
+                   }
+                   
+                   Navigator.pop(ctx); // Close dialog
+
+                   // Call auth service
+                   final success = await auth.changePassword(current, newPass);
+                   if (success && context.mounted) {
+                     CustomSnackBar.show(context, 'Password updated successfully', isError: false);
+                   }
+                },
+                child: const Text('Update'),
+              ),
             ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          TextButton(
-            onPressed: () async {
-               final current = currentPassController.text;
-               final newPass = newPassController.text;
-               final confirm = confirmPassController.text;
-
-               if (current.isEmpty) {
-                 CustomSnackBar.show(context, 'Please enter your current password', isError: true);
-                 return;
-               }
-               if (newPass.length < 6) {
-                 CustomSnackBar.show(context, 'New password must be at least 6 characters', isError: true);
-                 return;
-               }
-               if (newPass != confirm) {
-                 CustomSnackBar.show(context, 'New passwords do not match', isError: true);
-                 return;
-               }
-               
-               Navigator.pop(ctx); // Close dialog
-
-               // Call auth service
-               final success = await auth.changePassword(current, newPass);
-               if (success && context.mounted) {
-                 CustomSnackBar.show(context, 'Password updated successfully', isError: false);
-               }
-            },
-            child: const Text('Update'),
-          ),
-        ],
+          );
+        },
       ),
     );
   }

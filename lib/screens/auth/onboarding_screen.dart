@@ -44,7 +44,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ];
 
   final List<String> _departments = [
-    'General Medicine', 'General Surgery', 'Orthopedics', 'Cardiology', 
+    'MBBS', 'General Medicine', 'General Surgery', 'Orthopedics', 'Cardiology', 
     'Neurology', 'Nephrology', 'Pulmonology', 'Gastroenterology', 
     'Dermatology', 'Psychiatry', 'Pediatrics', 'Obstetrics & Gynecology', 
     'ENT', 'Ophthalmology', 'Anesthesiology', 'Radiology', 
