@@ -63,7 +63,8 @@ service cloud.firestore {
 
     // Feedback Collection
     match /feedback/{feedbackId} {
-      allow create: if isVerified();
+      allow create: if isSignedIn();
+      allow read: if isSignedIn();
     }
   }
 }
