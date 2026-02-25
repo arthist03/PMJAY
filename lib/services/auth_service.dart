@@ -141,15 +141,17 @@ class AuthService extends ChangeNotifier {
         return true;
       }
     } on FirebaseAuthException catch (e) {
-      String msg = 'An unknown error occurred.';
-      if (e.code == 'user-not-found') msg = 'No user found for that email.';
-      else if (e.code == 'wrong-password') msg = 'Wrong password provided.';
-      else if (e.code == 'invalid-email') msg = 'The email address is invalid.';
-      else if (e.code == 'user-disabled') msg = 'This user account has been disabled.';
+      String msg = 'Something went wrong. Please try again.';
+      if (e.code == 'user-not-found') msg = 'No account found with this email. Please sign up first.';
+      else if (e.code == 'wrong-password') msg = 'Incorrect password. Please try again.';
+      else if (e.code == 'invalid-credential') msg = 'Incorrect email or password. Please try again.';
+      else if (e.code == 'invalid-email') msg = 'Please enter a valid email address.';
+      else if (e.code == 'user-disabled') msg = 'This account has been disabled. Contact support.';
+      else if (e.code == 'too-many-requests') msg = 'Too many attempts. Please wait a moment and try again.';
       
       _setError(msg);
     } catch (e) {
-      _setError(e.toString());
+      _setError('Something went wrong. Please try again.');
     } finally {
       _setLoading(false);
     }
