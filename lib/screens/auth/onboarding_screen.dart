@@ -53,10 +53,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ];
 
   final List<String> _positions = [
-    'Junior Resident (JR-1)', 'Junior Resident (JR-2)', 'Junior Resident (JR-3)',
-    'Senior Resident (SR-1)', 'Senior Resident (SR-2)', 'Senior Resident (SR-3)',
-    'Assistant Professor', 'Associate Professor', 'Professor', 
-    'Consultant', 'HOD', 'Ayushman Mitra', 'Nursing Staff', 'Other'
+    'Junior Resident (JR)', 'Senior Resident (SR)', 'Medical Officier (MO)', 'Faculty', 'Consultant', 'Ayushman Mitra', 'Nursing Staff', 'Other'
   ];
 
   @override
@@ -233,6 +230,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                            // State Dropdown
                            DropdownButtonFormField<String>(
                              value: _selectedState,
+                             isExpanded: true,
                              dropdownColor: theme.cardTheme.color,
                              style: TextStyle(color: theme.textTheme.bodyLarge?.color, fontSize: 14),
                              decoration: InputDecoration(
@@ -252,6 +250,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                            // Gender Dropdown
                            DropdownButtonFormField<String>(
                              value: _selectedGender,
+                             isExpanded: true,
                              dropdownColor: theme.cardTheme.color,
                              style: TextStyle(color: theme.textTheme.bodyLarge?.color, fontSize: 14),
                              decoration: InputDecoration(
@@ -290,6 +289,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                            // Speciality Dropdown
                            DropdownButtonFormField<String>(
                              value: _selectedDepartment,
+                             isExpanded: true,
                              dropdownColor: theme.cardTheme.color,
                              style: TextStyle(color: theme.textTheme.bodyLarge?.color, fontSize: 14),
                              decoration: InputDecoration(
@@ -328,6 +328,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                            // Position Dropdown
                            DropdownButtonFormField<String>(
                              value: _selectedPosition,
+                             isExpanded: true,
                              dropdownColor: theme.cardTheme.color,
                              style: TextStyle(color: theme.textTheme.bodyLarge?.color, fontSize: 14),
                              decoration: InputDecoration(

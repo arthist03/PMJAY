@@ -10,6 +10,7 @@ class MedicalPackage {
   final String packageStratification;
   final String preAuthDocument;
   final String claimDocument;
+  final String packageList; // 'Standard' or 'Robotic'
 
   MedicalPackage({
     required this.srNo,
@@ -23,9 +24,10 @@ class MedicalPackage {
     required this.packageStratification,
     required this.preAuthDocument,
     required this.claimDocument,
+    this.packageList = 'Standard', // Default to standard
   });
 
-  factory MedicalPackage.fromJson(Map<String, dynamic> json) {
+  factory MedicalPackage.fromJson(Map<String, dynamic> json, {String packageList = 'Standard'}) {
     // Helper to find a value by testing multiple possible keys (case-insensitive)
     dynamic getValue(List<String> possibleKeys) {
       for (var key in possibleKeys) {
@@ -97,6 +99,7 @@ class MedicalPackage {
       packageStratification: getString(['PACKAGE STRATIFICATION', 'STRATIFICATION PACKAGE', 'Procedure Type']),
       preAuthDocument: formatDoc(getString(['PRE AUTH DOCUMENT', 'Mandatory Documents'])),
       claimDocument: formatDoc(getString(['CLAIM DOCUMENT', 'Mandatory Documents - Claim Processing'])),
+      packageList: packageList,
     );
   }
 }

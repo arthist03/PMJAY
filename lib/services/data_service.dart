@@ -10,10 +10,18 @@ import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:fuzzy_bolt/fuzzy_bolt.dart';
 
+// Helper class to pass multiple arguments to compute
+class ParseArgs {
+  final String jsonString;
+  final String packageList;
+
+  ParseArgs(this.jsonString, this.packageList);
+}
+
 // Top-level function for compute
-List<MedicalPackage> parsePackages(String jsonString) {
+List<MedicalPackage> parsePackages(ParseArgs args) {
   try {
-    jsonString = jsonString.trim();
+    String jsonString = args.jsonString.trim();
     if (jsonString.isEmpty) return [];
 
     // 1. Fix missing outer brackets
@@ -27,7 +35,7 @@ List<MedicalPackage> parsePackages(String jsonString) {
     }
     
     final List<dynamic> parsed = jsonDecode(jsonString);
-    return parsed.map<MedicalPackage>((json) => MedicalPackage.fromJson(json)).toList();
+    return parsed.map<MedicalPackage>((json) => MedicalPackage.fromJson(json, packageList: args.packageList)).toList();
   } catch (e) {
     debugPrint("JSON Parse Error: $e");
     return [];
@@ -100,6 +108,7 @@ class DataService extends ChangeNotifier {
   Set<String> get uniqueCodes => _allData.map((e) => e.packageCode).toSet();
   Set<String> get uniqueSpecialities => _allData.map((e) => e.speciality).toSet();
   Set<String> get uniqueCategories => _allData.map((e) => e.packageCategory).toSet();
+  Set<String> get uniquePackageLists => _allData.map((e) => e.packageList).where((e) => e.isNotEmpty).toSet();
   
   int get displayedSpecialityCount => _filteredData.map((e) => e.speciality).toSet().length;
   int get displayedCategoryCount => _filteredData.map((e) => e.packageCategory).toSet().length;
@@ -369,8 +378,8 @@ class DataService extends ChangeNotifier {
         final String standardJson = await rootBundle.loadString('assets/packages.json');
         final String roboticJson = await rootBundle.loadString('assets/robotic_surgeries.json');
         
-        final standardList = await compute(parsePackages, standardJson);
-        final roboticList = await compute(parsePackages, roboticJson);
+        final standardList = await compute(parsePackages, ParseArgs(standardJson, 'Standard'));
+        final roboticList = await compute(parsePackages, ParseArgs(roboticJson, 'Robotic'));
         
         // Merge lists
         _allData = [...standardList, ...roboticList];
@@ -380,9 +389,14 @@ class DataService extends ChangeNotifier {
         // For now, let's stick to the built-in assets as they are the main ones.
         
       } else if (_currentDataset != 'uploaded') {
-         // Normal switching between specific asset datasets
-         final String response = await rootBundle.loadString(type == 'robotic' ? 'assets/robotic_surgeries.json' : 'assets/packages.json');
-         _allData = await compute(parsePackages, response);
+         // Normal switching: now just load BOTH into _allData by default
+         final String standardJson = await rootBundle.loadString('assets/packages.json');
+         final String roboticJson = await rootBundle.loadString('assets/robotic_surgeries.json');
+         
+         final standardList = await compute(parsePackages, ParseArgs(standardJson, 'Standard'));
+         final roboticList = await compute(parsePackages, ParseArgs(roboticJson, 'Robotic'));
+         
+         _allData = [...standardList, ...roboticList];
       }
       
       await _processData();
@@ -430,6 +444,7 @@ class DataService extends ChangeNotifier {
            else if (field == 'implant') pkgVal = pkg.implant;
            else if (field == 'govtReserve') pkgVal = pkg.govtReserve;
            else if (field == 'packageStratification') pkgVal = pkg.packageStratification;
+           else if (field == 'packageList') pkgVal = pkg.packageList;
 
            if (pkgVal == null || !values.contains(pkgVal)) {
              matchesFilters = false;
@@ -581,6 +596,7 @@ class DataService extends ChangeNotifier {
       case 'speciality': return source.map((e) => e.speciality).toSet().toList()..sort();
       case 'govtReserve': return source.map((e) => e.govtReserve).toSet().toList()..sort();
       case 'packageStratification': return source.map((e) => e.packageStratification).toSet().toList()..sort();
+      case 'packageList': return source.map((e) => e.packageList).where((e) => e.isNotEmpty).toSet().toList()..sort();
       default: return [];
     }
   }

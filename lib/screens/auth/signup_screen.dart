@@ -3,6 +3,7 @@ import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
 import '../../services/auth_service.dart';
 import 'onboarding_screen.dart';
+import 'verify_email_screen.dart';
 import '../../utils/page_transitions.dart';
 
 class SignupScreen extends StatefulWidget {
@@ -53,7 +54,7 @@ class _SignupScreenState extends State<SignupScreen> {
     // Pass name to signUpWithEmail
     final success = await authService.signUpWithEmail(email, password, name);
     if (success && mounted) {
-      Navigator.of(context).pushReplacement(SlideUpRoute(page: const OnboardingScreen()));
+      Navigator.of(context).pushReplacement(SlideUpRoute(page: const VerifyEmailScreen()));
     }
   }
 

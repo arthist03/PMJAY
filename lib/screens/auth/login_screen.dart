@@ -6,6 +6,7 @@ import '../home_screen.dart'; // Keep this as HomeScreen is used
 import 'onboarding_screen.dart';
 import 'signup_screen.dart';
 import 'forgot_password_screen.dart';
+import 'verify_email_screen.dart';
 import '../../utils/page_transitions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../disclaimer_screen.dart';
@@ -41,6 +42,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final success = await authService.signInWithEmail(email, password);
     if (success && mounted) {
+      bool isVerified = await authService.isEmailVerified();
+      if (!isVerified) {
+        Navigator.of(context).pushReplacement(SlideUpRoute(page: const VerifyEmailScreen()));
+        return;
+      }
+
       if (!authService.isActive) {
          // Account is deactivated - Ask to reactivate
          bool? reactivate = await showDialog<bool>(
@@ -93,6 +100,12 @@ class _LoginScreenState extends State<LoginScreen> {
     final success = await authService.signInWithGoogle();
     
     if (success && mounted) {
+      bool isVerified = await authService.isEmailVerified();
+      if (!isVerified) {
+        Navigator.of(context).pushReplacement(SlideUpRoute(page: const VerifyEmailScreen()));
+        return;
+      }
+
       if (!authService.isActive) {
          // Account is deactivated - Ask to reactivate
          bool? reactivate = await showDialog<bool>(

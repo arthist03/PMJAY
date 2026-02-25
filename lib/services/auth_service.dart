@@ -107,6 +107,11 @@ class AuthService extends ChangeNotifier {
           'loginCount': 0, // Initial login count
           'lastLogin': FieldValue.serverTimestamp(), // Initial login timestamp
         });
+        
+        // Send email verification
+        if (!credential.user!.emailVerified) {
+          await credential.user!.sendEmailVerification();
+        }
         return true;
       }
       return false;
@@ -260,6 +265,27 @@ class AuthService extends ChangeNotifier {
       return false;
     } finally {
       _setLoading(false);
+    }
+  }
+
+  // Check if email is verified
+  Future<bool> isEmailVerified() async {
+    User? user = _auth.currentUser;
+    if (user == null) return false;
+
+    await user.reload(); // Important: refresh from server
+    return user.emailVerified;
+  }
+
+  // Resend verification email
+  Future<void> resendVerificationEmail() async {
+    User? user = _auth.currentUser;
+    if (user != null && !user.emailVerified) {
+      try {
+        await user.sendEmailVerification();
+      } catch (e) {
+        _setError('Failed to send verification email: ${e.toString()}');
+      }
     }
   }
 

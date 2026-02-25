@@ -132,7 +132,8 @@ class _HomeScreenState extends State<HomeScreen> {
         builder: (context, dataService, child) {
           return RefreshIndicator(
             onRefresh: () async {
-              await dataService.loadDataset(dataService.currentDataset);
+              // Ensure we load both sets whenever requested
+              await dataService.loadDataset(dataService.currentDataset == 'frequent' || dataService.currentDataset == 'favorites' ? dataService.currentDataset : 'packages');
               // Re-check for updates on pull-to-refresh
               final info = await UpdateService.checkForUpdate();
               if (mounted && info != null) {
@@ -155,7 +156,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildSearchBar(context, dataService, theme),
+                        _buildSearchBarRow(context, dataService, theme),
                         const SizedBox(height: 24),
                         _buildDatasetTabs(context, dataService, theme),
                         const SizedBox(height: 24),
@@ -370,41 +371,162 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildSearchBar(BuildContext context, DataService dataService, ThemeData theme) {
+  Widget _buildSearchBarRow(BuildContext context, DataService dataService, ThemeData theme) {
     return FadeIn(
       duration: const Duration(milliseconds: 800),
       delay: const Duration(milliseconds: 200),
-      child: Container(
-        decoration: BoxDecoration(
-          color: theme.cardTheme.color,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: theme.shadowColor.withOpacity(0.05),
-              blurRadius: 20,
-              offset: const Offset(0, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildPackageListDropdown(context, dataService, theme),
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              color: theme.cardTheme.color,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: theme.shadowColor.withOpacity(0.05),
+                  blurRadius: 20,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
-          ],
+            child: TextField(
+              controller: _searchController,
+              onChanged: (val) => _onSearchChanged(val, dataService),
+              style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 16),
+              decoration: InputDecoration(
+                hintText: 'Search packages, codes...',
+                hintStyle: TextStyle(color: theme.hintColor.withOpacity(0.5)),
+                prefixIcon: Icon(Icons.search, color: theme.colorScheme.primary),
+                suffixIcon: dataService.currentSearchQuery.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _searchController.clear();
+                          dataService.setSearch('');
+                        },
+                      )
+                    : null,
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPackageListDropdown(BuildContext context, DataService dataService, ThemeData theme) {
+    final activeListFilters = dataService.activeFilters['packageList'];
+    final hasSelection = activeListFilters != null && activeListFilters.isNotEmpty;
+    // For single selection, we can just grab the first one if it exists
+    final rawSelection = hasSelection ? activeListFilters.first : 'Select Package';
+    final uiSelection = rawSelection == 'Standard' ? 'PMJAY Standard' : (rawSelection == 'Robotic' ? 'PMJAY Robotic' : rawSelection);
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: hasSelection ? Colors.transparent : theme.cardTheme.color,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: hasSelection ? Colors.transparent : theme.dividerColor.withOpacity(0.5),
         ),
-        child: TextField(
-          controller: _searchController,
-          onChanged: (val) => _onSearchChanged(val, dataService),
-          style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 16),
-          decoration: InputDecoration(
-            hintText: 'Search packages, codes, speciality...',
-            hintStyle: TextStyle(color: theme.hintColor.withOpacity(0.5)),
-            prefixIcon: Icon(Icons.search, color: theme.colorScheme.primary),
-            suffixIcon: dataService.currentSearchQuery.isNotEmpty
-                ? IconButton(
-                    icon: const Icon(Icons.clear),
-                    onPressed: () {
-                      _searchController.clear();
-                      dataService.setSearch('');
-                    },
-                  )
-                : null,
-            border: InputBorder.none,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        boxShadow: hasSelection ? [] : [
+          BoxShadow(
+            color: theme.shadowColor.withOpacity(0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: PopupMenuButton<String>(
+        tooltip: 'Select Package List',
+        initialValue: rawSelection,
+        color: theme.cardTheme.color,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        offset: const Offset(0, 50),
+        constraints: BoxConstraints(
+          minWidth: MediaQuery.of(context).size.width - 32,
+          maxWidth: MediaQuery.of(context).size.width - 32,
+        ),
+        onSelected: (String value) {
+          // If the user selects the same option, toggle it off (which reverts to 'Select Package' meaning all)
+          if (hasSelection && activeListFilters.contains(value)) {
+             dataService.toggleFilter('packageList', value);
+             return;
+          }
+
+          // Otherwise, clear any existing selection and set the new one
+          if (hasSelection) {
+            final toRemove = activeListFilters.toList();
+            for (var old in toRemove) {
+               dataService.toggleFilter('packageList', old);
+            }
+          }
+          dataService.toggleFilter('packageList', value);
+        },
+        itemBuilder: (context) {
+           final lists = ['Standard', 'Robotic'];
+           return lists.map((list) {
+              final isSelected = list == rawSelection;
+              final displayList = list == 'Standard' ? 'PMJAY Standard' : 'PMJAY Robotic';
+              return PopupMenuItem<String>(
+                value: list,
+                child: Container(
+                  width: double.infinity,
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Text(
+                    displayList,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                      color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurface,
+                    ),
+                  ),
+                ),
+              );
+           }).toList();
+        },
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: hasSelection ? 8 : 16),
+          child: Row(
+            mainAxisAlignment: hasSelection ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
+            children: [
+              if (!hasSelection) ...[
+                Text(
+                  uiSelection,
+                  style: TextStyle(
+                    color: theme.colorScheme.onSurface,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                Icon(
+                  Icons.keyboard_arrow_down,
+                  color: theme.disabledColor,
+                  size: 20,
+                ),
+              ] else ...[
+                Text(
+                  uiSelection,
+                  style: TextStyle(
+                    color: theme.colorScheme.onBackground,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 26,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  Icons.arrow_drop_down_circle_outlined,
+                  color: theme.colorScheme.primary,
+                  size: 24,
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -419,11 +541,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _buildIconTab(context, Icons.history, 'frequent', 'Frequently Seen', dataService, theme),
           const SizedBox(width: 12),
           _buildIconTab(context, Icons.favorite, 'favorites', 'Favorites', dataService, theme),
-          const SizedBox(width: 12),
-          _buildTab(context, 'Standard Packages', 'packages', dataService, theme),
-          const SizedBox(width: 12),
-          _buildTab(context, 'Robotic Surgeries', 'robotic', dataService, theme),
-          // My Uploads tab removed as per request
+          // Both specific package lists removed. Now relying on filters.
         ],
       ),
     );
@@ -436,7 +554,13 @@ class _HomeScreenState extends State<HomeScreen> {
     return Tooltip(
       message: tooltip,
       child: InkWell(
-        onTap: () => ds.loadDataset(value),
+        onTap: () {
+          if (isSelected) {
+            ds.loadDataset('packages'); // Toggle off, return to all packages
+          } else {
+            ds.loadDataset(value); // Toggle on
+          }
+        },
         borderRadius: BorderRadius.circular(30),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
@@ -663,11 +787,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
              ),
 
-          ...['category', 'speciality', 'implant', 'govtReserve', 'packageStratification'].map((field) {
+          ...['category', 'speciality', 'implant', 'govtReserve'].map((field) {
              final isActive = dataService.activeFilters.containsKey(field);
              String label = field;
              if (field == 'govtReserve') label = 'Reserve';
-             if (field == 'packageStratification') label = 'Stratification';
              
              return Padding(
                padding: const EdgeInsets.only(right: 8.0),
@@ -817,15 +940,39 @@ class _HomeScreenState extends State<HomeScreen> {
                 Row(
                   children: [
                     Expanded(
-                      child: Text(
-                        pkg.speciality,
-                        style: TextStyle(
-                          color: theme.disabledColor,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.red.withOpacity(0.1),
+                                border: Border.all(color: Colors.red.withOpacity(0.3)),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.medical_services_outlined, size: 14, color: isDark ? Colors.red.shade300 : Colors.red.shade700),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      pkg.speciality,
+                                      style: TextStyle(
+                                        color: isDark ? Colors.red.shade300 : Colors.red.shade700,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        letterSpacing: 0.2,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     if (pkg.govtReserve == 'YES') ...[
