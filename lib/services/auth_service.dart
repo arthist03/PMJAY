@@ -50,6 +50,9 @@ class AuthService extends ChangeNotifier {
   String? _userCity;
   String? get userCity => _userCity;
 
+  String? _userYearsOfExperience;
+  String? get userYearsOfExperience => _userYearsOfExperience;
+
   bool get shouldShowFeedback => _loginCount > 0 && _loginCount % 3 == 0;
 
   AuthService() {
@@ -82,6 +85,10 @@ class AuthService extends ChangeNotifier {
     _userPosition = null;
     _userMedicalCollege = null;
     _userSpeciality = null;
+    _userYearsOfExperience = null;
+    _userGender = null;
+    _userState = null;
+    _userCity = null;
     _loginCount = 0;
   }
 
@@ -348,9 +355,10 @@ class AuthService extends ChangeNotifier {
         _userMedicalCollege = data['medicalCollege'];
         _userSpeciality = data['speciality'];
         _userGender = data['gender'];
-        _userState = data['state'];
-        _userCity = data['city'];
-        _loginCount = data['loginCount'] ?? 0;
+      _userState = data['state'];
+      _userCity = data['city'];
+      _userYearsOfExperience = data['yearsOfExperience'];
+      _loginCount = data['loginCount'] ?? 0;
       }
       notifyListeners();
     } catch (e) {
@@ -454,9 +462,13 @@ class AuthService extends ChangeNotifier {
       _userName = fullName;
       _userDepartment = department;
       _userPosition = position;
+      _userYearsOfExperience = yearsOfExperience;
       _userMedicalCollege = medicalCollege;
       _userSpeciality = speciality;
-      
+      _userGender = gender;
+      _userState = state;
+      _userCity = city;
+
       notifyListeners();
       return true;
     } catch (e) {

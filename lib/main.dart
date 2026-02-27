@@ -7,6 +7,7 @@ import 'screens/splash_screen.dart';
 import 'services/data_service.dart';
 import 'services/auth_service.dart';
 import 'services/feedback_service.dart';
+import 'services/cart_service.dart';
 
 import 'providers/theme_provider.dart';
 
@@ -28,6 +29,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => DataService()),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
         ChangeNotifierProvider(create: (_) => AuthService()),
+        ChangeNotifierProvider(create: (_) => CartService()..loadCarts()),
         Provider(create: (_) => FeedbackService()),
       ],
       child: Consumer<ThemeProvider>(

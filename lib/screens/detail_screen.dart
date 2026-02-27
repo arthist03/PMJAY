@@ -7,6 +7,7 @@ import '../utils/animations.dart';
 import '../widgets/custom_snackbar.dart';
 import 'package:provider/provider.dart';
 import '../services/data_service.dart';
+import '../services/cart_service.dart';
 
 class DetailScreen extends StatelessWidget {
   final MedicalPackage package;
@@ -114,6 +115,31 @@ ${package.claimDocument}
             const SizedBox(height: 32),
           ],
         ),
+      ),
+      floatingActionButton: Consumer<CartService>(
+        builder: (context, cartService, _) {
+          final activeCart = cartService.activeCart;
+          if (activeCart == null) return const SizedBox.shrink();
+          final isAlreadyInCart = activeCart.packages.any((p) => p.packageCode == package.packageCode);
+          return FloatingActionButton.extended(
+            heroTag: 'add_to_cart',
+            onPressed: isAlreadyInCart
+                ? null
+                : () async {
+                    final added = await cartService.addPackageToCart(package);
+                    if (context.mounted) {
+                      CustomSnackBar.show(
+                        context,
+                        added ? 'Added to cart ${activeCart.number}' : 'Already in cart',
+                      );
+                    }
+                  },
+            icon: Icon(isAlreadyInCart ? Icons.check : Icons.add_shopping_cart),
+            label: Text(isAlreadyInCart ? 'In Cart' : 'Add to Cart'),
+            backgroundColor: isAlreadyInCart ? Colors.grey : theme.colorScheme.primary,
+            foregroundColor: Colors.white,
+          );
+        },
       ),
     );
   }

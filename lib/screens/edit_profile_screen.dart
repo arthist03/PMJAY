@@ -46,6 +46,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _medicalCollegeController.text = auth.userMedicalCollege ?? '';
     _specialityController.text = auth.userSpeciality ?? '';
     _cityController.text = auth.userCity ?? '';
+    _experienceController.text = auth.userYearsOfExperience ?? '';
     _selectedGender = auth.userGender;
     _selectedState = auth.userState;
 

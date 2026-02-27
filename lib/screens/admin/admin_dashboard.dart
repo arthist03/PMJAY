@@ -261,7 +261,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
                  child: _buildDropdown(
                    value: _userPosFilter,
                    hint: 'Position',
-                   items: ['Doctor', 'Nurse', 'Admin', 'Staff', 'Student'],
+                   items: ['Doctor', 'Nurse', 'Staff', 'Student'],
                    onChanged: (val) => setState(() => _userPosFilter = val),
                    theme: theme
                  ),

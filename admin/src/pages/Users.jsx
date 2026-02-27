@@ -30,7 +30,7 @@ const Users = () => {
 
     // Extract unique departments and positions for dropdowns
     const departments = useMemo(() => [...new Set(users.map(u => u.department).filter(Boolean))], [users]);
-    const positions = useMemo(() => [...new Set(users.map(u => u.position).filter(Boolean))], [users]);
+    const positions = useMemo(() => [...new Set(users.map(u => u.position).filter(p => Boolean(p) && p !== 'Admin'))], [users]);
 
     // Filtering logic
     const filteredUsers = useMemo(() => {
@@ -59,7 +59,7 @@ const Users = () => {
             Email: u.email,
             Department: u.department,
             Position: u.position,
-            Experience: u.experience,
+            Experience: u.yearsOfExperience || u.experience,
             LastLogin: (u.lastLogin && typeof u.lastLogin.toDate === 'function') ? format(u.lastLogin.toDate(), "dd MMM yyyy, h:mm a") : '-',
             Status: u.isActive !== false ? 'Active' : 'Deactivated'
         }));
@@ -73,7 +73,7 @@ const Users = () => {
                 fullName: editUser.fullName,
                 department: editUser.department,
                 position: editUser.position,
-                experience: editUser.experience
+                yearsOfExperience: editUser.yearsOfExperience || editUser.experience
             };
 
             // Only Super Admin can update roles
@@ -110,7 +110,7 @@ const Users = () => {
         { header: 'Email', accessor: 'email', render: (row) => <div className="text-sm text-secondary">{row.email}</div> },
         { header: 'Department', accessor: 'department' },
         { header: 'Position', accessor: 'position' },
-        { header: 'Experience', accessor: 'experience', render: (row) => row.experience ? `${row.experience} Years` : '-' },
+        { header: 'Experience', accessor: 'yearsOfExperience', render: (row) => (row.yearsOfExperience || row.experience) ? `${row.yearsOfExperience || row.experience} Years` : '-' },
         { header: 'Last Login', accessor: 'lastLogin', render: (row) => (row.lastLogin && typeof row.lastLogin.toDate === 'function') ? format(row.lastLogin.toDate(), "dd MMM, h:mm a") : '-' },
         {
             header: 'Status', accessor: 'isActive', render: (row) => (
@@ -205,7 +205,7 @@ const Users = () => {
                             </div>
                             <div className="detail-item">
                                 <label>Experience</label>
-                                <p>{viewUser.experience ? `${viewUser.experience} Years` : '-'}</p>
+                                <p>{(viewUser.yearsOfExperience || viewUser.experience) ? `${viewUser.yearsOfExperience || viewUser.experience} Years` : '-'}</p>
                             </div>
                             <div className="detail-item">
                                 <label>Role</label>
@@ -248,7 +248,7 @@ const Users = () => {
                                 </div>
                                 <div className="form-group">
                                     <label>Experience (Years)</label>
-                                    <input type="number" value={editUser.experience || ''} onChange={(e) => setEditUser({ ...editUser, experience: e.target.value })} className="form-input-modern" />
+                                    <input type="number" value={editUser.yearsOfExperience || editUser.experience || ''} onChange={(e) => setEditUser({ ...editUser, yearsOfExperience: e.target.value })} className="form-input-modern" />
                                 </div>
 
                                 {/* Role Editing - Super Admin Only */}

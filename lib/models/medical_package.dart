@@ -27,6 +27,23 @@ class MedicalPackage {
     this.packageList = 'Standard', // Default to standard
   });
 
+  Map<String, dynamic> toJson() {
+    return {
+      'SR NO': srNo,
+      'PACKAGE CATEGORY': packageCategory,
+      'SPECIALITY': speciality,
+      'PACKAGE CODE': packageCode,
+      'PACKAGE NAME': packageName,
+      'RATE': rate,
+      'GOVT RESERVE': govtReserve,
+      'IMPLANT': implant,
+      'PACKAGE STRATIFICATION': packageStratification,
+      'PRE AUTH DOCUMENT': preAuthDocument,
+      'CLAIM DOCUMENT': claimDocument,
+      'PACKAGE_LIST': packageList,
+    };
+  }
+
   factory MedicalPackage.fromJson(Map<String, dynamic> json, {String packageList = 'Standard'}) {
     // Helper to find a value by testing multiple possible keys (case-insensitive)
     dynamic getValue(List<String> possibleKeys) {

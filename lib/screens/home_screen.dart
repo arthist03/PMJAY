@@ -19,6 +19,8 @@ import '../widgets/department_category_list.dart';
 import '../services/feedback_service.dart';
 import '../services/update_service.dart';
 import 'coming_soon_screen.dart';
+import '../widgets/mp_animated_icon.dart';
+import 'cart_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -322,68 +324,86 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
              delay: const Duration(milliseconds: 100),
              child: Row(
                children: [
-                  IconButton(
-                    icon: Icon(Icons.document_scanner_outlined, color: theme.colorScheme.onBackground),
-                    tooltip: 'OCR Scanner',
-                    splashRadius: 20,
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => OcrErrorBoundary(
-                          child: ChangeNotifierProvider(
-                            create: (_) => OcrProvider(),
-                            child: const ComingSoonScreen(),
+                 Consumer<AuthService>(
+                   builder: (context, auth, _) {
+                     return PopupMenuButton<String>(
+                       tooltip: 'Features',
+                       icon: MPAnimatedIcon(color: theme.colorScheme.onBackground),
+                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                       offset: const Offset(0, 50),
+                       onSelected: (value) {
+                         if (value == 'cart') {
+                           Navigator.push(context, SlideUpRoute(page: const CartScreen()));
+                         } else if (value == 'ocr') {
+                           Navigator.push(
+                             context,
+                             MaterialPageRoute(
+                               builder: (_) => OcrErrorBoundary(
+                                 child: ChangeNotifierProvider(
+                                   create: (_) => OcrProvider(),
+                                   child: const ComingSoonScreen(),
+                                 ),
+                               ),
+                             ),
+                           );
+                         } else if (value == 'settings') {
+                           Navigator.push(context, SlideUpRoute(page: const SettingsScreen()));
+                         } else if (value == 'admin') {
+                           Navigator.push(context, SlideUpRoute(page: const AdminDashboard()));
+                         }
+                       },
+                       itemBuilder: (BuildContext context) {
+                         final iconColor = Theme.of(context).colorScheme.onSurface;
+                         final textStyle = TextStyle(color: iconColor, fontWeight: FontWeight.w500);
+                         return <PopupMenuEntry<String>>[
+                          PopupMenuItem<String>(
+                            value: 'cart',
+                            child: Row(
+                              children: [
+                                Icon(Icons.description_outlined, size: 20, color: iconColor),
+                                const SizedBox(width: 12),
+                                Text('Cart / Checklist', style: textStyle),
+                              ],
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  Consumer<ThemeProvider>(
-                    builder: (context, themeProvider, _) {
-                      IconData themeIcon;
-                      ThemeMode nextMode;
-                      
-                      switch (themeProvider.themeMode) {
-                        case ThemeMode.light:
-                          themeIcon = Icons.light_mode;
-                          nextMode = ThemeMode.dark;
-                          break;
-                        case ThemeMode.dark:
-                          themeIcon = Icons.dark_mode;
-                          nextMode = ThemeMode.system;
-                          break;
-                        case ThemeMode.system:
-                        default:
-                          themeIcon = Icons.brightness_auto;
-                          nextMode = ThemeMode.light;
-                          break;
-                      }
-
-                      return IconButton(
-                        icon: Icon(themeIcon, color: theme.colorScheme.onBackground),
-                        onPressed: () => themeProvider.setThemeMode(nextMode),
-                        tooltip: 'Current: ${themeProvider.themeMode.name}. Tap to change.',
-                        splashRadius: 20,
-                      );
-                    },
-                  ),
-                  Consumer<AuthService>(
-                    builder: (context, auth, _) {
-                      if (auth.isAdmin) {
-                        return IconButton(
-                          icon: Icon(Icons.admin_panel_settings, color: theme.colorScheme.primary),
-                          onPressed: () => Navigator.push(context, SlideUpRoute(page: const AdminDashboard())),
-                          splashRadius: 20,
-                        );
-                      }
-                      return const SizedBox.shrink();
-                    },
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.settings, color: theme.colorScheme.onBackground),
-                    onPressed: () => Navigator.push(context, SlideUpRoute(page: const SettingsScreen())),
-                    splashRadius: 20,
-                  ),
+                          PopupMenuItem<String>(
+                            value: 'ocr',
+                            child: Row(
+                              children: [
+                                Icon(Icons.document_scanner_outlined, size: 20, color: iconColor),
+                                const SizedBox(width: 12),
+                                Text('OCR Scanner', style: textStyle),
+                              ],
+                            ),
+                          ),
+                          PopupMenuItem<String>(
+                            value: 'settings',
+                            child: Row(
+                              children: [
+                                Icon(Icons.settings, size: 20, color: iconColor),
+                                const SizedBox(width: 12),
+                                Text('Settings', style: textStyle),
+                              ],
+                            ),
+                          ),
+                          if (auth.isAdmin)
+                            const PopupMenuDivider(),
+                          if (auth.isAdmin)
+                            PopupMenuItem<String>(
+                              value: 'admin',
+                              child: Row(
+                                children: [
+                                  Icon(Icons.admin_panel_settings, size: 20, color: Theme.of(context).colorScheme.primary),
+                                  const SizedBox(width: 12),
+                                  Text('Admin Dashboard', style: TextStyle(color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)),
+                                ],
+                              ),
+                            ),
+                        ];
+                       },
+                     );
+                   }
+                 ),
                ],
              ),
            ),
