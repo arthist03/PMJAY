@@ -326,11 +326,29 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                children: [
                  Consumer<AuthService>(
                    builder: (context, auth, _) {
-                     return PopupMenuButton<String>(
-                       tooltip: 'Features',
-                       icon: MPAnimatedIcon(color: theme.colorScheme.onBackground),
-                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                       offset: const Offset(0, 50),
+                      return PopupMenuButton<String>(
+                        tooltip: 'Features',
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.onBackground.withOpacity(0.08),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: theme.colorScheme.onBackground.withOpacity(0.15),
+                              width: 1,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              MPAnimatedIcon(color: theme.colorScheme.onBackground, size: 22),
+                              const SizedBox(width: 4),
+                              Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: theme.colorScheme.onBackground.withOpacity(0.6)),
+                            ],
+                          ),
+                        ),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                        offset: const Offset(0, 50),
                        onSelected: (value) {
                          if (value == 'cart') {
                            Navigator.push(context, SlideUpRoute(page: const CartScreen()));
