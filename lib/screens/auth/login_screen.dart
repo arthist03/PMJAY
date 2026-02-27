@@ -273,6 +273,41 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                             const SizedBox(height: 24),
 
+                            // Google Sign In (FIRST)
+                            SizedBox(
+                              width: double.infinity,
+                              height: 50,
+                              child: ElevatedButton.icon(
+                                onPressed: authService.isLoading ? null : _handleGoogleLogin,
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                                  foregroundColor: theme.textTheme.bodyLarge?.color,
+                                  side: BorderSide(color: theme.dividerColor),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                  elevation: 1,
+                                ),
+                                icon: Image.network('https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/1200px-Google_%22G%22_logo.svg.png', height: 24,
+                                  errorBuilder: (context, error, stackTrace) => const Icon(Icons.g_mobiledata, size: 30, color: Colors.blue),
+                                ), 
+                                label: const Text('Continue with Google', style: TextStyle(fontWeight: FontWeight.w600)),
+                              ),
+                            ),
+
+                            const SizedBox(height: 24),
+                            
+                            Row(
+                              children: [
+                                Expanded(child: Divider(color: theme.dividerColor)),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                                  child: Text('OR', style: TextStyle(color: theme.textTheme.bodyMedium?.color?.withOpacity(0.5), fontSize: 12)),
+                                ),
+                                Expanded(child: Divider(color: theme.dividerColor)),
+                              ],
+                            ),
+                            
+                            const SizedBox(height: 24),
+
                             // Email Field
                             TextField(
                               controller: _emailController,
@@ -373,39 +408,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                               ),
-                            
-                            const SizedBox(height: 24),
-                            
-                            Row(
-                              children: [
-                                Expanded(child: Divider(color: theme.dividerColor)),
-                                Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                                  child: Text('OR', style: TextStyle(color: theme.textTheme.bodyMedium?.color?.withOpacity(0.5), fontSize: 12)),
-                                ),
-                                Expanded(child: Divider(color: theme.dividerColor)),
-                              ],
-                            ),
-                            
-                            const SizedBox(height: 24),
-
-                            // Google Sign In
-                            SizedBox(
-                              width: double.infinity,
-                              height: 50,
-                              child: OutlinedButton.icon(
-                                onPressed: authService.isLoading ? null : _handleGoogleLogin,
-                                style: OutlinedButton.styleFrom(
-                                  side: BorderSide(color: theme.dividerColor),
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  foregroundColor: theme.textTheme.bodyLarge?.color,
-                                ),
-                                icon: Image.network('https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/1200px-Google_%22G%22_logo.svg.png', height: 24,
-                                  errorBuilder: (context, error, stackTrace) => const Icon(Icons.g_mobiledata, size: 30, color: Colors.blue),
-                                ), 
-                                label: const Text('Sign in with Google'),
-                              ),
-                            ),
                           ],
                         ),
                       ),

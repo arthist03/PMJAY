@@ -56,10 +56,11 @@ class CartService extends ChangeNotifier {
 
   // ---------- Cart CRUD ----------
 
-  /// Create a new cart with an auto-generated number.
+  /// Create a new package list with auto-generated name.
   Future<CartModel> createCart() async {
     final now = DateTime.now();
-    final number = 'CART-${now.millisecondsSinceEpoch.toString().substring(7)}';
+    final count = todayCarts.length + 1;
+    final number = 'Package List $count';
     final cart = CartModel(
       id: now.millisecondsSinceEpoch.toString(),
       number: number,
@@ -69,6 +70,12 @@ class CartService extends ChangeNotifier {
     await _save();
     notifyListeners();
     return cart;
+  }
+
+  /// Ensures there's always an active cart. Auto-creates one if needed.
+  Future<CartModel> getOrCreateActiveCart() async {
+    if (activeCart != null) return activeCart!;
+    return createCart();
   }
 
   /// Delete a cart by its id.
@@ -88,10 +95,9 @@ class CartService extends ChangeNotifier {
 
   // ---------- Package operations ----------
 
-  /// Add a package to the latest active (creating) cart.
+  /// Add a package — auto-creates a cart if none exists.
   Future<bool> addPackageToCart(MedicalPackage pkg) async {
-    final cart = activeCart;
-    if (cart == null) return false;
+    final cart = await getOrCreateActiveCart();
 
     // Avoid duplicates
     final exists = cart.packages.any((p) => p.packageCode == pkg.packageCode);
@@ -109,6 +115,18 @@ class CartService extends ChangeNotifier {
     cart.packages.removeWhere((p) => p.packageCode == packageCode);
     await _save();
     notifyListeners();
+  }
+
+  // ---------- Pricing ----------
+
+  /// Total price of all packages in a cart.
+  num getTotalPrice(CartModel cart) {
+    return cart.packages.fold<num>(0, (sum, pkg) => sum + pkg.rate);
+  }
+
+  /// Check if any package has zero price (needs stratification check).
+  bool hasZeroPricePackage(CartModel cart) {
+    return cart.packages.any((p) => p.rate == 0);
   }
 
   // ---------- Checklist operations ----------

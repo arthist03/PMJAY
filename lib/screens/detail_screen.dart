@@ -119,24 +119,25 @@ ${package.claimDocument}
       floatingActionButton: Consumer<CartService>(
         builder: (context, cartService, _) {
           final activeCart = cartService.activeCart;
-          if (activeCart == null) return const SizedBox.shrink();
-          final isAlreadyInCart = activeCart.packages.any((p) => p.packageCode == package.packageCode);
+          final isAlreadyInList = activeCart != null &&
+              activeCart.packages.any((p) => p.packageCode == package.packageCode);
           return FloatingActionButton.extended(
-            heroTag: 'add_to_cart',
-            onPressed: isAlreadyInCart
+            heroTag: 'add_to_list',
+            onPressed: isAlreadyInList
                 ? null
                 : () async {
                     final added = await cartService.addPackageToCart(package);
                     if (context.mounted) {
+                      final cart = cartService.activeCart;
                       CustomSnackBar.show(
                         context,
-                        added ? 'Added to cart ${activeCart.number}' : 'Already in cart',
+                        added ? 'Added to ${cart?.number ?? "Package List"}' : 'Already in list',
                       );
                     }
                   },
-            icon: Icon(isAlreadyInCart ? Icons.check : Icons.add_shopping_cart),
-            label: Text(isAlreadyInCart ? 'In Cart' : 'Add to Cart'),
-            backgroundColor: isAlreadyInCart ? Colors.grey : theme.colorScheme.primary,
+            icon: Icon(isAlreadyInList ? Icons.check : Icons.playlist_add),
+            label: Text(isAlreadyInList ? 'In List' : 'Add to List'),
+            backgroundColor: isAlreadyInList ? Colors.grey : theme.colorScheme.primary,
             foregroundColor: Colors.white,
           );
         },

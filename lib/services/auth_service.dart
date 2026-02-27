@@ -408,6 +408,45 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  /// Permanently delete user account — removes Firestore data AND Firebase Auth account.
+  /// This is IRREVERSIBLE. The user cannot recover the account.
+  Future<bool> deleteAccountPermanently() async {
+    final user = _auth.currentUser;
+    if (user == null) return false;
+    _setLoading(true);
+    try {
+      final uid = user.uid;
+
+      // 1. Delete user document from Firestore
+      await _firestore.collection('users').doc(uid).delete();
+
+      // 2. Clear local state
+      _clearLocalState();
+
+      // 3. Sign out from Google if applicable
+      try {
+        await GoogleSignIn().signOut();
+      } catch (_) {}
+
+      // 4. Delete the Firebase Auth account (this is permanent)
+      await user.delete();
+
+      return true;
+    } on FirebaseException catch (e) {
+      if (e.code == 'requires-recent-login') {
+        _setError('Please sign out and sign in again, then retry.');
+      } else {
+        _setError('Failed to delete account: ${e.message}');
+      }
+      return false;
+    } catch (e) {
+      _setError('Failed to delete account: $e');
+      return false;
+    } finally {
+      _setLoading(false);
+    }
+  }
+
   Future<bool> completeOnboarding() async {
     if (_auth.currentUser == null) return false;
     _setLoading(true);

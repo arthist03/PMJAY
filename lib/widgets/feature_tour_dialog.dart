@@ -50,27 +50,27 @@ class _FeatureTourContentState extends State<_FeatureTourContent> {
     _TourStep(
       emoji: '🎉',
       title: "What's New!",
-      subtitle: 'Document Cart & Checklist',
+      subtitle: 'Package Lists & Checklist',
       description:
-          'Now you can create document carts, add packages, and generate checklists to track Pre-Auth & Claim documents!',
+          'Now you can add packages to your list, see total values, and generate checklists to track Pre-Auth & Claim documents!',
       icon: Icons.new_releases_outlined,
       gradient: [Color(0xFF667eea), Color(0xFF764ba2)],
     ),
     _TourStep(
       emoji: '📋',
       title: 'Step 1',
-      subtitle: 'Tap the MP Menu',
+      subtitle: 'Use the MP Menu',
       description:
-          'Look for the animated MP button with a dropdown arrow (▼) in the top-right corner of the home screen. Tap it to open the Features menu.',
+          'Tap the MP button with the ▼ arrow at the top-right. Select "Package Lists" to see your list with total package value and details.',
       icon: Icons.touch_app,
       gradient: [Color(0xFF0080FF), Color(0xFF00C6FF)],
     ),
     _TourStep(
       emoji: '🛒',
       title: 'Step 2',
-      subtitle: 'Create a Cart',
+      subtitle: 'Add Packages',
       description:
-          'Go to Cart / Checklist → Create a new cart → then browse packages and tap "Add to Cart" on the detail screen.',
+          'Open any package detail → tap "Add to List". A package list is auto-created for you! You can see each package\'s name, code, and price.',
       icon: Icons.add_shopping_cart,
       gradient: [Color(0xFF11998e), Color(0xFF38ef7d)],
     ),

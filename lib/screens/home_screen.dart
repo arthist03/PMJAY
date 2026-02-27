@@ -386,7 +386,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               children: [
                                 Icon(Icons.description_outlined, size: 20, color: iconColor),
                                 const SizedBox(width: 12),
-                                Text('Cart / Checklist', style: textStyle),
+                                Text('Package Lists', style: textStyle),
                               ],
                             ),
                           ),

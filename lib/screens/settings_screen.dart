@@ -172,6 +172,14 @@ class SettingsScreen extends StatelessWidget {
                  onTap: () => _showDeactivationDialog(context, auth),
               ),
               _buildListTile(
+                 context,
+                 icon: Icons.delete_forever,
+                 title: 'Delete Account',
+                 subtitle: 'Permanently delete your account & data',
+                 theme: theme,
+                 onTap: () => _showDeleteAccountDialog(context, auth),
+              ),
+              _buildListTile(
                 context,
                 icon: Icons.security,
                 title: 'Security Info',
@@ -587,6 +595,160 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  void _showDeleteAccountDialog(BuildContext context, AuthService auth) {
+    final confirmController = TextEditingController();
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    showDialog(
+      context: context,
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final isConfirmed = confirmController.text.trim() == 'DELETE';
+            return AlertDialog(
+              backgroundColor: theme.cardColor,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              titlePadding: EdgeInsets.zero,
+              title: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Colors.red.shade700, Colors.red.shade400],
+                  ),
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                ),
+                child: const Row(
+                  children: [
+                    Icon(Icons.warning_amber_rounded, color: Colors.white, size: 28),
+                    SizedBox(width: 10),
+                    Text('Delete Account', style: TextStyle(fontWeight: FontWeight.w800, color: Colors.white, fontSize: 20)),
+                  ],
+                ),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(isDark ? 0.15 : 0.06),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.red.withOpacity(0.2)),
+                    ),
+                    child: Text(
+                      '⚠️ This action is PERMANENT and cannot be undone.',
+                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: isDark ? Colors.red.shade300 : Colors.red.shade700),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    '• Your profile data will be deleted\n'
+                    '• Your Firebase account will be removed\n'
+                    '• You will NOT be able to recover this account\n'
+                    '• You must create a brand new account',
+                    style: TextStyle(fontSize: 13, height: 1.7, color: theme.textTheme.bodyMedium?.color),
+                  ),
+                  const SizedBox(height: 20),
+                  Text('Type DELETE to confirm:', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: theme.textTheme.bodyLarge?.color)),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: confirmController,
+                    onChanged: (_) => setDialogState(() {}),
+                    decoration: InputDecoration(
+                      hintText: 'Type DELETE here',
+                      hintStyle: TextStyle(color: theme.hintColor),
+                      filled: true,
+                      fillColor: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade100,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: theme.dividerColor),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: theme.dividerColor),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: isConfirmed ? Colors.red : theme.colorScheme.primary, width: 2),
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    ),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: isConfirmed ? Colors.red : theme.textTheme.bodyLarge?.color,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                ],
+              ),
+              actionsPadding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              actions: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          side: BorderSide(color: theme.dividerColor),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          foregroundColor: theme.textTheme.bodyLarge?.color,
+                        ),
+                        child: const Text('Cancel', style: TextStyle(fontWeight: FontWeight.w600)),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: ElevatedButton(
+                        onPressed: isConfirmed
+                            ? () async {
+                                Navigator.pop(ctx);
+                                final success = await auth.deleteAccountPermanently();
+                                if (context.mounted) {
+                                  if (success) {
+                                    Navigator.of(context).pushAndRemoveUntil(
+                                      SlideUpRoute(page: const LoginScreen()),
+                                      (route) => false,
+                                    );
+                                    CustomSnackBar.show(context, 'Account permanently deleted.', isError: false);
+                                  } else {
+                                    CustomSnackBar.show(
+                                      context,
+                                      auth.error ?? 'Failed to delete account. Try signing out and back in first.',
+                                      isError: true,
+                                    );
+                                  }
+                                }
+                              }
+                            : null,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.red,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: isDark ? Colors.grey.shade800 : Colors.grey.shade300,
+                          disabledForegroundColor: isDark ? Colors.grey.shade500 : Colors.grey.shade500,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          elevation: isConfirmed ? 3 : 0,
+                        ),
+                        child: Text(
+                          isConfirmed ? 'Delete Forever' : 'Type DELETE',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            );
+          },
+        );
+      },
     );
   }
 }

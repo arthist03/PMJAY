@@ -22,24 +22,13 @@ class _CartScreenState extends State<CartScreen> {
     }
   }
 
-  void _createNewCart(CartService cartService) async {
-    await cartService.createCart();
-    if (mounted) {
-      _showAnimatedPopup(
-        title: '🛒 Cart Created!',
-        message: 'Start adding packages from the home screen.',
-        color: Colors.green,
-      );
-    }
-  }
-
   void _confirmDeleteCart(CartService cartService, CartModel cart) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Delete Cart?'),
-        content: Text('Are you sure you want to delete cart "${cart.number}"?'),
+        title: const Text('Delete Package List?'),
+        content: Text('Are you sure you want to delete "${cart.number}"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
@@ -62,201 +51,18 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
-  void _showAnimatedPopup({
-    required String title,
-    required String message,
-    required Color color,
-  }) {
-    showGeneralDialog(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'dismiss',
-      transitionDuration: const Duration(milliseconds: 400),
-      transitionBuilder: (ctx, a1, a2, child) {
-        return Transform.scale(
-          scale: Curves.elasticOut.transform(a1.value),
-          child: Opacity(opacity: a1.value, child: child),
-        );
-      },
-      pageBuilder: (ctx, a1, a2) => Center(
-        child: Material(
-          color: Colors.transparent,
-          child: Container(
-            width: 300,
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Theme.of(context).cardColor,
-              borderRadius: BorderRadius.circular(24),
-              boxShadow: [
-                BoxShadow(
-                  color: color.withOpacity(0.3),
-                  blurRadius: 30,
-                  spreadRadius: 5,
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.check_circle, color: color, size: 64),
-                const SizedBox(height: 16),
-                Text(
-                  title,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  message,
-                  style: TextStyle(color: Theme.of(context).hintColor),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 20),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: color,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-                  ),
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('Awesome!'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Scaffold(
-      backgroundColor: theme.scaffoldBackgroundColor,
-      appBar: AppBar(
-        title: Text('Document Carts', style: TextStyle(fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
-        centerTitle: true,
-        backgroundColor: theme.scaffoldBackgroundColor,
-        elevation: 0,
-        iconTheme: IconThemeData(color: theme.colorScheme.onSurface),
-      ),
-      body: Consumer<CartService>(
-        builder: (context, cartService, _) {
-          if (!cartService.isLoaded) {
-            return const Center(child: CircularProgressIndicator());
-          }
-
-          final carts = cartService.todayCarts;
-
-          if (carts.isEmpty) {
-            return Center(
-              child: FadeIn(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.description_outlined, size: 80, color: theme.disabledColor),
-                    const SizedBox(height: 16),
-                    Text(
-                      'No carts for today',
-                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Create a cart to start your checklist workflow',
-                      style: TextStyle(color: theme.hintColor),
-                    ),
-                    const SizedBox(height: 24),
-                    ElevatedButton.icon(
-                      onPressed: () => _createNewCart(cartService),
-                      icon: const Icon(Icons.add),
-                      label: const Text('Create Cart'),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: theme.colorScheme.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          return Column(
-            children: [
-              // Header Info
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      "Today's Carts (${carts.length})",
-                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    if (cartService.activeCart == null)
-                      TextButton.icon(
-                        onPressed: () => _createNewCart(cartService),
-                        icon: const Icon(Icons.add_circle_outline, size: 18),
-                        label: const Text('New Cart'),
-                      ),
-                  ],
-                ),
-              ),
-
-              // Cart List
-              Expanded(
-                child: ListView.builder(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: carts.length,
-                  itemBuilder: (context, index) {
-                    final cart = carts[carts.length - 1 - index]; // newest first
-                    return FadeInUp(
-                      duration: const Duration(milliseconds: 400),
-                      delay: Duration(milliseconds: index * 80),
-                      child: _buildCartCard(context, cart, cartService, theme),
-                    );
-                  },
-                ),
-              ),
-            ],
-          );
-        },
-      ),
-      floatingActionButton: Consumer<CartService>(
-        builder: (context, cartService, _) {
-          if (cartService.activeCart != null) {
-            return const SizedBox.shrink();
-          }
-          return FloatingActionButton.extended(
-            heroTag: 'create_cart',
-            onPressed: () => _createNewCart(cartService),
-            icon: const Icon(Icons.add),
-            label: const Text('New Cart'),
-            backgroundColor: theme.colorScheme.primary,
-            foregroundColor: Colors.white,
-          );
-        },
-      ),
-    );
-  }
-
   void _showRenameDialog(CartService cartService, CartModel cart) {
     final controller = TextEditingController(text: cart.number);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('Rename Cart'),
+        title: const Text('Rename Package List'),
         content: TextField(
           controller: controller,
           autofocus: true,
           decoration: InputDecoration(
-            hintText: 'Enter cart name',
+            hintText: 'Enter list name',
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           ),
         ),
@@ -285,6 +91,86 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: Text('My Package Lists', style: TextStyle(fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
+        centerTitle: true,
+        backgroundColor: theme.scaffoldBackgroundColor,
+        elevation: 0,
+        iconTheme: IconThemeData(color: theme.colorScheme.onSurface),
+      ),
+      body: Consumer<CartService>(
+        builder: (context, cartService, _) {
+          if (!cartService.isLoaded) {
+            return const Center(child: CircularProgressIndicator());
+          }
+
+          final carts = cartService.todayCarts;
+
+          if (carts.isEmpty) {
+            return Center(
+              child: FadeIn(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.description_outlined, size: 80, color: theme.disabledColor),
+                    const SizedBox(height: 16),
+                    Text(
+                      'No package lists for today',
+                      style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Add a package from the home screen\nand a list will be created automatically!',
+                      style: TextStyle(color: theme.hintColor),
+                      textAlign: TextAlign.center,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      "Today's Lists (${carts.length})",
+                      style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: ListView.builder(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  itemCount: carts.length,
+                  itemBuilder: (context, index) {
+                    final cart = carts[carts.length - 1 - index]; // newest first
+                    return FadeInUp(
+                      duration: const Duration(milliseconds: 400),
+                      delay: Duration(milliseconds: index * 80),
+                      child: _buildCartCard(context, cart, cartService, theme),
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildCartCard(
     BuildContext context,
     CartModel cart,
@@ -307,7 +193,10 @@ class _CartScreenState extends State<CartScreen> {
         ? Icons.check_circle
         : cart.status == CartStatus.checklistGenerated
             ? Icons.fact_check
-            : Icons.shopping_cart_outlined;
+            : Icons.playlist_add;
+
+    final totalPrice = cartService.getTotalPrice(cart);
+    final hasZeroPrice = cartService.hasZeroPricePackage(cart);
 
     return Card(
       margin: const EdgeInsets.symmetric(vertical: 8),
@@ -328,30 +217,36 @@ class _CartScreenState extends State<CartScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top Row
+              // Top Row — Name + Status + Delete
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                   GestureDetector(
-                    onTap: () => _showRenameDialog(cartService, cart),
-                    child: Row(
-                      children: [
-                        Icon(statusIcon, color: statusColor, size: 22),
-                        const SizedBox(width: 8),
-                        Text(
-                          cart.number,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 16,
-                            color: theme.colorScheme.onSurface,
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => _showRenameDialog(cartService, cart),
+                      child: Row(
+                        children: [
+                          Icon(statusIcon, color: statusColor, size: 22),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              cart.number,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                                color: theme.colorScheme.onSurface,
+                              ),
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Icon(Icons.edit, size: 14, color: theme.hintColor),
-                      ],
+                          const SizedBox(width: 4),
+                          Icon(Icons.edit, size: 14, color: theme.hintColor),
+                        ],
+                      ),
                     ),
                   ),
                   Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -372,7 +267,7 @@ class _CartScreenState extends State<CartScreen> {
                       IconButton(
                         icon: const Icon(Icons.delete_outline, size: 20, color: Colors.red),
                         onPressed: () => _confirmDeleteCart(cartService, cart),
-                        tooltip: 'Delete Cart',
+                        tooltip: 'Delete',
                         splashRadius: 18,
                       ),
                     ],
@@ -389,20 +284,27 @@ class _CartScreenState extends State<CartScreen> {
               ),
               const SizedBox(height: 8),
 
-              // Package details list
+              // Package details
               if (cart.packages.isNotEmpty)
                 ...cart.packages.map((pkg) {
+                  final isZero = pkg.rate == 0;
                   return Container(
                     margin: const EdgeInsets.only(bottom: 6),
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withOpacity(0.04),
+                      color: isZero
+                          ? Colors.amber.withOpacity(0.08)
+                          : theme.colorScheme.primary.withOpacity(0.04),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: theme.colorScheme.primary.withOpacity(0.1)),
+                      border: Border.all(
+                        color: isZero
+                            ? Colors.amber.withOpacity(0.3)
+                            : theme.colorScheme.primary.withOpacity(0.1),
+                      ),
                     ),
                     child: Row(
                       children: [
-                        // Package code badge
+                        // Code badge
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
@@ -420,7 +322,7 @@ class _CartScreenState extends State<CartScreen> {
                           ),
                         ),
                         const SizedBox(width: 10),
-                        // Package name & speciality
+                        // Name + speciality
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -438,16 +340,24 @@ class _CartScreenState extends State<CartScreen> {
                               if (pkg.speciality.isNotEmpty)
                                 Text(
                                   pkg.speciality,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    color: theme.hintColor,
-                                  ),
+                                  style: TextStyle(fontSize: 10, color: theme.hintColor),
                                 ),
                             ],
                           ),
                         ),
-                        // Remove button
-                        if (cart.status == CartStatus.creating)
+                        const SizedBox(width: 6),
+                        // Price
+                        Text(
+                          isZero ? '₹ --' : '₹${pkg.rate.toStringAsFixed(0)}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: isZero ? Colors.amber.shade700 : Colors.green.shade700,
+                          ),
+                        ),
+                        // Remove
+                        if (cart.status == CartStatus.creating) ...[
+                          const SizedBox(width: 6),
                           InkWell(
                             onTap: () => cartService.removePackageFromCart(cart.id, pkg.packageCode),
                             borderRadius: BorderRadius.circular(20),
@@ -456,14 +366,67 @@ class _CartScreenState extends State<CartScreen> {
                               child: Icon(Icons.close, size: 16, color: Colors.red.shade300),
                             ),
                           ),
+                        ],
                       ],
                     ),
                   );
                 }),
 
+              // Zero price warning
+              if (hasZeroPrice && cart.packages.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 4),
+                  child: Row(
+                    children: [
+                      Icon(Icons.warning_amber_rounded, size: 16, color: Colors.amber.shade700),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'Some packages show ₹0 — please check Package Stratification for actual rates.',
+                          style: TextStyle(fontSize: 11, color: Colors.amber.shade700, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+              // Total price
+              if (cart.packages.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.green.withOpacity(0.2)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Total Package Value',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      Text(
+                        '₹${totalPrice.toStringAsFixed(0)}',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.green.shade700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+
               const SizedBox(height: 12),
 
-              // Action Button
+              // Actions
               if (cart.status == CartStatus.creating && cart.packages.isNotEmpty)
                 SizedBox(
                   width: double.infinity,
