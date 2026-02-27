@@ -95,34 +95,48 @@ class AuthService extends ChangeNotifier {
   // --- Auth Actions ---
 
   Future<bool> signUpWithEmail(String email, String password, String fullName) async {
+    // Input validation
+    final trimmedEmail = email.trim().toLowerCase();
+    final trimmedName = fullName.trim();
+    if (trimmedEmail.isEmpty || !trimmedEmail.contains('@')) {
+      _setError('Please enter a valid email address.');
+      return false;
+    }
+    if (password.length < 8) {
+      _setError('Password must be at least 8 characters.');
+      return false;
+    }
+    if (trimmedName.isEmpty || trimmedName.length < 2) {
+      _setError('Please enter a valid name.');
+      return false;
+    }
+
     _setLoading(true);
     try {
       final credential = await _auth.createUserWithEmailAndPassword(
-        email: email,
+        email: trimmedEmail,
         password: password,
       );
       
       if (credential.user != null) {
-        // Create user document with name
         await _firestore.collection('users').doc(credential.user!.uid).set({
-          'email': email,
-          'fullName': fullName,
+          'email': trimmedEmail,
+          'fullName': trimmedName,
           'uid': credential.user!.uid,
           'createdAt': FieldValue.serverTimestamp(),
           'onboarded': false,
-          'role': 'user', // Default role
-          'loginCount': 0, // Initial login count
-          'lastLogin': FieldValue.serverTimestamp(), // Initial login timestamp
+          'role': 'user',
+          'loginCount': 0,
+          'lastLogin': FieldValue.serverTimestamp(),
         });
         
-        // Send email verification
         if (!credential.user!.emailVerified) {
           await credential.user!.sendEmailVerification();
         }
         return true;
       }
       return false;
-    } on FirebaseAuthException catch (e) {
+    } on FirebaseException catch (e) {
       String msg = 'An unknown error occurred.';
       if (e.code == 'weak-password') msg = 'The password provided is too weak.';
       else if (e.code == 'email-already-in-use') msg = 'The account already exists for that email.';
@@ -131,7 +145,7 @@ class AuthService extends ChangeNotifier {
       _setError(msg);
       return false;
     } catch (e) {
-      _setError(e.toString());
+      _setError('Sign up failed. Please try again.');
       return false;
     } finally {
       _setLoading(false);
@@ -139,24 +153,30 @@ class AuthService extends ChangeNotifier {
   }
 
   Future<bool> signInWithEmail(String email, String password) async {
+    final trimmedEmail = email.trim().toLowerCase();
+    if (trimmedEmail.isEmpty || password.isEmpty) {
+      _setError('Please enter both email and password.');
+      return false;
+    }
+
     _setLoading(true);
     try {
-      final cred = await _auth.signInWithEmailAndPassword(email: email, password: password);
+      final cred = await _auth.signInWithEmailAndPassword(email: trimmedEmail, password: password);
       if (cred.user != null) {
         await _updateLoginStats(cred.user!.uid);
         await loadUserProfile();
         return true;
       }
-    } on FirebaseAuthException catch (e) {
-      String msg = 'An unknown error occurred.';
-      if (e.code == 'user-not-found') msg = 'No user found for that email.';
-      else if (e.code == 'wrong-password') msg = 'Wrong password provided.';
-      else if (e.code == 'invalid-email') msg = 'The email address is invalid.';
+    } on FirebaseException catch (e) {
+      // Use generic message for invalid credentials to avoid user enumeration
+      String msg = 'Invalid email or password.';
+      if (e.code == 'invalid-email') msg = 'The email address is invalid.';
       else if (e.code == 'user-disabled') msg = 'This user account has been disabled.';
+      else if (e.code == 'too-many-requests') msg = 'Too many attempts. Please try again later.';
       
       _setError(msg);
     } catch (e) {
-      _setError(e.toString());
+      _setError('Sign in failed. Please try again.');
     } finally {
       _setLoading(false);
     }
@@ -307,7 +327,7 @@ class AuthService extends ChangeNotifier {
       });
     } catch (e) {
       // Non-critical, just log
-      debugPrint('Error updating login stats: $e');
+      debugPrint('Error updating login stats');
     }
   }
 
@@ -362,7 +382,7 @@ class AuthService extends ChangeNotifier {
       }
       notifyListeners();
     } catch (e) {
-      debugPrint('Error loading profile: $e');
+      debugPrint('Error loading profile');
     }
   }
 

@@ -26,12 +26,9 @@ class UpdateService {
       final apkUrl = data['apk_url'] as String;
       final releaseNotes = data['release_notes'] as String? ?? 'New version available';
 
-      debugPrint('Update Check: Current=$currentVersion, Online=$latestVersion');
-      debugPrint('Firestore Data: $data');
-
       // 3. Compare versions
       if (_isNewerVersion(currentVersion, latestVersion)) {
-        debugPrint('Update available!');
+        debugPrint('Update available');
         return {
           'latestVersion': latestVersion,
           'forceUpdate': forceUpdate,

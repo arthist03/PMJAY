@@ -9,8 +9,6 @@ service cloud.firestore {
     }
     
     function isVerified() {
-      // Allow if email is verified, OR if the request auth domain is anything other than custom email
-      // meaning Google Auth also has email_verified.
       return isSignedIn() && request.auth.token.email_verified == true;
     }
     
@@ -18,7 +16,6 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == userId;
     }
     
-    // Get the user's role from their profile document
     function getUserRole() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
     }
@@ -35,36 +32,42 @@ service cloud.firestore {
 
     // Users Collection
     match /users/{userId} {
-      // 1. Create: Allow a user to create their OWN document on sign up
-      // We don't require isVerified() for creation because they need a document when signing up unverified
+      // Create: User can create their own document on sign up
       allow create: if isOwner(userId);
       
-      // 2. Read: User can read own doc (allow unverified so they can see profile onboarding), Admins can read all
+      // Read: User can read own doc, Admins can read all
       allow read: if isOwner(userId) || isAdmin();
       
-      // 3. Update: User can update own doc, Admins can update all
+      // Update: User can update own doc, Admins can update all
       allow update: if isOwner(userId) || isAdmin();
       
-      // 4. Delete: Only Super Admin can delete users (optional safety)
-      allow delete: if isSuperAdmin();
-    }
-    
-    // --- Global Admin Access ---
-    // Allow Admins and Super Admins to access ANY other collections/documents
-    match /{document=**} {
-      allow read, write: if isAdmin();
+      // Delete: Owner can delete own account, Super Admin can delete any
+      allow delete: if isOwner(userId) || isSuperAdmin();
     }
 
-    // App Configuration (Updates)
+    // App Configuration (Updates, Feature Flags)
     match /app_config/{configId} {
-      allow read: if true; // Allow anyone to check for updates
-      allow write: if isAdmin(); // Only admins can deploy new versions
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     // Feedback Collection
     match /feedback/{feedbackId} {
-      allow create: if isSignedIn();
-      allow read: if isSignedIn();
+      // Create: Any signed-in user can submit feedback
+      allow create: if isSignedIn() 
+        && request.resource.data.keys().hasAll(['userId', 'message', 'createdAt'])
+        && request.resource.data.userId == request.auth.uid;
+      
+      // Read: User can read own feedback, Admins can read all
+      allow read: if isSignedIn() 
+        && (resource.data.userId == request.auth.uid || isAdmin());
+      
+      // No update or delete for regular users
+      allow update, delete: if isAdmin();
     }
+
+    // DENY all other collections by default (no wildcard admin rule)
+    // Admins manage data through the admin panel which should use 
+    // Firebase Admin SDK (server-side) with elevated privileges.
   }
 }
