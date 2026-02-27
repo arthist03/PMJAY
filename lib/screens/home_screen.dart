@@ -20,6 +20,7 @@ import '../services/feedback_service.dart';
 import '../services/update_service.dart';
 import 'coming_soon_screen.dart';
 import '../widgets/mp_animated_icon.dart';
+import '../widgets/feature_tour_dialog.dart';
 import 'cart_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -80,6 +81,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       // Check for daily feedback trigger
       if (mounted) {
         feedbackService.checkAndShowFeedback(context);
+      }
+
+      // Show feature tour for new Cart/Checklist feature
+      if (mounted) {
+        FeatureTourDialog.showIfNeeded(context);
       }
     });
   }

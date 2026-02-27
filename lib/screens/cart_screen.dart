@@ -344,29 +344,77 @@ class _CartScreenState extends State<CartScreen> {
               ),
               const SizedBox(height: 8),
 
-              // Package chips
+              // Package details list
               if (cart.packages.isNotEmpty)
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: cart.packages.map((pkg) {
-                    return Chip(
-                      label: Text(
-                        pkg.packageCode,
-                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-                      ),
-                      backgroundColor: theme.colorScheme.primary.withOpacity(0.08),
-                      padding: EdgeInsets.zero,
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      deleteIcon: cart.status == CartStatus.creating
-                          ? const Icon(Icons.close, size: 14)
-                          : null,
-                      onDeleted: cart.status == CartStatus.creating
-                          ? () => cartService.removePackageFromCart(cart.id, pkg.packageCode)
-                          : null,
-                    );
-                  }).toList(),
-                ),
+                ...cart.packages.map((pkg) {
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withOpacity(0.04),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: theme.colorScheme.primary.withOpacity(0.1)),
+                    ),
+                    child: Row(
+                      children: [
+                        // Package code badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primary.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            pkg.packageCode,
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              fontFamily: 'monospace',
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        // Package name & speciality
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                pkg.packageName,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              if (pkg.speciality.isNotEmpty)
+                                Text(
+                                  pkg.speciality,
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: theme.hintColor,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        // Remove button
+                        if (cart.status == CartStatus.creating)
+                          InkWell(
+                            onTap: () => cartService.removePackageFromCart(cart.id, pkg.packageCode),
+                            borderRadius: BorderRadius.circular(20),
+                            child: Padding(
+                              padding: const EdgeInsets.all(4),
+                              child: Icon(Icons.close, size: 16, color: Colors.red.shade300),
+                            ),
+                          ),
+                      ],
+                    ),
+                  );
+                }),
 
               const SizedBox(height: 12),
 
