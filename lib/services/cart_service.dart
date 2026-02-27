@@ -78,6 +78,14 @@ class CartService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Rename a cart.
+  Future<void> renameCart(String cartId, String newName) async {
+    final cart = _carts.firstWhere((c) => c.id == cartId);
+    cart.number = newName;
+    await _save();
+    notifyListeners();
+  }
+
   // ---------- Package operations ----------
 
   /// Add a package to the latest active (creating) cart.

@@ -245,6 +245,46 @@ class _CartScreenState extends State<CartScreen> {
     );
   }
 
+  void _showRenameDialog(CartService cartService, CartModel cart) {
+    final controller = TextEditingController(text: cart.number);
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('Rename Cart'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: 'Enter cart name',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () {
+              final name = controller.text.trim();
+              if (name.isNotEmpty) {
+                cartService.renameCart(cart.id, name);
+              }
+              Navigator.pop(ctx);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCartCard(
     BuildContext context,
     CartModel cart,
@@ -292,19 +332,24 @@ class _CartScreenState extends State<CartScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Icon(statusIcon, color: statusColor, size: 22),
-                      const SizedBox(width: 8),
-                      Text(
-                        cart.number,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                          color: theme.colorScheme.onSurface,
+                   GestureDetector(
+                    onTap: () => _showRenameDialog(cartService, cart),
+                    child: Row(
+                      children: [
+                        Icon(statusIcon, color: statusColor, size: 22),
+                        const SizedBox(width: 8),
+                        Text(
+                          cart.number,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 16,
+                            color: theme.colorScheme.onSurface,
+                          ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 6),
+                        Icon(Icons.edit, size: 14, color: theme.hintColor),
+                      ],
+                    ),
                   ),
                   Row(
                     children: [

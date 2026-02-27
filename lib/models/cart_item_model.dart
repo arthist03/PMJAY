@@ -8,7 +8,7 @@ enum CartStatus {
 
 class CartModel {
   final String id;
-  final String number;
+  String number;
   final DateTime createdAt;
   CartStatus status;
   List<MedicalPackage> packages;
