@@ -3,9 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>CLIENT_ID</key>
-	<string>75260101878-h3oo5913t80q4lhvcnhj4ggpgle7u1cd.apps.googleusercontent.com</string>
+	<string>75260101878-503vuccph6hg8gn5ua4uj526ci686b87.apps.googleusercontent.com</string>
 	<key>REVERSED_CLIENT_ID</key>
-	<string>com.googleusercontent.apps.75260101878-h3oo5913t80q4lhvcnhj4ggpgle7u1cd</string>
+	<string>com.googleusercontent.apps.75260101878-503vuccph6hg8gn5ua4uj526ci686b87</string>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>75260101878-3657p6iaspbou4i6oven4omtv6u6js4g.apps.googleusercontent.com</string>
 	<key>API_KEY</key>
 	<string>AIzaSyCEDzVXtt8GdaDxNu9wj8eUXc209kLDIpI</string>
 	<key>GCM_SENDER_ID</key>
@@ -13,7 +15,7 @@
 	<key>PLIST_VERSION</key>
 	<string>1</string>
 	<key>BUNDLE_ID</key>
-	<string>in.medi.packages</string>
+	<string>in.packages.medi</string>
 	<key>PROJECT_ID</key>
 	<string>findnclaim</string>
 	<key>STORAGE_BUCKET</key>
@@ -29,6 +31,6 @@
 	<key>IS_SIGNIN_ENABLED</key>
 	<true></true>
 	<key>GOOGLE_APP_ID</key>
-	<string>1:75260101878:ios:33b592b394c90204c658d7</string>
+	<string>1:75260101878:ios:f8dfb869f85c7aeac658d7</string>
 </dict>
 </plist>
