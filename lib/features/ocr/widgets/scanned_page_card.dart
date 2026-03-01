@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../models/ocr_result.dart';
 import '../utils/ocr_theme.dart';
 import '../utils/ocr_animations.dart';
@@ -22,8 +23,9 @@ class _ScannedPageCardState extends State<ScannedPageCard> {
   bool _isCopied = false;
 
   void _handleCopy() {
+    Clipboard.setData(ClipboardData(text: widget.result.structuredText));
+    HapticFeedback.lightImpact();
     setState(() => _isCopied = true);
-    // In a real implementation we would copy to clipboard here
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) setState(() => _isCopied = false);
     });
@@ -31,6 +33,8 @@ class _ScannedPageCardState extends State<ScannedPageCard> {
 
   @override
   Widget build(BuildContext context) {
+    final result = widget.result;
+
     return TapScale(
       scaleDown: 0.98,
       onTap: widget.onTap,
@@ -41,127 +45,26 @@ class _ScannedPageCardState extends State<ScannedPageCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Header
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Icon(
-                    widget.result.isSuccess ? Icons.check_circle_outline : Icons.error_outline,
-                    color: widget.result.isSuccess ? OcrTheme.textSecondary(context) : Colors.red,
-                    size: 20,
-                  ),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Page ${widget.result.pageIndex}',
-                    style: OcrTheme.tag(context),
-                  ),
-                  if (widget.result.hasTables) ...[
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: OcrTheme.tagDecoration(context),
-                      child: Text('TABLE', style: OcrTheme.tag(context).copyWith(fontSize: 10)),
-                    ),
-                  ],
-                  const Spacer(),
-                  GestureDetector(
-                    onTap: _handleCopy,
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 300),
-                      transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
-                      child: Icon(
-                        _isCopied ? Icons.check : Icons.copy_outlined,
-                        key: ValueKey(_isCopied),
-                        size: 20,
-                        color: OcrTheme.textSecondary(context),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _buildHeader(context, result),
             Divider(height: 1, thickness: 0.5, color: OcrTheme.border(context)),
-            
+
             // Body
-            if (!widget.result.isSuccess)
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    Icon(Icons.broken_image_outlined, color: OcrTheme.textSecondary(context), size: 32),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Text(
-                        widget.result.errorMessage ?? 'Failed to scan this page.',
-                        style: OcrTheme.body(context).copyWith(color: OcrTheme.textSecondary(context)),
-                      ),
-                    ),
-                  ],
-                ),
-              )
+            if (!result.isSuccess)
+              _buildErrorBody(context, result)
+            else if (result.hasExtractedData)
+              _buildMedicalPreview(context, result)
             else
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Hero(
-                      tag: 'page_${widget.result.pageIndex}',
-                      child: Container(
-                        width: 72,
-                        height: 100,
-                        decoration: BoxDecoration(
-                          color: OcrTheme.bgTertiary(context),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: OcrTheme.border(context), width: 0.5),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: Image.file(
-                          File(widget.result.imagePath),
-                          fit: BoxFit.cover,
-                          errorBuilder: (context, error, stackTrace) => Center(
-                            child: Icon(Icons.image_not_supported_outlined, color: OcrTheme.textTertiary(context)),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: widget.result.blocks.take(3).map((b) => _buildTag(context, b.typeLabel)).toList(),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            widget.result.fullText,
-                            maxLines: 4,
-                            overflow: TextOverflow.ellipsis,
-                            style: OcrTheme.body(context).copyWith(fontSize: 14),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            
-            // Table Preview (if exists)
-            if (widget.result.isSuccess && widget.result.hasTables)
-              _buildTablePreview(context, widget.result.tables.first),
-              
+              _buildFallbackBody(context, result),
+
             Divider(height: 1, thickness: 0.5, color: OcrTheme.border(context)),
-            
+
             // Footer
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('Tap to view details', style: OcrTheme.tag(context)),
+                  Text('Tap to view full details', style: OcrTheme.tag(context)),
                   const SizedBox(width: 4),
                   Icon(Icons.arrow_forward_ios, size: 12, color: OcrTheme.textPrimary(context)),
                 ],
@@ -173,49 +76,181 @@ class _ScannedPageCardState extends State<ScannedPageCard> {
     );
   }
 
-  Widget _buildTag(BuildContext context, String label) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: OcrTheme.tagDecoration(context),
-      child: Text(label, style: OcrTheme.tag(context).copyWith(fontSize: 10)),
-    );
-  }
-
-  Widget _buildTablePreview(BuildContext context, OcrBlock table) {
-    if (table.tableRows == null || table.tableRows!.isEmpty) return const SizedBox();
-    
-    final previewRows = table.tableRows!.take(3).toList();
-    final hiddenRows = table.tableRows!.length - previewRows.length;
-
-    return Container(
-      width: double.infinity,
+  Widget _buildHeader(BuildContext context, OcrPageResult result) {
+    return Padding(
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: OcrTheme.bgTertiary(context),
-        border: Border(top: BorderSide(color: OcrTheme.border(context), width: 0.5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          ...previewRows.map((row) => Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Text(
-              row.join('  '),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: OcrTheme.mono(context).copyWith(fontSize: 12),
+          Icon(
+            result.isSuccess ? Icons.check_circle_outline : Icons.error_outline,
+            color: result.isSuccess ? Colors.green : Colors.red,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Text('Page ${result.pageIndex}', style: OcrTheme.tag(context)),
+          if (result.hasExtractedData) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.green.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: Colors.green.withOpacity(0.3)),
+              ),
+              child: Text('MEDICAL', style: OcrTheme.tag(context).copyWith(fontSize: 9, color: Colors.green)),
             ),
-          )),
-          if (hiddenRows > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                '+ $hiddenRows more rows',
-                style: OcrTheme.tag(context).copyWith(color: OcrTheme.textTertiary(context), fontSize: 10),
+          ],
+          const Spacer(),
+          GestureDetector(
+            onTap: _handleCopy,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+              child: Icon(
+                _isCopied ? Icons.check : Icons.copy_outlined,
+                key: ValueKey(_isCopied),
+                size: 20,
+                color: OcrTheme.textSecondary(context),
               ),
             ),
+          ),
         ],
       ),
     );
   }
+
+  Widget _buildMedicalPreview(BuildContext context, OcrPageResult result) {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Thumbnail
+          Hero(
+            tag: 'page_${result.pageIndex}',
+            child: Container(
+              width: 64,
+              height: 88,
+              decoration: BoxDecoration(
+                color: OcrTheme.bgTertiary(context),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: OcrTheme.border(context), width: 0.5),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Image.file(
+                File(result.imagePath),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Center(
+                  child: Icon(Icons.image_not_supported_outlined, color: OcrTheme.textTertiary(context)),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+
+          // Quick info
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (_hasValue(result.patientName))
+                  _infoRow(context, Icons.person_outline, result.patientName!, isBold: true),
+                if (_hasValue(result.doctorName))
+                  _infoRow(context, Icons.medical_services_outlined, 'Dr. ${result.doctorName}'),
+                if (_hasValue(result.diagnosis))
+                  _infoRow(context, Icons.healing_outlined, result.diagnosis!),
+                if (result.medications != null && result.medications!.isNotEmpty)
+                  _infoRow(context, Icons.medication_outlined, '${result.medications!.length} medication(s)'),
+                if (!_hasValue(result.patientName) && !_hasValue(result.doctorName) && !_hasValue(result.diagnosis))
+                  Text('Data extracted — tap to view', style: OcrTheme.body(context).copyWith(fontSize: 13)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFallbackBody(BuildContext context, OcrPageResult result) {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Hero(
+            tag: 'page_${result.pageIndex}',
+            child: Container(
+              width: 64,
+              height: 88,
+              decoration: BoxDecoration(
+                color: OcrTheme.bgTertiary(context),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: OcrTheme.border(context), width: 0.5),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Image.file(
+                File(result.imagePath),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Center(
+                  child: Icon(Icons.image_not_supported_outlined, color: OcrTheme.textTertiary(context)),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              result.fullText,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+              style: OcrTheme.body(context).copyWith(fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildErrorBody(BuildContext context, OcrPageResult result) {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          Icon(Icons.broken_image_outlined, color: OcrTheme.textSecondary(context), size: 32),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Text(
+              result.errorMessage ?? 'Failed to scan this page.',
+              style: OcrTheme.body(context).copyWith(color: OcrTheme.textSecondary(context)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoRow(BuildContext context, IconData icon, String text, {bool isBold = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: OcrTheme.textSecondary(context)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: OcrTheme.body(context).copyWith(
+                fontSize: 13,
+                fontWeight: isBold ? FontWeight.w600 : FontWeight.normal,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  bool _hasValue(String? val) => val != null && val.isNotEmpty;
 }

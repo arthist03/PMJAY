@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Users, UserCheck, UserX, Star, MessageSquare } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import Sidebar from '../components/Sidebar';
+import Layout from '../components/Layout';
 import StatCard from '../components/StatCard';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { useCollection } from '../hooks/useFirestore';
@@ -80,9 +80,8 @@ const Dashboard = () => {
     const isLoading = usersLoading || feedbackLoading;
 
     return (
-        <div className="main-layout">
-            <Sidebar />
-            <main className="main-content">
+        <>
+            <Layout>
                 <div className="dashboard-header">
                     <h1>Dashboard</h1>
                     <p className="subtitle">Welcome back, Admin</p>
@@ -110,8 +109,22 @@ const Dashboard = () => {
                                 <ResponsiveContainer width="100%" height="100%">
                                     <BarChart data={departmentData}>
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                                        <XAxis dataKey="name" tick={{ fontSize: 12 }} axisLine={false} tickLine={false} />
-                                        <YAxis axisLine={false} tickLine={false} />
+                                        <XAxis
+                                            dataKey="name"
+                                            interval={0}
+                                            angle={-45}
+                                            textAnchor="end"
+                                            height={80}
+                                            tick={{ fontSize: 11, fill: '#64748b' }}
+                                            axisLine={false}
+                                            tickLine={false}
+                                        />
+                                        <YAxis
+                                            allowDecimals={false}
+                                            tick={{ fontSize: 12, fill: '#64748b' }}
+                                            axisLine={false}
+                                            tickLine={false}
+                                        />
                                         <Tooltip cursor={{ fill: '#F1F5F9' }} contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }} />
                                         <Bar dataKey="count" fill="#0080FF" radius={[4, 4, 0, 0]} barSize={40} />
                                     </BarChart>
@@ -225,7 +238,7 @@ const Dashboard = () => {
                         </div>
                     </div>
                 </div>
-            </main>
+            </Layout>
 
             <style>{`
                 .stats-grid {
@@ -288,7 +301,7 @@ const Dashboard = () => {
                     }
                 }
             `}</style>
-        </div>
+        </>
     );
 };
 

@@ -5,7 +5,7 @@ import { db, storage } from '../firebase';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { ref, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import '../styles/global.css';
-import Sidebar from '../components/Sidebar';
+import Layout from '../components/Layout';
 
 const AppUpdates = () => {
     const [loading, setLoading] = useState(true);
@@ -118,21 +118,19 @@ const AppUpdates = () => {
     };
 
     if (loading) return (
-        <div className="main-layout">
-            <Sidebar />
-            <main className="main-content">
+        <>
+            <Layout>
                 <div className="loading-state">
                     <div className="spinner"></div>
                     <p>Loading deployment configuration...</p>
                 </div>
-            </main>
-        </div>
+            </Layout>
+        </>
     );
 
     return (
-        <div className="main-layout">
-            <Sidebar />
-            <main className="main-content">
+        <>
+            <Layout>
                 <div className="page-container">
                     <header className="page-header">
                         <div className="header-content">
@@ -513,8 +511,8 @@ const AppUpdates = () => {
                         .deployment-grid { grid-template-columns: 1fr; }
                     }
                 `}</style>
-            </main>
-        </div>
+            </Layout>
+        </>
     );
 };
 

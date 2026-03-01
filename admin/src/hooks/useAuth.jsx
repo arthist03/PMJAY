@@ -1,6 +1,6 @@
 import { useEffect, useState, createContext, useContext } from 'react';
-import { auth, db } from '../firebase';
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { auth, db, googleProvider } from '../firebase';
+import { onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut, deleteUser } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 
@@ -66,6 +66,36 @@ export const AuthProvider = ({ children }) => {
         }
     };
 
+    const loginWithGoogle = async () => {
+        try {
+            const result = await signInWithPopup(auth, googleProvider);
+            const user = result.user;
+
+            // Check if user has an admin profile
+            const userDoc = await getDoc(doc(db, 'users', user.uid));
+
+            if (userDoc.exists()) {
+                const userData = userDoc.data();
+                if (userData.role !== 'admin' && userData.role !== 'super_admin') {
+                    // Sign out immediately and delete from auth if not authorized
+                    await deleteUser(user);
+                    await signOut(auth);
+                    throw new Error('access-denied');
+                }
+            } else {
+                // No profile found, delete from auth
+                await deleteUser(user);
+                await signOut(auth);
+                throw new Error('profile-not-found');
+            }
+
+            return true;
+        } catch (error) {
+            console.error("Google Login Error:", error);
+            throw error;
+        }
+    };
+
     const logout = async () => {
         try {
             await signOut(auth);
@@ -81,6 +111,7 @@ export const AuthProvider = ({ children }) => {
         isAdmin,
         loading,
         login,
+        loginWithGoogle,
         logout
     };
 

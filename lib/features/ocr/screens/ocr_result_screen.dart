@@ -21,10 +21,10 @@ class _OcrResultScreenState extends State<OcrResultScreen> {
 
   void _handleCopyAll(OcrProvider provider) {
     if (provider.allText.isEmpty) return;
-    
+
     Clipboard.setData(ClipboardData(text: provider.allText));
     HapticFeedback.lightImpact();
-    
+
     setState(() => _isCopied = true);
     Future.delayed(const Duration(seconds: 2), () {
       if (mounted) setState(() => _isCopied = false);
@@ -133,6 +133,9 @@ class _OcrResultScreenState extends State<OcrResultScreen> {
   }
 
   Widget _buildStatsBanner(BuildContext context, OcrProvider provider) {
+    // Count extracted medical fields across all pages
+    int medicalPages = provider.results.where((r) => r.hasExtractedData).length;
+
     return StaggeredFadeSlide(
       index: 0,
       slideOffset: const Offset(0, -0.1),
@@ -149,7 +152,7 @@ class _OcrResultScreenState extends State<OcrResultScreen> {
             Container(width: 0.5, height: 40, color: OcrTheme.border(context)),
             _buildStatItem(context, 'SUCCESS', provider.successCount, Icons.check_circle_outline),
             Container(width: 0.5, height: 40, color: OcrTheme.border(context)),
-            _buildStatItem(context, 'TABLES', provider.tableCount, Icons.grid_on_outlined),
+            _buildStatItem(context, 'MEDICAL', medicalPages, Icons.local_hospital_outlined),
           ],
         ),
       ),

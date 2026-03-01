@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Search, Download, Star, Filter, Calendar } from 'lucide-react';
 import { format, isWithinInterval, startOfDay, endOfDay, parseISO } from 'date-fns';
-import Sidebar from '../components/Sidebar';
+import Layout from '../components/Layout';
 import DataTable from '../components/DataTable';
 import Modal from '../components/Modal';
 import StarRating from '../components/StarRating';
@@ -139,9 +139,8 @@ const Feedback = () => {
     ];
 
     return (
-        <div className="main-layout">
-            <Sidebar />
-            <main className="main-content">
+        <>
+            <Layout>
                 <div className="page-header">
                     <div className="header-title">
                         <h1>Feedback Center</h1>
@@ -296,7 +295,7 @@ const Feedback = () => {
                         </div>
                     )}
                 </Modal>
-            </main>
+            </Layout>
 
             <style>{`
                 .page-header {
@@ -641,7 +640,7 @@ const Feedback = () => {
                     color: #334155;
                 }
             `}</style>
-        </div>
+        </>
     );
 };
 

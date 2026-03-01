@@ -3,6 +3,7 @@ import { Search, Download, Edit2, Eye, UserX, UserCheck, Filter } from 'lucide-r
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import Sidebar from '../components/Sidebar';
+import Layout from '../components/Layout';
 import DataTable from '../components/DataTable';
 import Badge from '../components/Badge';
 import Modal from '../components/Modal';
@@ -138,148 +139,144 @@ const Users = () => {
     ];
 
     return (
-        <div className="main-layout">
-            <Sidebar />
-            <main className="main-content">
-                <div className="page-header">
-                    <h1>Users Management</h1>
-                    <button className="btn btn-success" onClick={handleExport}>
-                        <Download size={16} style={{ marginRight: '8px' }} /> Export Excel
-                    </button>
+        <Layout>
+            <div className="page-header">
+                <h1>Users Management</h1>
+                <button className="btn btn-success" onClick={handleExport}>
+                    <Download size={16} style={{ marginRight: '8px' }} /> Export Excel
+                </button>
+            </div>
+
+            <div className="toolbar">
+                <div className="search-box">
+                    <Search size={18} className="search-icon" />
+                    <input
+                        type="text"
+                        placeholder="Search by name, email, or department..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
                 </div>
 
-                <div className="toolbar">
-                    <div className="search-box">
-                        <Search size={18} className="search-icon" />
-                        <input
-                            type="text"
-                            placeholder="Search by name, email, or department..."
-                            value={searchTerm}
-                            onChange={(e) => setSearchTerm(e.target.value)}
-                        />
+                <div className="filters">
+                    <select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
+                        <option value="">All Departments</option>
+                        {departments.map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+
+                    <select value={posFilter} onChange={(e) => setPosFilter(e.target.value)}>
+                        <option value="">All Positions</option>
+                        {positions.map(p => <option key={p} value={p}>{p}</option>)}
+                    </select>
+
+                    <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+                        <option value="">All Status</option>
+                        <option value="active">Active</option>
+                        <option value="deactivated">Deactivated</option>
+                    </select>
+                </div>
+            </div>
+
+            <div className="card">
+                <DataTable columns={columns} data={filteredUsers} />
+                {loading && <div style={{ padding: '1rem' }}><p>Loading...</p></div>}
+            </div>
+
+            {/* View Modal */}
+            <Modal isOpen={isViewModalOpen} onClose={() => setIsViewModalOpen(false)} title="User Details">
+                {viewUser && (
+                    <div className="user-details-grid">
+                        <div className="detail-item">
+                            <label>Full Name</label>
+                            <p>{viewUser.fullName}</p>
+                        </div>
+                        <div className="detail-item">
+                            <label>Email Address</label>
+                            <p>{viewUser.email}</p>
+                        </div>
+                        <div className="detail-item">
+                            <label>Department</label>
+                            <p>{viewUser.department}</p>
+                        </div>
+                        <div className="detail-item">
+                            <label>Position</label>
+                            <p>{viewUser.position}</p>
+                        </div>
+                        <div className="detail-item">
+                            <label>Experience</label>
+                            <p>{(viewUser.yearsOfExperience || viewUser.experience) ? `${viewUser.yearsOfExperience || viewUser.experience} Years` : '-'}</p>
+                        </div>
+                        <div className="detail-item">
+                            <label>Role</label>
+                            <p className="badge-role">{viewUser.role || 'User'}</p>
+                        </div>
+                        <div className="detail-item">
+                            <label>Status</label>
+                            <p>{viewUser.isActive !== false ? 'Active' : 'Deactivated'}</p>
+                        </div>
+                        <div className="detail-item">
+                            <label>Date Joined</label>
+                            <p>{(viewUser.createdAt && typeof viewUser.createdAt.toDate === 'function') ? format(viewUser.createdAt.toDate(), 'PPP') : '-'}</p>
+                        </div>
                     </div>
+                )}
+            </Modal>
 
-                    <div className="filters">
-                        <select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
-                            <option value="">All Departments</option>
-                            {departments.map(d => <option key={d} value={d}>{d}</option>)}
-                        </select>
-
-                        <select value={posFilter} onChange={(e) => setPosFilter(e.target.value)}>
-                            <option value="">All Positions</option>
-                            {positions.map(p => <option key={p} value={p}>{p}</option>)}
-                        </select>
-
-                        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-                            <option value="">All Status</option>
-                            <option value="active">Active</option>
-                            <option value="deactivated">Deactivated</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div className="card">
-                    <DataTable columns={columns} data={filteredUsers} />
-                    {loading && <div style={{ padding: '1rem' }}><p>Loading...</p></div>}
-                </div>
-
-                {/* View Modal */}
-                <Modal isOpen={isViewModalOpen} onClose={() => setIsViewModalOpen(false)} title="User Details">
-                    {viewUser && (
-                        <div className="user-details-grid">
-                            <div className="detail-item">
+            {/* Edit Modal */}
+            <Modal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} title="Edit User">
+                {editUser && (
+                    <form onSubmit={handleEditSave} className="edit-form-modern">
+                        <div className="form-grid">
+                            <div className="form-group full-width">
                                 <label>Full Name</label>
-                                <p>{viewUser.fullName}</p>
+                                <input type="text" value={editUser.fullName || ''} onChange={(e) => setEditUser({ ...editUser, fullName: e.target.value })} className="form-input-modern" />
                             </div>
-                            <div className="detail-item">
-                                <label>Email Address</label>
-                                <p>{viewUser.email}</p>
-                            </div>
-                            <div className="detail-item">
+                            <div className="form-group">
                                 <label>Department</label>
-                                <p>{viewUser.department}</p>
+                                <select value={editUser.department || ''} onChange={(e) => setEditUser({ ...editUser, department: e.target.value })} className="form-input-modern">
+                                    <option value="">Select Department</option>
+                                    {departments.map(d => <option key={d} value={d}>{d}</option>)}
+                                </select>
                             </div>
-                            <div className="detail-item">
+                            <div className="form-group">
                                 <label>Position</label>
-                                <p>{viewUser.position}</p>
+                                <select value={editUser.position || ''} onChange={(e) => setEditUser({ ...editUser, position: e.target.value })} className="form-input-modern">
+                                    <option value="">Select Position</option>
+                                    {positions.map(p => <option key={p} value={p}>{p}</option>)}
+                                </select>
                             </div>
-                            <div className="detail-item">
-                                <label>Experience</label>
-                                <p>{(viewUser.yearsOfExperience || viewUser.experience) ? `${viewUser.yearsOfExperience || viewUser.experience} Years` : '-'}</p>
+                            <div className="form-group">
+                                <label>Experience (Years)</label>
+                                <input type="number" value={editUser.yearsOfExperience || editUser.experience || ''} onChange={(e) => setEditUser({ ...editUser, yearsOfExperience: e.target.value })} className="form-input-modern" />
                             </div>
-                            <div className="detail-item">
+
+                            {/* Role Editing - Super Admin Only */}
+                            <div className="form-group">
                                 <label>Role</label>
-                                <p className="badge-role">{viewUser.role || 'User'}</p>
-                            </div>
-                            <div className="detail-item">
-                                <label>Status</label>
-                                <p>{viewUser.isActive !== false ? 'Active' : 'Deactivated'}</p>
-                            </div>
-                            <div className="detail-item">
-                                <label>Date Joined</label>
-                                <p>{(viewUser.createdAt && typeof viewUser.createdAt.toDate === 'function') ? format(viewUser.createdAt.toDate(), 'PPP') : '-'}</p>
+                                {currentUser && currentUser.role === 'super_admin' ? (
+                                    <select
+                                        value={editUser.role || 'user'}
+                                        onChange={(e) => setEditUser({ ...editUser, role: e.target.value })}
+                                        className="form-input-modern"
+                                    >
+                                        <option value="user">User</option>
+                                        <option value="admin">Admin</option>
+                                    </select>
+                                ) : (
+                                    <div className="form-input-modern readonly" style={{ backgroundColor: '#f3f4f6', color: '#6b7280' }}>
+                                        {editUser.role === 'admin' ? 'Admin' : 'User'}
+                                        <span style={{ marginLeft: '8px', fontSize: '0.75rem', color: '#ef4444' }}>(Only Super Admin can change roles)</span>
+                                    </div>
+                                )}
                             </div>
                         </div>
-                    )}
-                </Modal>
-
-                {/* Edit Modal */}
-                <Modal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} title="Edit User">
-                    {editUser && (
-                        <form onSubmit={handleEditSave} className="edit-form-modern">
-                            <div className="form-grid">
-                                <div className="form-group full-width">
-                                    <label>Full Name</label>
-                                    <input type="text" value={editUser.fullName || ''} onChange={(e) => setEditUser({ ...editUser, fullName: e.target.value })} className="form-input-modern" />
-                                </div>
-                                <div className="form-group">
-                                    <label>Department</label>
-                                    <select value={editUser.department || ''} onChange={(e) => setEditUser({ ...editUser, department: e.target.value })} className="form-input-modern">
-                                        <option value="">Select Department</option>
-                                        {departments.map(d => <option key={d} value={d}>{d}</option>)}
-                                    </select>
-                                </div>
-                                <div className="form-group">
-                                    <label>Position</label>
-                                    <select value={editUser.position || ''} onChange={(e) => setEditUser({ ...editUser, position: e.target.value })} className="form-input-modern">
-                                        <option value="">Select Position</option>
-                                        {positions.map(p => <option key={p} value={p}>{p}</option>)}
-                                    </select>
-                                </div>
-                                <div className="form-group">
-                                    <label>Experience (Years)</label>
-                                    <input type="number" value={editUser.yearsOfExperience || editUser.experience || ''} onChange={(e) => setEditUser({ ...editUser, yearsOfExperience: e.target.value })} className="form-input-modern" />
-                                </div>
-
-                                {/* Role Editing - Super Admin Only */}
-                                <div className="form-group">
-                                    <label>Role</label>
-                                    {currentUser && currentUser.role === 'super_admin' ? (
-                                        <select
-                                            value={editUser.role || 'user'}
-                                            onChange={(e) => setEditUser({ ...editUser, role: e.target.value })}
-                                            className="form-input-modern"
-                                        >
-                                            <option value="user">User</option>
-                                            <option value="admin">Admin</option>
-                                        </select>
-                                    ) : (
-                                        <div className="form-input-modern readonly" style={{ backgroundColor: '#f3f4f6', color: '#6b7280' }}>
-                                            {editUser.role === 'admin' ? 'Admin' : 'User'}
-                                            <span style={{ marginLeft: '8px', fontSize: '0.75rem', color: '#ef4444' }}>(Only Super Admin can change roles)</span>
-                                        </div>
-                                    )}
-                                </div>
-                            </div>
-                            <div className="modal-actions-modern">
-                                <button type="button" className="btn btn-secondary" onClick={() => setIsEditModalOpen(false)}>Cancel</button>
-                                <button type="submit" className="btn btn-primary">Save Changes</button>
-                            </div>
-                        </form>
-                    )}
-                </Modal>
-
-            </main>
+                        <div className="modal-actions-modern">
+                            <button type="button" className="btn btn-secondary" onClick={() => setIsEditModalOpen(false)}>Cancel</button>
+                            <button type="submit" className="btn btn-primary">Save Changes</button>
+                        </div>
+                    </form>
+                )}
+            </Modal>
 
             <style>{`
         .page-header {
@@ -449,7 +446,7 @@ const Users = () => {
             border-top: 1px solid var(--border-color);
         }
       `}</style>
-        </div>
+        </Layout>
     );
 };
 

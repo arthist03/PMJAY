@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { Mail, Shield, UserPlus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import Sidebar from '../components/Sidebar';
+import Layout from '../components/Layout';
 import { useAuth } from '../hooks/useAuth';
 import { useCollection, useFirestore } from '../hooks/useFirestore';
 import { collection, query, where, getDocs, updateDoc, doc } from 'firebase/firestore';
@@ -66,9 +66,8 @@ const Settings = () => {
     };
 
     return (
-        <div className="main-layout">
-            <Sidebar />
-            <main className="main-content">
+        <>
+            <Layout>
                 <h1>Settings</h1>
 
                 <div className="settings-grid">
@@ -77,10 +76,10 @@ const Settings = () => {
                         <h2>Your Profile</h2>
                         <div className="profile-info">
                             <div className="avatar-placeholder">
-                                {currentUser?.email?.charAt(0).toUpperCase()}
+                                {(currentUser?.fullName || currentUser?.email)?.charAt(0).toUpperCase()}
                             </div>
                             <div>
-                                <p className="profile-email">{currentUser?.email}</p>
+                                <p className="profile-email">{currentUser?.fullName || currentUser?.email}</p>
                                 <span className="badge-admin">
                                     {currentUser?.role === 'super_admin' ? 'Super Admin' : 'Admin'}
                                 </span>
@@ -142,7 +141,10 @@ const Settings = () => {
                                         <div key={admin.id} className="admin-item">
                                             <div className="admin-item-info">
                                                 <Shield size={18} color="#0080FF" />
-                                                <span>{admin.email}</span>
+                                                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                                    <span style={{ fontWeight: 500 }}>{admin.fullName || 'No Name Provided'}</span>
+                                                    <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>{admin.email}</span>
+                                                </div>
                                                 {currentUser?.uid === admin.id && <span className="badge-you">(You)</span>}
                                             </div>
                                             {currentUser?.uid !== admin.id && (
@@ -166,7 +168,7 @@ const Settings = () => {
                         </div>
                     )}
                 </div>
-            </main>
+            </Layout>
 
             <style>{`
                 .settings-grid {
@@ -322,7 +324,7 @@ const Settings = () => {
                     background-color: #FEF2F2;
                 }
             `}</style>
-        </div>
+        </>
     );
 };
 

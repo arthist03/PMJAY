@@ -1,9 +1,10 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, MessageSquare, Settings, LogOut, PlusSquare, Smartphone } from 'lucide-react';
+import { LayoutDashboard, Users, MessageSquare, Settings, LogOut, Smartphone, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
-import '../styles/global.css'; // Make sure styles are loaded if not already
+import '../styles/global.css';
+import appIcon from '../assets/icon.png';
 
-const Sidebar = () => {
+const Sidebar = ({ isOpen, onClose }) => {
   const { logout, user } = useAuth();
   const location = useLocation();
 
@@ -16,25 +17,26 @@ const Sidebar = () => {
   ];
 
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar ${isOpen ? 'open' : ''}`}>
       <div className="sidebar-header">
-        <div className="logo-container">
-          {/* 1. App Icon */}
-          <img
-            src={`${import.meta.env.BASE_URL}icon.png`}
-            alt="App Logo"
-            style={{ width: 32, height: 32, objectFit: 'contain', borderRadius: 8 }}
-          />
-
-          {/* 2. Text */}
-          <div style={{ flex: 1 }}>
-            <h1 className="brand-name">MediPackages</h1>
-            <p className="brand-subtitle">Admin Panel</p>
+        <div className="logo-container" style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--spacing-sm)' }}>
+            <img
+              src={appIcon}
+              alt="App Logo"
+              style={{ width: 32, height: 32, objectFit: 'contain', borderRadius: 8 }}
+            />
+            <div style={{ flex: 1 }}>
+              <h1 className="brand-name">MediPackages</h1>
+              <p className="brand-subtitle">Admin Panel</p>
+            </div>
           </div>
-
-
+          <button className="mobile-close-btn" onClick={onClose}>
+            <X size={24} color={'white'} />
+          </button>
         </div>
       </div>
+
 
       <nav className="sidebar-nav">
         {navItems.map((item) => {
@@ -164,13 +166,27 @@ const Sidebar = () => {
           border-color: white;
         }
 
+        .mobile-close-btn {
+          display: none;
+          background: transparent;
+          border: none;
+          cursor: pointer;
+          padding: 4px;
+        }
+
         @media (max-width: 768px) {
           .sidebar {
             transform: translateX(-100%);
-            transition: transform 0.3s ease;
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: var(--shadow-2xl);
           }
           .sidebar.open {
             transform: translateX(0);
+          }
+          .mobile-close-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
           }
         }
       `}</style>

@@ -365,7 +365,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                builder: (_) => OcrErrorBoundary(
                                  child: ChangeNotifierProvider(
                                    create: (_) => OcrProvider(),
-                                   child: const ComingSoonScreen(),
+                                   child: const OcrHomeScreen(),
                                  ),
                                ),
                              ),
