@@ -9,6 +9,18 @@ class ChecklistScreen extends StatelessWidget {
 
   const ChecklistScreen({super.key, required this.cartId});
 
+  /// Make a unique key per-package so same doc in different packages stays independent
+  String _docKey(String packageCode, String doc) => '$packageCode::$doc';
+
+  /// Get doc lines for a single package
+  List<String> _getDocLines(String rawDoc) {
+    return rawDoc
+        .split('\n')
+        .map((l) => l.replaceFirst(RegExp(r'^[•\-\*]\s*'), '').trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -31,8 +43,51 @@ class ChecklistScreen extends StatelessWidget {
             return const Center(child: Text('Cart not found.'));
           }
 
-          final preAuthDocs = cartService.getPreAuthDocs(cart);
-          final claimDocs = cartService.getClaimDocs(cart);
+          // Build per-package data
+          final packages = cart.packages;
+          int overallTotal = 0;
+          int overallChecked = 0;
+          int completedPackages = 0;
+
+          // Pre-calculate counts
+          for (final pkg in packages) {
+            final preAuth = _getDocLines(pkg.preAuthDocument);
+            final claim = _getDocLines(pkg.claimDocument);
+            final pkgTotal = preAuth.length + claim.length;
+            int pkgChecked = 0;
+            for (final d in preAuth) {
+              if (cart.completedPreAuthDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
+            }
+            for (final d in claim) {
+              if (cart.completedClaimDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
+            }
+            overallTotal += pkgTotal;
+            overallChecked += pkgChecked;
+            if (pkgTotal > 0 && pkgChecked >= pkgTotal) completedPackages++;
+          }
+
+          final allDone = overallTotal > 0 && overallChecked >= overallTotal;
+
+          // Find first incomplete package index
+          int firstIncompleteIdx = -1;
+          for (int i = 0; i < packages.length; i++) {
+            final pkg = packages[i];
+            final preAuth = _getDocLines(pkg.preAuthDocument);
+            final claim = _getDocLines(pkg.claimDocument);
+            final pkgTotal = preAuth.length + claim.length;
+            if (pkgTotal == 0) continue;
+            int pkgChecked = 0;
+            for (final d in preAuth) {
+              if (cart.completedPreAuthDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
+            }
+            for (final d in claim) {
+              if (cart.completedClaimDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
+            }
+            if (pkgChecked < pkgTotal) {
+              firstIncompleteIdx = i;
+              break;
+            }
+          }
 
           return SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
@@ -68,7 +123,7 @@ class ChecklistScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                '${cart.packages.length} packages • ${cart.isChecklistDone ? "Completed ✅" : "In Progress"}',
+                                '${packages.length} packages • $completedPackages/${packages.length} completed',
                                 style: TextStyle(fontSize: 12, color: theme.hintColor),
                               ),
                             ],
@@ -81,78 +136,258 @@ class ChecklistScreen extends StatelessWidget {
                   ),
                 ),
 
-                const SizedBox(height: 24),
+                const SizedBox(height: 20),
 
-                // Pre-Auth Documents
-                if (preAuthDocs.isNotEmpty) ...[
-                  FadeInLeft(
-                    child: Text(
-                      'Pre-Authorization Documents',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.blue.shade700,
+                // Per-package sections
+                ...packages.asMap().entries.map((pkgEntry) {
+                  final pkgIndex = pkgEntry.key;
+                  final pkg = pkgEntry.value;
+                  final preAuthDocs = _getDocLines(pkg.preAuthDocument);
+                  final claimDocs = _getDocLines(pkg.claimDocument);
+                  final pkgTotal = preAuthDocs.length + claimDocs.length;
+
+                  if (pkgTotal == 0) return const SizedBox.shrink();
+
+                  int pkgChecked = 0;
+                  for (final d in preAuthDocs) {
+                    if (cart!.completedPreAuthDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
+                  }
+                  for (final d in claimDocs) {
+                    if (cart!.completedClaimDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
+                  }
+                  final pkgComplete = pkgChecked >= pkgTotal;
+
+                  // Show expanded if this is the first incomplete, or if it's completed (collapsed)
+                  final isCurrentPackage = pkgIndex == firstIncompleteIdx;
+                  final isLocked = !pkgComplete && !isCurrentPackage && !cart!.isChecklistDone;
+
+                  return FadeInUp(
+                    duration: const Duration(milliseconds: 400),
+                    delay: Duration(milliseconds: pkgIndex * 80),
+                    child: Container(
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: theme.cardColor,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: pkgComplete
+                              ? Colors.green.withOpacity(0.4)
+                              : isCurrentPackage
+                                  ? theme.colorScheme.primary.withOpacity(0.4)
+                                  : theme.dividerColor.withOpacity(0.2),
+                          width: isCurrentPackage ? 1.5 : 1,
+                        ),
+                        boxShadow: [
+                          if (isCurrentPackage)
+                            BoxShadow(
+                              color: theme.colorScheme.primary.withOpacity(0.08),
+                              blurRadius: 16,
+                              offset: const Offset(0, 4),
+                            ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Package header — always visible
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: pkgComplete
+                                    ? [Colors.green.withOpacity(0.08), Colors.green.withOpacity(0.02)]
+                                    : isCurrentPackage
+                                        ? [theme.colorScheme.primary.withOpacity(0.06), theme.colorScheme.primary.withOpacity(0.01)]
+                                        : [Colors.grey.withOpacity(0.04), Colors.grey.withOpacity(0.01)],
+                              ),
+                              borderRadius: BorderRadius.vertical(
+                                top: const Radius.circular(20),
+                                bottom: (pkgComplete || isLocked) ? const Radius.circular(20) : Radius.zero,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: pkgComplete
+                                        ? Colors.green.withOpacity(0.15)
+                                        : isLocked
+                                            ? Colors.grey.withOpacity(0.1)
+                                            : theme.colorScheme.primary.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: Center(
+                                    child: pkgComplete
+                                        ? const Icon(Icons.check_circle, color: Colors.green, size: 22)
+                                        : isLocked
+                                            ? Icon(Icons.lock, color: Colors.grey.shade400, size: 18)
+                                            : Text(
+                                                '${pkgIndex + 1}',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w800,
+                                                  fontSize: 14,
+                                                  color: theme.colorScheme.primary,
+                                                ),
+                                              ),
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        pkg.packageName.split('\n').first,
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 14,
+                                          color: isLocked ? theme.hintColor : theme.colorScheme.onSurface,
+                                        ),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        pkgComplete
+                                            ? '${pkg.packageCode} • ✅ All done'
+                                            : isLocked
+                                                ? '${pkg.packageCode} • 🔒 Complete previous first'
+                                                : '${pkg.packageCode} • $pkgChecked/$pkgTotal docs',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: pkgComplete ? Colors.green.shade600 : theme.hintColor,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (!isLocked)
+                                  SizedBox(
+                                    width: 40,
+                                    height: 40,
+                                    child: Stack(
+                                      alignment: Alignment.center,
+                                      children: [
+                                        CircularProgressIndicator(
+                                          value: pkgTotal > 0 ? pkgChecked / pkgTotal : 0,
+                                          strokeWidth: 3.5,
+                                          backgroundColor: theme.dividerColor.withOpacity(0.2),
+                                          valueColor: AlwaysStoppedAnimation<Color>(
+                                            pkgComplete ? Colors.green : theme.colorScheme.primary,
+                                          ),
+                                        ),
+                                        Text(
+                                          '${((pkgChecked / (pkgTotal == 0 ? 1 : pkgTotal)) * 100).round()}%',
+                                          style: TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w800,
+                                            color: pkgComplete ? Colors.green : theme.hintColor,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+
+                          // Docs — only show if current or already completed (for review) and not locked
+                          if (!isLocked)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  // Pre-Auth docs
+                                  if (preAuthDocs.isNotEmpty) ...[
+                                    Padding(
+                                      padding: const EdgeInsets.only(left: 4, bottom: 8),
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.verified_user, size: 14, color: Colors.blue.shade600),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Pre-Authorization',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.blue.shade700,
+                                              letterSpacing: 0.3,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    ...preAuthDocs.map((doc) {
+                                      final key = _docKey(pkg.packageCode, doc);
+                                      final isChecked = cart!.completedPreAuthDocs.contains(key);
+                                      return _buildChecklistTile(
+                                        context: context,
+                                        doc: doc,
+                                        isChecked: isChecked,
+                                        isDone: cart.isChecklistDone || (pkgComplete && !cart.isChecklistDone),
+                                        onChanged: (val) {
+                                          cartService.togglePreAuthDoc(cartId, key);
+                                        },
+                                        theme: theme,
+                                        color: Colors.blue,
+                                      );
+                                    }),
+                                    if (claimDocs.isNotEmpty) const SizedBox(height: 12),
+                                  ],
+
+                                  // Claim docs
+                                  if (claimDocs.isNotEmpty) ...[
+                                    Padding(
+                                      padding: const EdgeInsets.only(left: 4, bottom: 8),
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.receipt_long, size: 14, color: Colors.orange.shade600),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            'Claim Documents',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: Colors.orange.shade700,
+                                              letterSpacing: 0.3,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    ...claimDocs.map((doc) {
+                                      final key = _docKey(pkg.packageCode, doc);
+                                      final isChecked = cart!.completedClaimDocs.contains(key);
+                                      return _buildChecklistTile(
+                                        context: context,
+                                        doc: doc,
+                                        isChecked: isChecked,
+                                        isDone: cart.isChecklistDone || (pkgComplete && !cart.isChecklistDone),
+                                        onChanged: (val) {
+                                          cartService.toggleClaimDoc(cartId, key);
+                                        },
+                                        theme: theme,
+                                        color: Colors.orange,
+                                      );
+                                    }),
+                                  ],
+                                ],
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  ...preAuthDocs.asMap().entries.map((entry) {
-                    final doc = entry.value;
-                    final isChecked = cart!.completedPreAuthDocs.contains(doc);
-                    return FadeInUp(
-                      duration: const Duration(milliseconds: 300),
-                      delay: Duration(milliseconds: entry.key * 40),
-                      child: _buildChecklistTile(
-                        context: context,
-                        doc: doc,
-                        isChecked: isChecked,
-                        isDone: cart.isChecklistDone,
-                        onChanged: (val) {
-                          cartService.togglePreAuthDoc(cartId, doc);
-                        },
-                        theme: theme,
-                        color: Colors.blue,
-                      ),
-                    );
-                  }),
-                  const SizedBox(height: 24),
-                ],
+                  );
+                }),
 
-                // Claim Documents
-                if (claimDocs.isNotEmpty) ...[
-                  FadeInLeft(
-                    child: Text(
-                      'Claim Documents',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.orange.shade700,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  ...claimDocs.asMap().entries.map((entry) {
-                    final doc = entry.value;
-                    final isChecked = cart!.completedClaimDocs.contains(doc);
-                    return FadeInUp(
-                      duration: const Duration(milliseconds: 300),
-                      delay: Duration(milliseconds: entry.key * 40),
-                      child: _buildChecklistTile(
-                        context: context,
-                        doc: doc,
-                        isChecked: isChecked,
-                        isDone: cart.isChecklistDone,
-                        onChanged: (val) {
-                          cartService.toggleClaimDoc(cartId, doc);
-                        },
-                        theme: theme,
-                        color: Colors.orange,
-                      ),
-                    );
-                  }),
-                ],
-
-                if (preAuthDocs.isEmpty && claimDocs.isEmpty)
+                if (packages.every((pkg) =>
+                    _getDocLines(pkg.preAuthDocument).isEmpty &&
+                    _getDocLines(pkg.claimDocument).isEmpty))
                   Center(
                     child: Padding(
                       padding: const EdgeInsets.all(40),
@@ -214,10 +449,20 @@ class ChecklistScreen extends StatelessWidget {
             );
           }
 
-          final preAuthDocs = cartService.getPreAuthDocs(cart);
-          final claimDocs = cartService.getClaimDocs(cart);
-          final totalDocs = preAuthDocs.length + claimDocs.length;
-          final checkedDocs = cart.completedPreAuthDocs.length + cart.completedClaimDocs.length;
+          // Count totals
+          int totalDocs = 0;
+          int checkedDocs = 0;
+          for (final pkg in cart.packages) {
+            final preAuth = _getDocLines(pkg.preAuthDocument);
+            final claim = _getDocLines(pkg.claimDocument);
+            totalDocs += preAuth.length + claim.length;
+            for (final d in preAuth) {
+              if (cart.completedPreAuthDocs.contains(_docKey(pkg.packageCode, d))) checkedDocs++;
+            }
+            for (final d in claim) {
+              if (cart.completedClaimDocs.contains(_docKey(pkg.packageCode, d))) checkedDocs++;
+            }
+          }
           final allChecked = totalDocs > 0 && checkedDocs >= totalDocs;
 
           return SafeArea(
@@ -226,7 +471,6 @@ class ChecklistScreen extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Progress bar
                   if (totalDocs > 0) ...[
                     Row(
                       children: [
@@ -278,7 +522,7 @@ class ChecklistScreen extends StatelessWidget {
                         Icon(allChecked ? Icons.done_all : Icons.pending, size: 22),
                         const SizedBox(width: 8),
                         Text(
-                          allChecked ? 'Mark as Done' : 'Check all documents first',
+                          allChecked ? 'Mark as Done' : 'Complete all packages first',
                           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                         ),
                       ],
@@ -373,7 +617,6 @@ class ChecklistScreen extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // Gradient header with animated icon
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(vertical: 32),
@@ -394,7 +637,6 @@ class ChecklistScreen extends StatelessWidget {
                   ),
                   child: Column(
                     children: [
-                      // Trophy with pulsing glow
                       ZoomIn(
                         duration: const Duration(milliseconds: 600),
                         child: Container(
@@ -414,7 +656,7 @@ class ChecklistScreen extends StatelessWidget {
                       FadeInUp(
                         delay: const Duration(milliseconds: 200),
                         child: const Text(
-                          'VERIFICATION COMPLETE',
+                          'ALL PACKAGES VERIFIED',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
@@ -427,7 +669,6 @@ class ChecklistScreen extends StatelessWidget {
                   ),
                 ),
 
-                // Content
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
                   child: Column(
@@ -447,7 +688,7 @@ class ChecklistScreen extends StatelessWidget {
                       FadeInUp(
                         delay: const Duration(milliseconds: 400),
                         child: Text(
-                          'All documents have been verified\nand you\'re ready to go!',
+                          'All documents for every package\nhave been verified!',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 13.5,
@@ -457,26 +698,8 @@ class ChecklistScreen extends StatelessWidget {
                         ),
                       ),
 
-                      const SizedBox(height: 20),
-
-                      // Stat badges row
-                      FadeInUp(
-                        delay: const Duration(milliseconds: 500),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            _buildStatBadge('📋', 'Pre-Auth', Colors.blue, isDark),
-                            const SizedBox(width: 12),
-                            _buildStatBadge('📄', 'Claim', Colors.orange, isDark),
-                            const SizedBox(width: 12),
-                            _buildStatBadge('✅', 'All Done', Colors.green, isDark),
-                          ],
-                        ),
-                      ),
-
                       const SizedBox(height: 24),
 
-                      // Button
                       FadeInUp(
                         delay: const Duration(milliseconds: 600),
                         child: SizedBox(
@@ -523,31 +746,6 @@ class ChecklistScreen extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildStatBadge(String emoji, String label, Color color, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: color.withOpacity(isDark ? 0.12 : 0.08),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withOpacity(0.2)),
-      ),
-      child: Column(
-        children: [
-          Text(emoji, style: const TextStyle(fontSize: 20)),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ],
       ),
     );
   }

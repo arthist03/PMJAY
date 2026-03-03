@@ -14,14 +14,14 @@ import '../providers/theme_provider.dart';
 import '../services/auth_service.dart';
 import 'settings_screen.dart';
 import 'admin/admin_dashboard.dart';
-import '../widgets/department_category_list.dart';
-import '../widgets/department_category_list.dart';
+import '../widgets/department_category_list.dart'; 
 import '../services/feedback_service.dart';
 import '../services/update_service.dart';
-import 'coming_soon_screen.dart';
+import '../screens/coming_soon_screen.dart';
 import '../widgets/mp_animated_icon.dart';
 import '../widgets/feature_tour_dialog.dart';
 import 'cart_screen.dart';
+import 'detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -365,7 +365,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                builder: (_) => OcrErrorBoundary(
                                  child: ChangeNotifierProvider(
                                    create: (_) => OcrProvider(),
-                                   child: const OcrHomeScreen(),
+                                   child: const ComingSoonScreen(),
                                  ),
                                ),
                              ),
@@ -863,7 +863,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           ...['category', 'speciality', 'implant', 'govtReserve'].map((field) {
              final isActive = dataService.activeFilters.containsKey(field);
              String label = field;
-             if (field == 'govtReserve') label = 'Reserve';
+             if (field == 'govtReserve') label = 'Govt Reserve';
              
              return Padding(
                padding: const EdgeInsets.only(right: 8.0),
@@ -978,22 +978,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               children: [
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildCodeBadge(pkg.packageCode, theme),
-                          const SizedBox(height: 8),
-                          Text(
-                            pkg.packageName,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold, 
-                              height: 1.3,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ],
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: _buildCodeBadge(pkg.packageCode, theme),
                       ),
                     ),
                     const SizedBox(width: 16),
@@ -1006,6 +996,63 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 12),
+                Builder(
+                  builder: (context) {
+                    final nameParts = pkg.packageName.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+                    if (nameParts.isEmpty) return const SizedBox.shrink();
+                    
+                    final title = nameParts.first;
+                    
+                    // Check if the last item is a bracketed property like "[REGULAR PROCEDURE]"
+                    String? footerText;
+                    if (nameParts.length > 1 && nameParts.last.startsWith('[') && nameParts.last.endsWith(']')) {
+                       footerText = nameParts.removeLast();
+                    }
+                    
+                    // Prepend bullets to the remaining description items
+                    final desc = nameParts.length > 1 
+                      ? nameParts.sublist(1).map((e) => '• $e').join('\n') 
+                      : '';
+                      
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w700, 
+                            height: 1.3,
+                            fontSize: 18,
+                          ),
+                        ),
+                        if (desc.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            desc,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w400,
+                              height: 1.4,
+                              fontSize: 16,
+                              color: theme.colorScheme.onBackground.withOpacity(0.8),
+                            ),
+                          ),
+                        ],
+                        if (footerText != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            footerText,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: theme.colorScheme.primary,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ]
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
                 Divider(height: 1, color: theme.dividerColor.withOpacity(0.5)),
@@ -1050,7 +1097,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     ),
                     if (pkg.govtReserve == 'YES') ...[
                       const SizedBox(width: 8),
-                      _buildMiniBadge('Reserved', Colors.orange, theme),
+                      _buildMiniBadge('Govt Reserved', Colors.orange, theme),
                     ],
                     if (pkg.implant.isNotEmpty && pkg.implant != 'No') ...[
                       const SizedBox(width: 8),

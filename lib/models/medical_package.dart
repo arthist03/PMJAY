@@ -95,13 +95,27 @@ class MedicalPackage {
     // Document formatting helper
     String formatDoc(String val) {
       if (val.isEmpty) return val;
-      // Replace " ; " with newline and bullet
-      String formatted = val.replaceAll(RegExp(r'\s*;\s*'), '\n• ');
-      // Add prefix bullet if missing
-      if (!formatted.startsWith('•')) {
-        formatted = '• $formatted';
+      
+      // Split by semicolons or explicit newlines, since some rows might have hard returns
+      final rawItems = val.split(RegExp(r'\n|;'));
+      
+      final cleanedItems = <String>[];
+      for (var item in rawItems) {
+        // Replace internal newlines/excess spaces with a single space
+        var cleanItem = item.replaceAll(RegExp(r'\s+'), ' ').trim();
+        // Aggressively skip leading bullets, dots, or numbers if they accidentally exist in raw data
+        // We match any initial chunk of characters that is NOT a letter, number, or opening bracket/parenthesis
+        cleanItem = cleanItem.replaceFirst(RegExp(r'^[^a-zA-Z0-9\(\[\{\<"'"'"']+'), '').trim();
+        
+        if (cleanItem.isNotEmpty) {
+          cleanedItems.add(cleanItem);
+        }
       }
-      return formatted;
+      
+      if (cleanedItems.isEmpty) return val;
+
+      // Join the items with newlines (UI will handle the beautiful numbering)
+      return cleanedItems.join('\n');
     }
 
     return MedicalPackage(

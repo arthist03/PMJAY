@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -21,18 +23,48 @@ class UpdateService {
       if (!doc.exists) return null;
 
       final data = doc.data()!;
-      final latestVersion = data['android_version'] as String;
-      final forceUpdate = data['force_update'] as bool? ?? false;
-      final apkUrl = data['apk_url'] as String;
-      final releaseNotes = data['release_notes'] as String? ?? 'New version available';
 
-      // 3. Compare versions
+      // 3. Check user targeting
+      final targetMode = data['target_mode'] as String? ?? 'all';
+      if (targetMode == 'selected') {
+        final targetUserIds = List<String>.from(data['target_user_ids'] ?? []);
+        final currentUser = FirebaseAuth.instance.currentUser;
+        if (currentUser == null || !targetUserIds.contains(currentUser.uid)) {
+          // This user is not targeted for this update
+          return null;
+        }
+      }
+
+      // 4. Detect platform and get the correct version/URL
+      final bool isIOS = Platform.isIOS;
+      
+      String latestVersion;
+      String updateUrl;
+      bool forceUpdate;
+      String releaseNotes;
+
+      if (isIOS) {
+        latestVersion = data['ios_version'] as String? ?? '';
+        updateUrl = data['ios_url'] as String? ?? '';
+        forceUpdate = data['ios_force_update'] as bool? ?? false;
+        releaseNotes = data['ios_release_notes'] as String? ?? 'New version available';
+      } else {
+        // Android — with backward compat for old field names
+        latestVersion = data['android_version'] as String? ?? '';
+        updateUrl = data['android_url'] as String? ?? data['apk_url'] as String? ?? '';
+        forceUpdate = data['android_force_update'] as bool? ?? data['force_update'] as bool? ?? false;
+        releaseNotes = data['android_release_notes'] as String? ?? data['release_notes'] as String? ?? 'New version available';
+      }
+
+      if (latestVersion.isEmpty || updateUrl.isEmpty) return null;
+
+      // 5. Compare versions
       if (_isNewerVersion(currentVersion, latestVersion)) {
-        debugPrint('Update available');
+        debugPrint('Update available: $currentVersion -> $latestVersion (${isIOS ? "iOS" : "Android"})');
         return {
           'latestVersion': latestVersion,
           'forceUpdate': forceUpdate,
-          'apkUrl': apkUrl,
+          'apkUrl': updateUrl,
           'releaseNotes': releaseNotes,
         };
       }
@@ -70,7 +102,6 @@ class UpdateService {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
         debugPrint('Could not launch $url');
-        // Fallback or error handling if needed, but rarely fails for http/https
       }
     } catch (e) {
       debugPrint('Error launching URL: $e');

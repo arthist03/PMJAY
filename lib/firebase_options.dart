@@ -65,11 +65,11 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions ios = FirebaseOptions(
     apiKey: 'AIzaSyCEDzVXtt8GdaDxNu9wj8eUXc209kLDIpI',
-    appId: '1:75260101878:ios:ca12d09144ba5ee2c658d7',
+    appId: '1:75260101878:ios:f8dfb869f85c7aeac658d7',
     messagingSenderId: '75260101878',
     projectId: 'findnclaim',
     storageBucket: 'findnclaim.firebasestorage.app',
-    iosClientId: '75260101878-hmt80ftdabg3o5hjithr03bmp2fg3v0l.apps.googleusercontent.com',
-    iosBundleId: 'com.example.maaYojanaTracker',
+    iosClientId: '75260101878-503vuccph6hg8gn5ua4uj526ci686b87.apps.googleusercontent.com',
+    iosBundleId: 'in.packages.medi',
   );
 }

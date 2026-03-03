@@ -370,26 +370,8 @@ class DataService extends ChangeNotifier {
       if (_favoriteIds.isEmpty) await _loadFavorites();
       if (_viewCounts.isEmpty) await _loadViewCounts();
 
-      if (type == 'favorites' || type == 'frequent') {
-        // Aggregate ALL data sources for these views
-        _isLoading = true;
-        notifyListeners();
-
-        final String standardJson = await rootBundle.loadString('assets/packages.json');
-        final String roboticJson = await rootBundle.loadString('assets/robotic_surgeries.json');
-        
-        final standardList = await compute(parsePackages, ParseArgs(standardJson, 'Standard'));
-        final roboticList = await compute(parsePackages, ParseArgs(roboticJson, 'Robotic'));
-        
-        // Merge lists
-        _allData = [...standardList, ...roboticList];
-        
-        // Also add uploaded if available? User asked for "mix like from robotics and standard". 
-        // Keeping uploaded separate usually makes sense, but if they want *everything*, we could include it.
-        // For now, let's stick to the built-in assets as they are the main ones.
-        
-      } else if (_currentDataset != 'uploaded') {
-         // Normal switching: now just load BOTH into _allData by default
+      // ALWAYS ensure `_allData` contains the full global catalog
+      if (_allData.isEmpty && _currentDataset != 'uploaded') {
          final String standardJson = await rootBundle.loadString('assets/packages.json');
          final String roboticJson = await rootBundle.loadString('assets/robotic_surgeries.json');
          
@@ -441,7 +423,11 @@ class DataService extends ChangeNotifier {
            String? pkgVal;
            if (field == 'category') pkgVal = pkg.packageCategory;
            else if (field == 'speciality') pkgVal = pkg.speciality;
-           else if (field == 'implant') pkgVal = pkg.implant;
+           else if (field == 'implant') {
+             // Normalize implant for filter matching
+             final isNoImplant = pkg.implant.isEmpty || pkg.implant.toUpperCase() == 'NO IMPLANT' || pkg.implant.toUpperCase() == 'NO';
+             pkgVal = isNoImplant ? 'NO' : 'YES';
+           }
            else if (field == 'govtReserve') pkgVal = pkg.govtReserve;
            else if (field == 'packageStratification') pkgVal = pkg.packageStratification;
            else if (field == 'packageList') pkgVal = pkg.packageList;
@@ -589,12 +575,18 @@ class DataService extends ChangeNotifier {
     final source = _currentTabPackages;
 
     if (field == 'implant') {
-       return source.map((e) => e.implant).where((e) => e.isNotEmpty).toSet().toList()..sort();
+       // Normalize: if implant is 'NO IMPLANT', 'No', or empty => NO, otherwise YES
+       final hasYes = source.any((e) => e.implant.isNotEmpty && e.implant.toUpperCase() != 'NO IMPLANT' && e.implant.toUpperCase() != 'NO');
+       final hasNo = source.any((e) => e.implant.isEmpty || e.implant.toUpperCase() == 'NO IMPLANT' || e.implant.toUpperCase() == 'NO');
+       return [
+         if (hasYes) 'YES',
+         if (hasNo) 'NO',
+       ];
     }
     switch (field) {
       case 'category': return source.map((e) => e.packageCategory).toSet().toList()..sort();
       case 'speciality': return source.map((e) => e.speciality).toSet().toList()..sort();
-      case 'govtReserve': return source.map((e) => e.govtReserve).toSet().toList()..sort();
+      case 'govtReserve': return source.map((e) => e.govtReserve).where((e) => e.isNotEmpty).toSet().toList()..sort();
       case 'packageStratification': return source.map((e) => e.packageStratification).toSet().toList()..sort();
       case 'packageList': return source.map((e) => e.packageList).where((e) => e.isNotEmpty).toSet().toList()..sort();
       default: return [];

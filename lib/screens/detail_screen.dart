@@ -101,6 +101,20 @@ ${package.claimDocument}
             const SizedBox(height: 12),
             FadeInUp(duration: const Duration(milliseconds: 300), delay: const Duration(milliseconds: 100), child: _buildInfoCard(context, theme)),
             const SizedBox(height: 12),
+            if (package.implant.isNotEmpty && package.implant.toUpperCase() != 'NO IMPLANT' && package.implant.toUpperCase() != 'NO')
+              FadeInUp(
+                duration: const Duration(milliseconds: 300), 
+                delay: const Duration(milliseconds: 150), 
+                child: _buildPlainTextCard(context, '🔩 Implant Package', package.implant, theme)
+              ),
+            if (package.packageStratification.isNotEmpty && package.packageStratification.toUpperCase() != 'NO STRATIFICATION')
+              ...[const SizedBox(height: 12),
+              FadeInUp(
+                duration: const Duration(milliseconds: 300), 
+                delay: const Duration(milliseconds: 150), 
+                child: _buildPlainTextCard(context, '📊 Stratification', package.packageStratification, theme)
+              )],
+            const SizedBox(height: 12),
             FadeInUp(
               duration: const Duration(milliseconds: 300), 
               delay: const Duration(milliseconds: 200), 
@@ -192,9 +206,62 @@ ${package.claimDocument}
             ),
           ),
           const SizedBox(height: 8),
-          Text(
-            package.packageName,
-            style: theme.textTheme.titleLarge?.copyWith(fontSize: 18),
+          Builder(
+            builder: (context) {
+              final nameParts = package.packageName.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+              if (nameParts.isEmpty) return const SizedBox.shrink();
+              
+              final title = nameParts.first;
+              String? footerText;
+              if (nameParts.length > 1 && nameParts.last.startsWith('[') && nameParts.last.endsWith(']')) {
+                 footerText = nameParts.removeLast();
+              }
+              
+              final descLines = nameParts.length > 1 ? nameParts.sublist(1) : <String>[];
+                
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  if (descLines.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    ...descLines.asMap().entries.map((entry) {
+                      final isLast = entry.key == descLines.length - 1;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4.0),
+                        child: Text(
+                          '• ${entry.value}',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontSize: 15,
+                            height: 1.5,
+                            fontWeight: isLast ? FontWeight.bold : FontWeight.normal,
+                            color: theme.colorScheme.onBackground.withOpacity(isLast ? 1.0 : 0.8),
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                  if (footerText != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      footerText,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14,
+                        color: theme.colorScheme.primary,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  ]
+                ],
+              );
+            },
           ),
           const SizedBox(height: 16),
           Divider(color: theme.dividerColor),
@@ -218,23 +285,12 @@ ${package.claimDocument}
                   duration: const Duration(milliseconds: 400), 
                   delay: const Duration(milliseconds: 500), 
                   child: _buildBadge(
-                    'RESERVE: ${package.govtReserve}', 
+                    'GOVT RESERVE: ${package.govtReserve}', 
                     package.govtReserve, 
                     package.govtReserve == 'YES' ? const Color(0xFF009C46) : const Color(0xFFD90000),
                     theme
                   )
               ),
-              if (package.implant.isNotEmpty && package.implant != 'No')
-                ZoomIn(
-                    duration: const Duration(milliseconds: 400),
-                    delay: const Duration(milliseconds: 600),
-                    child: _buildBadge(
-                      'IMPLANT: ${package.implant}', 
-                      package.implant, 
-                      (package.implant == 'YES' || package.implant == 'Yes') ? const Color(0xFF009C46) : const Color(0xFFD90000),
-                      theme
-                    )
-                ),
             ],
           ),
         ],
@@ -257,8 +313,6 @@ ${package.claimDocument}
       child: Column(
         children: [
           _buildInfoRow(context, 'Speciality', package.speciality, theme),
-          Divider(height: 24, color: theme.dividerColor),
-          _buildInfoRow(context, 'Stratification', package.packageStratification, theme),
           Divider(height: 24, color: theme.dividerColor),
           _buildInfoRow(context, 'SR No', package.srNo, theme),
         ],
@@ -313,7 +367,14 @@ ${package.claimDocument}
                 icon: Icon(Icons.copy, size: 16, color: theme.disabledColor),
                 onPressed: () {
                   if (content.trim().isNotEmpty) {
-                    Clipboard.setData(ClipboardData(text: content.trim()));
+                    final numberedText = content.split('\n')
+                      .where((e) => e.trim().isNotEmpty)
+                      .toList()
+                      .asMap()
+                      .entries
+                      .map((e) => '${e.key + 1}. ${e.value.trim()}')
+                      .join('\n');
+                    Clipboard.setData(ClipboardData(text: numberedText));
                     CustomSnackBar.show(context, 'Documents copied');
                   }
                 },
@@ -330,10 +391,101 @@ ${package.claimDocument}
               style: TextStyle(fontSize: 14, color: theme.textTheme.bodySmall?.color, fontStyle: FontStyle.italic),
             )
           else
+            _buildBeautifulNumberedList(content.trim(), theme),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBeautifulNumberedList(String content, ThemeData theme) {
+    final items = content.split('\n').map((e) {
+      // Strip any leading bullet characters (•, -, *, etc.)
+      var cleaned = e.trim();
+      cleaned = cleaned.replaceFirst(RegExp(r'^[^a-zA-Z0-9\(\[\{\<"]+'), '').trim();
+      return cleaned;
+    }).where((e) => e.isNotEmpty).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: items.asMap().entries.map((entry) {
+        final index = entry.key + 1;
+        final text = entry.value;
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12.0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                margin: const EdgeInsets.only(top: 2, right: 12),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: theme.colorScheme.primary.withOpacity(0.3)),
+                ),
+                child: Center(
+                  child: Text(
+                    '$index',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 14, 
+                    height: 1.5, 
+                    color: theme.textTheme.bodyLarge?.color,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  Widget _buildPlainTextCard(BuildContext context, String title, String content, ThemeData theme) {
+    // Split by newlines and clean up
+    final lines = content.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: theme.cardTheme.color,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: theme.brightness == Brightness.dark ? [] : [
+          BoxShadow(color: theme.shadowColor.withOpacity(0.05), blurRadius: 4, offset: const Offset(0, 2)),
+        ],
+        border: Border.all(color: theme.dividerColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: theme.textTheme.bodyLarge?.color),
+          ),
+          const SizedBox(height: 12),
+          if (lines.isEmpty)
             Text(
-              content.trim(),
-              style: TextStyle(fontSize: 14, height: 1.5, color: theme.textTheme.bodyLarge?.color),
-            ),
+              'Not specified',
+              style: TextStyle(fontSize: 14, color: theme.textTheme.bodySmall?.color, fontStyle: FontStyle.italic),
+            )
+          else
+            ...lines.map((line) => Padding(
+              padding: const EdgeInsets.only(bottom: 6.0),
+              child: Text(
+                line,
+                style: TextStyle(fontSize: 13, height: 1.5, color: theme.textTheme.bodyLarge?.color),
+              ),
+            )),
         ],
       ),
     );
@@ -351,7 +503,7 @@ ${package.claimDocument}
 
     Color textColor = Colors.white;
 
-    if (label.startsWith('RESERVE') || label.startsWith('IMPLANT')) {
+    if (label.startsWith('GOVT RESERVE') || label.startsWith('IMPLANT')) {
        if (valueToCheck == 'NO' || valueToCheck == 'No') {
          displayColor = theme.colorScheme.error; // Red
          isOutlined = true;
