@@ -5,8 +5,10 @@ import 'package:share_plus/share_plus.dart';
 
 import '../models/ocr_result.dart';
 import '../providers/ocr_provider.dart';
+import '../services/ocr_service.dart';
 import '../utils/ocr_theme.dart';
 import '../utils/ocr_animations.dart';
+import 'ocr_packages_screen.dart';
 
 class OcrPageDetailScreen extends StatelessWidget {
   final OcrPageResult result;
@@ -29,83 +31,56 @@ class OcrPageDetailScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 3,
-      child: Scaffold(
+    return Scaffold(
+      backgroundColor: OcrTheme.bgPrimary(context),
+      appBar: AppBar(
         backgroundColor: OcrTheme.bgPrimary(context),
-        appBar: AppBar(
-          backgroundColor: OcrTheme.bgPrimary(context),
-          elevation: 0,
-          centerTitle: true,
-          iconTheme: IconThemeData(color: OcrTheme.textPrimary(context)),
-          title: Text(
-            'Page ${result.pageIndex}',
-            style: OcrTheme.headline(context).copyWith(fontSize: 18),
-          ),
-          actions: [
-            IconButton(icon: const Icon(Icons.copy_outlined), onPressed: _handleCopyAll),
-            IconButton(icon: const Icon(Icons.share_outlined), onPressed: _handleShareAll),
-          ],
-          bottom: TabBar(
-            indicatorColor: OcrTheme.accent(context),
-            indicatorWeight: 2,
-            labelStyle: OcrTheme.tag(context),
-            unselectedLabelStyle: OcrTheme.tag(context).copyWith(color: OcrTheme.textTertiary(context)),
-            labelColor: OcrTheme.textPrimary(context),
-            unselectedLabelColor: OcrTheme.textTertiary(context),
-            tabs: const [
-              Tab(text: 'ORIGINAL'),
-              Tab(text: 'CARDS'),
-              Tab(text: 'RAW'),
-            ],
-          ),
+        elevation: 0,
+        centerTitle: true,
+        iconTheme: IconThemeData(color: OcrTheme.textPrimary(context)),
+        title: Text(
+          'Clinical Summary',
+          style: OcrTheme.headline(context).copyWith(fontSize: 18),
         ),
-        body: TabBarView(
-          children: [
-            _OriginalTab(imagePath: result.imagePath, pageIndex: result.pageIndex),
-            _MedicalCardsTab(result: result),
-            _RawTextTab(text: result.fullText),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ─── Original Image Tab ──────────────────────────────────────
-class _OriginalTab extends StatelessWidget {
-  final String imagePath;
-  final int pageIndex;
-
-  const _OriginalTab({Key? key, required this.imagePath, required this.pageIndex}) : super(key: key);
-
-  @override
-  Widget build(BuildContext context) {
-    return InteractiveViewer(
-      minScale: 0.5,
-      maxScale: 5.0,
-      child: Center(
-        child: Hero(
-          tag: 'page_$pageIndex',
-          child: Image.file(
-            File(imagePath),
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) {
-              return Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.image_not_supported_outlined, size: 64, color: OcrTheme.textTertiary(context)),
-                  const SizedBox(height: 16),
-                  Text('Image no longer available', style: OcrTheme.body(context)),
-                ],
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.copy_outlined),
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: result.structuredText));
+              HapticFeedback.lightImpact();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Summary copied to clipboard')),
               );
             },
           ),
-        ),
+          IconButton(
+            icon: const Icon(Icons.image_outlined),
+            onPressed: () {
+              // Show original image in dialog
+              showDialog(
+                context: context,
+                builder: (ctx) => Dialog(
+                  backgroundColor: Colors.transparent,
+                  insetPadding: const EdgeInsets.all(8),
+                  child: InteractiveViewer(
+                    maxScale: 5.0,
+                    child: Image.file(
+                      File(result.imagePath),
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
       ),
+      body: _MedicalCardsTab(result: result),
     );
   }
 }
+
+// ─── Original Image Tab & Raw (Removed) ──────────────────────────────────────
 
 // ─── Medical Data Cards Tab ──────────────────────────────────
 class _MedicalCardsTab extends StatelessWidget {
@@ -132,37 +107,57 @@ class _MedicalCardsTab extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
+          // Pending Review Banner
+          if (result.isPendingReview)
+            StaggeredFadeSlide(index: 0, child: _buildPendingBanner(context)),
+
           // Patient & Doctor Header Card
-          StaggeredFadeSlide(index: 0, child: _buildPatientDoctorCard(context)),
+          StaggeredFadeSlide(index: 1, child: _buildPatientDoctorCard(context)),
           const SizedBox(height: 12),
+
+          // Department Card
+          if (_hasValue(result.department))
+            StaggeredFadeSlide(index: 2, child: _buildDepartmentCard(context)),
 
           // Diagnosis Card
           if (_hasValue(result.diagnosis))
-            StaggeredFadeSlide(index: 1, child: _buildDiagnosisCard(context)),
+            StaggeredFadeSlide(index: 3, child: _buildDiagnosisCard(context)),
 
           // Chief Complaints
           if (result.chiefComplaints != null && result.chiefComplaints!.isNotEmpty)
-            StaggeredFadeSlide(index: 2, child: _buildChiefComplaintsCard(context)),
+            StaggeredFadeSlide(index: 4, child: _buildChiefComplaintsCard(context)),
+
+          // History Card
+          if (_hasValue(result.history))
+            StaggeredFadeSlide(index: 5, child: _buildHistoryCard(context)),
+
+          // Surgery Card
+          if (result.surgeryRequired)
+            StaggeredFadeSlide(index: 6, child: _buildSurgeryCard(context)),
+
+          // Procedure Card
+          if (result.procedureRequired)
+            StaggeredFadeSlide(index: 7, child: _buildProcedureCard(context)),
 
           // Vitals Card
           if (result.vitals != null && result.vitals!.values.any((v) => v != null && v.toString().isNotEmpty))
-            StaggeredFadeSlide(index: 3, child: _buildVitalsCard(context)),
+            StaggeredFadeSlide(index: 8, child: _buildVitalsCard(context)),
 
           // Medications Card
           if (result.medications != null && result.medications!.isNotEmpty)
-            StaggeredFadeSlide(index: 4, child: _buildMedicationsCard(context)),
+            StaggeredFadeSlide(index: 9, child: _buildMedicationsCard(context)),
 
           // Lab Tests
           if (result.labTests != null && result.labTests!.isNotEmpty)
-            StaggeredFadeSlide(index: 5, child: _buildLabTestsCard(context)),
+            StaggeredFadeSlide(index: 10, child: _buildLabTestsCard(context)),
 
           // Follow-up
           if (_hasValue(result.followUpDate))
-            StaggeredFadeSlide(index: 6, child: _buildFollowUpCard(context)),
+            StaggeredFadeSlide(index: 11, child: _buildFollowUpCard(context)),
 
-          // Raw Text
-          if (_hasValue(result.fullRawText))
-            StaggeredFadeSlide(index: 7, child: _buildRawTextCard(context)),
+          // Approve / Reject Buttons (only for pending review)
+          if (result.isPendingReview && result.sessionId != null)
+            StaggeredFadeSlide(index: 12, child: _VerificationButtons(result: result)),
 
           const SizedBox(height: 80),
         ],
@@ -445,6 +440,105 @@ class _MedicalCardsTab extends StatelessWidget {
   }
 
   bool _hasValue(String? val) => val != null && val.isNotEmpty;
+
+  // ── NEW Cards ──────────────────────────────────────────────
+  Widget _buildPendingBanner(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.amber.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.amber.withOpacity(0.3)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.pending_actions, color: Colors.amber, size: 24),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              'AI Doctor Summary — Please verify and approve or reject.',
+              style: OcrTheme.body(context).copyWith(color: Colors.amber, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDepartmentCard(BuildContext context) {
+    return _CardContainer(
+      context: context,
+      icon: Icons.local_hospital_outlined,
+      title: 'Department',
+      accentColor: Colors.indigo,
+      child: Text(result.department!, style: OcrTheme.body(context).copyWith(fontSize: 16, fontWeight: FontWeight.w600)),
+    );
+  }
+
+  Widget _buildHistoryCard(BuildContext context) {
+    return _CardContainer(
+      context: context,
+      icon: Icons.history_edu_outlined,
+      title: 'Past Medical History',
+      accentColor: Colors.brown,
+      child: SelectableText(
+        result.history!,
+        style: OcrTheme.body(context).copyWith(fontSize: 14, height: 1.5),
+      ),
+    );
+  }
+
+  Widget _buildSurgeryCard(BuildContext context) {
+    return _CardContainer(
+      context: context,
+      icon: Icons.content_cut_outlined,
+      title: 'Surgery Required ✅',
+      accentColor: Colors.red,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.check_circle, color: Colors.red, size: 18),
+              const SizedBox(width: 8),
+              Text('Yes — Surgery Required', style: OcrTheme.body(context).copyWith(fontWeight: FontWeight.w600, color: Colors.red)),
+            ],
+          ),
+          if (_hasValue(result.surgeryName)) ...[
+            const SizedBox(height: 8),
+            Text(result.surgeryName!, style: OcrTheme.body(context).copyWith(fontSize: 15)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProcedureCard(BuildContext context) {
+    return _CardContainer(
+      context: context,
+      icon: Icons.medical_information_outlined,
+      title: 'Procedure Required ✅',
+      accentColor: Colors.deepOrange,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.check_circle, color: Colors.deepOrange, size: 18),
+              const SizedBox(width: 8),
+              Text('Yes — Procedure Required', style: OcrTheme.body(context).copyWith(fontWeight: FontWeight.w600, color: Colors.deepOrange)),
+            ],
+          ),
+          if (_hasValue(result.procedureName)) ...[
+            const SizedBox(height: 8),
+            Text(result.procedureName!, style: OcrTheme.body(context).copyWith(fontSize: 15)),
+          ],
+        ],
+      ),
+    );
+  }
 }
 
 // ─── Reusable Card Container ─────────────────────────────────
@@ -522,6 +616,313 @@ class _RawTextTab extends StatelessWidget {
     return SingleChildScrollView(
       padding: const EdgeInsets.all(24),
       child: SelectableText(text, style: OcrTheme.mono(context)),
+    );
+  }
+}
+
+// ─── Verification Buttons (Approve / Reject) ─────────────────
+class _VerificationButtons extends StatefulWidget {
+  final OcrPageResult result;
+  const _VerificationButtons({required this.result});
+
+  @override
+  State<_VerificationButtons> createState() => _VerificationButtonsState();
+}
+
+class _VerificationButtonsState extends State<_VerificationButtons> {
+  bool _isLoading = false;
+  String? _loadingText;
+  Map<String, dynamic>? _packages;
+  final _ocrService = OcrService();
+
+  Future<void> _handleApprove() async {
+    setState(() { _isLoading = true; _loadingText = 'Finding matching PMJAY packages...'; });
+    HapticFeedback.mediumImpact();
+
+    final result = await _ocrService.submitFeedback(
+      sessionId: widget.result.sessionId!,
+      decision: 'approved',
+    );
+
+    if (mounted) {
+      setState(() { _isLoading = false; _loadingText = null; });
+
+      if (result['success'] == true && result['data'] != null) {
+        final packages = result['data']['_agentic_data']?['best_packages'] as List<dynamic>?;
+        if (packages != null && packages.isNotEmpty) {
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => OcrPackagesScreen(packagesData: packages),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('✅ Approved! No matching PMJAY packages found.'), backgroundColor: Colors.green),
+          );
+        }
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: ${result['error'] ?? 'Unknown'}'), backgroundColor: Colors.red),
+        );
+      }
+    }
+  }
+
+  Future<void> _handleReject() async {
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) {
+        final controller = TextEditingController();
+        return AlertDialog(
+          backgroundColor: OcrTheme.bgSecondary(ctx),
+          title: Text('Why is this incorrect?', style: OcrTheme.headline(ctx).copyWith(fontSize: 16)),
+          content: TextField(
+            controller: controller,
+            maxLines: 3,
+            style: OcrTheme.body(ctx),
+            decoration: InputDecoration(
+              hintText: 'e.g. Wrong patient name, missing medications...',
+              hintStyle: OcrTheme.body(ctx).copyWith(color: OcrTheme.textTertiary(ctx)),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text('Cancel', style: OcrTheme.tag(ctx))),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: Text('Submit', style: OcrTheme.tag(ctx).copyWith(color: Colors.red)),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (reason == null) return;
+
+    setState(() { _isLoading = true; _loadingText = 'Storing feedback & learning...'; });
+    HapticFeedback.lightImpact();
+
+    final result = await _ocrService.submitFeedback(
+      sessionId: widget.result.sessionId!,
+      decision: 'rejected',
+      reason: reason,
+    );
+
+    if (mounted) {
+      setState(() { _isLoading = false; _loadingText = null; });
+
+      if (result['retry_available'] == true) {
+        final shouldRetry = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            backgroundColor: OcrTheme.bgSecondary(ctx),
+            title: Text('Try Again?', style: OcrTheme.headline(ctx).copyWith(fontSize: 16)),
+            content: Text(
+              'The AI has learned from this mistake. Want to re-analyze?',
+              style: OcrTheme.body(ctx),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('No', style: OcrTheme.tag(ctx))),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text('Yes, Retry', style: OcrTheme.tag(ctx).copyWith(color: Colors.blue)),
+              ),
+            ],
+          ),
+        );
+
+        if (shouldRetry == true && mounted) {
+          setState(() { _isLoading = true; _loadingText = 'Re-analyzing image...'; });
+          // Pop back and trigger retry (the provider will handle this)
+          Navigator.pop(context, {'action': 'retry', 'sessionId': widget.result.sessionId});
+        }
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Feedback stored. Max retries reached.'), backgroundColor: Colors.orange),
+        );
+      }
+    }
+  }
+
+  void _showPackagesDialog(List<dynamic> packages) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: OcrTheme.bgPrimary(context),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.7,
+        maxChildSize: 0.9,
+        minChildSize: 0.4,
+        expand: false,
+        builder: (ctx, scrollController) => Column(
+          children: [
+            Container(
+              width: 40, height: 4,
+              margin: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(color: Colors.grey, borderRadius: BorderRadius.circular(2)),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                '📦 ${packages.length} Matching PMJAY Packages',
+                style: OcrTheme.headline(ctx).copyWith(fontSize: 18),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Expanded(
+              child: ListView.builder(
+                controller: scrollController,
+                padding: const EdgeInsets.all(16),
+                itemCount: packages.length,
+                itemBuilder: (ctx, i) {
+                  final pkg = packages[i] as Map<String, dynamic>;
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: OcrTheme.bgSecondary(ctx),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: OcrTheme.border(ctx)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.blue.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                pkg['source'] ?? 'PMJAY',
+                                style: OcrTheme.tag(ctx).copyWith(color: Colors.blue, fontSize: 10),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.green.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${pkg['alignment_score'] ?? 0}% match',
+                                style: OcrTheme.tag(ctx).copyWith(color: Colors.green, fontSize: 10),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          pkg['package_name'] ?? 'Unknown Package',
+                          style: OcrTheme.body(ctx).copyWith(fontWeight: FontWeight.w600, fontSize: 14),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${pkg['speciality'] ?? ''} · ${pkg['category'] ?? ''}',
+                          style: OcrTheme.body(ctx).copyWith(fontSize: 12, color: OcrTheme.textSecondary(ctx)),
+                        ),
+                        if (pkg['rate'] != null && pkg['rate'] != 0) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            '₹ ${pkg['rate']}',
+                            style: OcrTheme.headline(ctx).copyWith(fontSize: 16, color: Colors.green),
+                          ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return Container(
+        margin: const EdgeInsets.only(top: 16),
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: OcrTheme.bgSecondary(context),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: OcrTheme.border(context)),
+        ),
+        child: Column(
+          children: [
+            const SizedBox(height: 8),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text(_loadingText ?? 'Processing...', style: OcrTheme.body(context)),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      child: Row(
+        children: [
+          // Reject Button
+          Expanded(
+            child: TapScale(
+              onTap: _handleReject,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                decoration: BoxDecoration(
+                  color: Colors.red.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.red.withOpacity(0.3)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.close, color: Colors.red, size: 20),
+                    const SizedBox(width: 8),
+                    Text('Reject', style: OcrTheme.tag(context).copyWith(color: Colors.red, fontSize: 14)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          // Approve Button
+          Expanded(
+            flex: 2,
+            child: TapScale(
+              onTap: _handleApprove,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF00C853), Color(0xFF00E676)]),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(color: Colors.green.withOpacity(0.3), blurRadius: 12, offset: const Offset(0, 4)),
+                  ],
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.check, color: Colors.white, size: 20),
+                    const SizedBox(width: 8),
+                    Text('Approve & Find Packages', style: OcrTheme.tag(context).copyWith(color: Colors.white, fontSize: 14)),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

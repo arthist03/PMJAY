@@ -46,6 +46,10 @@ dist-ssr
 .env.local
 .env.development
 .env.production
+.env.example
 
 # Firebase
 ios/Runner/GoogleService-Info.plist
+
+# Llama
+llama_cpu/

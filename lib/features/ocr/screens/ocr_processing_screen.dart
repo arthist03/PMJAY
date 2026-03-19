@@ -6,6 +6,7 @@ import '../utils/ocr_theme.dart';
 import '../utils/ocr_animations.dart';
 import '../widgets/scanning_animation.dart';
 import 'ocr_result_screen.dart';
+import 'ocr_page_detail_screen.dart';
 
 class OcrProcessingScreen extends StatefulWidget {
   const OcrProcessingScreen({Key? key}) : super(key: key);
@@ -31,19 +32,38 @@ class _OcrProcessingScreenState extends State<OcrProcessingScreen> {
     final provider = context.read<OcrProvider>();
     _isNavigating = true;
     HapticFeedback.heavyImpact();
-    Navigator.pushReplacement(
-      context,
-      PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => ChangeNotifierProvider.value(
-          value: provider,
-          child: const OcrResultScreen(),
+
+    // If there is a successful result, go directly to its summary instead of the list screen
+    if (provider.results.isNotEmpty && provider.successCount > 0) {
+      final firstSuccess = provider.results.firstWhere((r) => r.hasExtractedData || r.isPendingReview, orElse: () => provider.results.first);
+      Navigator.pushReplacement(
+        context,
+        PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => ChangeNotifierProvider.value(
+            value: provider,
+            child: OcrPageDetailScreen(result: firstSuccess, provider: provider),
+          ),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(opacity: animation, child: child);
+          },
+          transitionDuration: const Duration(milliseconds: 500),
         ),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          return FadeTransition(opacity: animation, child: child);
-        },
-        transitionDuration: const Duration(milliseconds: 500),
-      ),
-    );
+      );
+    } else {
+      Navigator.pushReplacement(
+        context,
+        PageRouteBuilder(
+          pageBuilder: (context, animation, secondaryAnimation) => ChangeNotifierProvider.value(
+            value: provider,
+            child: const OcrResultScreen(),
+          ),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            return FadeTransition(opacity: animation, child: child);
+          },
+          transitionDuration: const Duration(milliseconds: 500),
+        ),
+      );
+    }
   }
 
   @override
@@ -95,6 +115,7 @@ class _OcrProcessingScreenState extends State<OcrProcessingScreen> {
                 currentPage: provider.currentPage,
                 totalPages: provider.totalPages,
                 progress: provider.progress,
+                pipelineStatus: provider.pipelineStatus,
               ),
             );
           },

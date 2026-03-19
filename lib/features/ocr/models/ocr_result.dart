@@ -31,6 +31,12 @@ class OcrPageResult {
   /// Structured medical data extracted from the OCR server
   final Map<String, dynamic>? extractedData;
 
+  /// Session ID for feedback/retry (from server)
+  final String? sessionId;
+
+  /// Whether this result is pending user verification (Phase A complete)
+  final bool isPendingReview;
+
   OcrPageResult({
     required this.pageIndex,
     required this.imagePath,
@@ -39,6 +45,8 @@ class OcrPageResult {
     this.isSuccess = true,
     this.errorMessage,
     this.extractedData,
+    this.sessionId,
+    this.isPendingReview = false,
   });
 
   // Factory for error state
@@ -67,6 +75,13 @@ class OcrPageResult {
   Map<String, dynamic>? get vitals => extractedData?['vitals'] is Map ? extractedData!['vitals'] : null;
   String? get followUpDate => extractedData?['follow_up_date'];
   String? get fullRawText => extractedData?['full_raw_text'];
+  String? get department => extractedData?['department'];
+  String? get history => extractedData?['history'];
+  bool get surgeryRequired => extractedData?['surgery_required'] == true;
+  String? get surgeryName => extractedData?['surgery_name'];
+  bool get procedureRequired => extractedData?['procedure_required'] == true;
+  String? get procedureName => extractedData?['procedure_name'];
+  bool get labTestsOrdered => extractedData?['lab_tests_ordered'] == true;
 
   // Getters for specific block types
   List<OcrBlock> get tables => blocks.where((b) => b.type == OcrBlockType.table).toList();

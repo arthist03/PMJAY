@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<animated-vector
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/ic_medical_magnifier">
+
+    <!-- Whole icon breathes -->
+    <target android:name="root" android:animation="@animator/pulse"/>
+
+    <!-- Magnifying glass rocks (searching effect) -->
+    <target android:name="magnifier" android:animation="@animator/magnifier_rock"/>
+
+</animated-vector>

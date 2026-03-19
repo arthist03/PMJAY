@@ -54,7 +54,7 @@ const Users = () => {
         });
     }, [users, searchTerm, deptFilter, posFilter, statusFilter]);
 
-    const handleExport = () => {
+    const handleExport = async () => {
         const exportData = filteredUsers.map(u => ({
             Name: u.fullName,
             Email: u.email,
@@ -64,7 +64,7 @@ const Users = () => {
             LastLogin: (u.lastLogin && typeof u.lastLogin.toDate === 'function') ? format(u.lastLogin.toDate(), "dd MMM yyyy, h:mm a") : '-',
             Status: u.isActive !== false ? 'Active' : 'Deactivated'
         }));
-        exportToExcel(exportData, `MediPackages_Users_${format(new Date(), 'yyyy-MM-dd')}`);
+        await exportToExcel(exportData, `MediPackages_Users_${format(new Date(), 'yyyy-MM-dd')}`);
     };
 
     const handleEditSave = async (e) => {

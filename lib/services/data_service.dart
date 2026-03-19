@@ -309,12 +309,16 @@ class DataService extends ChangeNotifier {
                 packageName: row[2]?.value?.toString() ?? '',
                 rate: rateNum,
                 speciality: row[4]?.value?.toString() ?? 'Unknown',
+                specialityName: row[4]?.value?.toString() ?? 'Unknown',
+                shortName: '',
+                lityCode: 0,
                 packageCategory: row[5]?.value?.toString() ?? 'General',
                 implant: row[6]?.value?.toString() ?? '',
                 govtReserve: '', 
                 packageStratification: '',
                 preAuthDocument: '',
                 claimDocument: '',
+                packageList: 'Uploaded',
                ));
             } catch (e) {
               debugPrint('Error parsing row $rowIndex: $e');

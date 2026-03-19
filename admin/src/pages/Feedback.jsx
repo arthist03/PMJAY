@@ -73,7 +73,7 @@ const Feedback = () => {
         });
     }, [feedback, searchTerm, deptFilter, ratingFilter, startDate, endDate]);
 
-    const handleExport = () => {
+    const handleExport = async () => {
         const exportData = filteredFeedback.map(item => {
             let dateStr = '-';
             const ts = item.timestamp || item.createdAt;
@@ -100,7 +100,7 @@ const Feedback = () => {
                 'Additional Feedback': item.additionalFeedback || '-',
             };
         });
-        exportToExcel(exportData, `MediPackages_Feedback_${format(new Date(), 'yyyy-MM-dd')}`);
+        await exportToExcel(exportData, `MediPackages_Feedback_${format(new Date(), 'yyyy-MM-dd')}`);
     };
 
     const columns = [

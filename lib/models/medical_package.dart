@@ -2,6 +2,9 @@ class MedicalPackage {
   final String srNo;
   final String packageCategory;
   final String speciality;
+  final String specialityName;
+  final String shortName;        // Robotic: SHORT NAME
+  final num lityCode;            // Robotic: LTIY CODE
   final String packageCode;
   final String packageName;
   final num rate;
@@ -16,6 +19,9 @@ class MedicalPackage {
     required this.srNo,
     required this.packageCategory,
     required this.speciality,
+    this.specialityName = '',
+    this.shortName = '',
+    this.lityCode = 0,
     required this.packageCode,
     required this.packageName,
     required this.rate,
@@ -24,7 +30,7 @@ class MedicalPackage {
     required this.packageStratification,
     required this.preAuthDocument,
     required this.claimDocument,
-    this.packageList = 'Standard', // Default to standard
+    this.packageList = 'Standard',
   });
 
   Map<String, dynamic> toJson() {
@@ -32,6 +38,9 @@ class MedicalPackage {
       'SR NO': srNo,
       'PACKAGE CATEGORY': packageCategory,
       'SPECIALITY': speciality,
+      'SPECIALITY NAME': specialityName,
+      'SHORT NAME': shortName,
+      'LTIY CODE': lityCode,
       'PACKAGE CODE': packageCode,
       'PACKAGE NAME': packageName,
       'RATE': rate,
@@ -70,7 +79,6 @@ class MedicalPackage {
       final val = getValue(keys);
       if (val is num) return val;
       if (val is String) {
-        // Remove commas and try parsing
         final cleanVal = val.replaceAll(',', '').trim();
         return num.tryParse(cleanVal) ?? defaultValue;
       }
@@ -82,13 +90,13 @@ class MedicalPackage {
       final upper = val.toUpperCase();
       if (['YES', 'Y', 'TRUE'].contains(upper)) return 'YES';
       if (['NO', 'N', 'FALSE'].contains(upper)) return 'NO';
-      return val; // Return original if not a standard boolean
+      return val;
     }
     
-    // Normalization helper for Implant field (keep "NO IMPLANT" as is)
+    // Normalization helper for Implant field
     String normalizeImplant(String val) {
       final upper = val.toUpperCase();
-      if (upper == 'NO IMPLANT') return val; // Keep as is
+      if (upper == 'NO IMPLANT') return val;
       return normalizeBoolean(val);
     }
     
@@ -96,37 +104,34 @@ class MedicalPackage {
     String formatDoc(String val) {
       if (val.isEmpty) return val;
       
-      // Split by semicolons or explicit newlines, since some rows might have hard returns
       final rawItems = val.split(RegExp(r'\n|;'));
       
       final cleanedItems = <String>[];
       for (var item in rawItems) {
-        // Replace internal newlines/excess spaces with a single space
         var cleanItem = item.replaceAll(RegExp(r'\s+'), ' ').trim();
-        // Aggressively skip leading bullets, dots, or numbers if they accidentally exist in raw data
-        // We match any initial chunk of characters that is NOT a letter, number, or opening bracket/parenthesis
-        cleanItem = cleanItem.replaceFirst(RegExp(r'^[^a-zA-Z0-9\(\[\{\<"'"'"']+'), '').trim();
+        cleanItem = cleanItem.replaceFirst(RegExp(r'^[^a-zA-Z0-9\(\[\{<"' + "'" + r']+'), '').trim();
         
         if (cleanItem.isNotEmpty) {
-          cleanedItems.add(cleanItem);
+          cleanedItems.add(cleanItem.toUpperCase());
         }
       }
       
       if (cleanedItems.isEmpty) return val;
-
-      // Join the items with newlines (UI will handle the beautiful numbering)
       return cleanedItems.join('\n');
     }
 
     return MedicalPackage(
       srNo: getString(['SR NO', 'SR. NO.']),
       packageCategory: getString(['PACKAGE CATEGORY', 'PACKAGE TYPE']),
-      speciality: getString(['SPECIALITY', 'SPECIALTY', 'SPECIALITY NAME', 'Speciality']),
+      speciality: getString(['SPECIALITY', 'SPECIALTY', 'Speciality']),
+      specialityName: getString(['SPECIALITY NAME', 'SPECIALITY', 'SPECIALTY', 'Speciality']),
+      shortName: getString(['SHORT NAME']),
+      lityCode: getNum(['LTIY CODE']),
       packageCode: getString(['PACKAGE CODE', 'CODE']),
-      packageName: getString(['PACKAGE NAME', 'Package Name', 'SHORT NAME']),
+      packageName: getString(['PACKAGE NAME', 'Package Name']),
       rate: getNum(['RATE', 'Rate']),
       govtReserve: normalizeBoolean(getString(['GOVT RESERVE', 'RESERVE'])),
-      implant: normalizeImplant(getString(['IMPLANT', 'IMPLANT PACKAGE'])),
+      implant: normalizeImplant(getString(['IMPLANT', 'IMPLANT PACKAGE', 'Implant'])),
       packageStratification: getString(['PACKAGE STRATIFICATION', 'STRATIFICATION PACKAGE', 'Procedure Type']),
       preAuthDocument: formatDoc(getString(['PRE AUTH DOCUMENT', 'Mandatory Documents'])),
       claimDocument: formatDoc(getString(['CLAIM DOCUMENT', 'Mandatory Documents - Claim Processing'])),

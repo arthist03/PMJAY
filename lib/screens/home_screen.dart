@@ -1015,6 +1015,28 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     final desc = nameParts.length > 1 
                       ? nameParts.sublist(1).map((e) => '• $e').join('\n') 
                       : '';
+
+                    // Extra info rows from structured fields (always show)
+                    final infoRows = <String>[];
+                    if (pkg.packageList == 'Robotic') {
+                      // For robotic packages: show speciality name as info row
+                      final label = pkg.specialityName.isNotEmpty ? pkg.specialityName : pkg.speciality;
+                      if (label.isNotEmpty) infoRows.add('🧬 $label');
+                      // Procedure Type shown as footer (like [REGULAR PROCEDURE] in standard)
+                      if (footerText == null && pkg.packageStratification.isNotEmpty) {
+                        footerText = '[${pkg.packageStratification.toUpperCase()}]';
+                      }
+                    } else {
+                      // For standard packages: show category if not generic
+                      if (pkg.packageCategory.isNotEmpty && pkg.packageCategory.toUpperCase() != 'PACKAGE') {
+                        infoRows.add('📦 ${pkg.packageCategory}');
+                      }
+                      if (pkg.packageStratification.isNotEmpty &&
+                          pkg.packageStratification.toUpperCase() != 'NO STRATIFICATION' &&
+                          pkg.packageStratification.toUpperCase() != 'REGULAR PKG') {
+                        infoRows.add('📊 ${pkg.packageStratification}');
+                      }
+                    }
                       
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1038,6 +1060,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                               color: theme.colorScheme.onBackground.withOpacity(0.8),
                             ),
                           ),
+                        ],
+                        if (infoRows.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          ...infoRows.map((row) => Padding(
+                            padding: const EdgeInsets.only(bottom: 2),
+                            child: Text(
+                              row,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 13,
+                                color: theme.colorScheme.onBackground.withOpacity(0.6),
+                              ),
+                            ),
+                          )).toList(),
                         ],
                         if (footerText != null) ...[
                           const SizedBox(height: 8),

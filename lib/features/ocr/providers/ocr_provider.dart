@@ -16,14 +16,37 @@ class OcrProvider extends ChangeNotifier {
 
   final OcrService _ocrService = OcrService();
 
+  String _pipelineStatus = "";
+  
   List<File> get images => List.unmodifiable(_images);
   List<OcrPageResult> get results => List.unmodifiable(_results);
   OcrState get state => _state;
   int get currentPage => _currentPage;
   int get totalPages => _totalPages;
   String? get error => _error;
+  String get pipelineStatus => _pipelineStatus;
 
-  double get progress => _totalPages == 0 ? 0.0 : _currentPage / _totalPages;
+  double get progress {
+    if (_totalPages == 0) return 0.0;
+    
+    // Base progress from pages completed
+    double baseProgress = _currentPage / _totalPages;
+    if (baseProgress == 1.0) return 1.0;
+    
+    // Fractional progress for the CURRENT page based on pipeline status
+    double stepFraction = 0.0;
+    final status = _pipelineStatus.toLowerCase();
+    
+    if (status.contains("pre-processing")) stepFraction = 0.1;
+    else if (status.contains("ocr") || status.contains("text")) stepFraction = 0.3;
+    else if (status.contains("extraction") || status.contains("vision")) stepFraction = 0.5;
+    else if (status.contains("validat")) stepFraction = 0.7;
+    else if (status.contains("matching") || status.contains("package")) stepFraction = 0.9;
+    
+    // Add the fraction to the base progress (scaled by how much one page is worth)
+    return baseProgress + (stepFraction / _totalPages);
+  }
+  
   bool get hasImages => _images.isNotEmpty;
   int get successCount => _results.where((r) => r.isSuccess).length;
   
@@ -112,6 +135,7 @@ class OcrProvider extends ChangeNotifier {
       _error = null;
       _currentPage = 0;
       _totalPages = _images.length;
+      _pipelineStatus = "Sending to AI engine...";
       _results.clear();
       notifyListeners();
 
@@ -120,6 +144,10 @@ class OcrProvider extends ChangeNotifier {
         (current, total) {
           _currentPage = current;
           _totalPages = total;
+          notifyListeners();
+        },
+        onStepProgress: (status) {
+          _pipelineStatus = status;
           notifyListeners();
         },
       );
@@ -140,6 +168,7 @@ class OcrProvider extends ChangeNotifier {
     _state = OcrState.idle;
     _currentPage = 0;
     _totalPages = 0;
+    _pipelineStatus = "";
     _error = null;
     notifyListeners();
   }

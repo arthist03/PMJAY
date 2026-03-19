@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12 splash screen animated icon.
+  The system renders this at 1/3 of screen width, centred on the splash background.
+  The <target> wraps the entire icon group so scale pivots at the centre.
+-->
+<animated-vector
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/splash_icon_vector">
+
+    <target
+        android:name="root"
+        android:animation="@animator/splash_icon_scale" />
+
+</animated-vector>

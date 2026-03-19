@@ -1,24 +1,38 @@
-import * as XLSX from 'xlsx';
-import { format } from 'date-fns';
+import ExcelJS from "exceljs";
 
 export const useExport = () => {
-    const exportToExcel = (data, fileName) => {
-        const fileType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=UTF-8';
-        const fileExtension = '.xlsx';
+  const exportToExcel = async (data, fileName) => {
+    const fileExtension = ".xlsx";
 
-        const ws = XLSX.utils.json_to_sheet(data);
-        const wb = { Sheets: { 'data': ws }, SheetNames: ['data'] };
-        const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet("data");
 
-        const dataBlob = new Blob([excelBuffer], { type: fileType });
-        const url = window.URL.createObjectURL(dataBlob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.setAttribute('download', fileName + fileExtension);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-    };
+    // Add headers from first data object keys
+    if (data.length > 0) {
+      worksheet.columns = Object.keys(data[0]).map((key) => ({
+        header: key,
+        key: key,
+        width: 20,
+      }));
+    }
 
-    return { exportToExcel };
+    // Add rows
+    data.forEach((row) => worksheet.addRow(row));
+
+    // Generate buffer and download
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName + fileExtension;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  };
+
+  return { exportToExcel };
 };
