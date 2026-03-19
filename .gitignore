@@ -53,3 +53,11 @@ ios/Runner/GoogleService-Info.plist
 
 # Llama
 llama_cpu/
+
+node_modules/
+dist/
+build/
+*.zip
+*.mp4
+*.exe
+.env
