@@ -61,3 +61,7 @@ build/
 *.mp4
 *.exe
 .env
+
+*.dll
+server/bin/
+
