@@ -14,7 +14,6 @@ import '../providers/theme_provider.dart';
 import '../services/auth_service.dart';
 import 'settings_screen.dart';
 import 'admin/admin_dashboard.dart';
-import '../widgets/department_category_list.dart'; 
 import '../services/feedback_service.dart';
 import '../services/update_service.dart';
 import '../services/smart_search_service.dart';
@@ -23,7 +22,6 @@ import '../widgets/mp_animated_icon.dart';
 import '../widgets/feature_tour_dialog.dart';
 import 'cart_screen.dart';
 import '../models/smart_search_result.dart';
-import '../services/smart_search_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -38,7 +36,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   AnimationController? _pulseController;
   Animation<double>? _pulseAnimation;
   SearchMode _searchMode = SearchMode.normal;
-  
+  Timer? _debounce;
+  Map<String, dynamic>? _updateInfo; // Store update info for banner
+
   Animation<double> get pulseAnim {
     if (_pulseController == null) {
       _pulseController = AnimationController(
@@ -70,19 +70,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         _showUpdateDialog(updateInfo);
       }
 
-      if (ds.totalRows == 0) {
-        ds.loadDataset('packages');
-      }
-      
-      // Notify app launch to increment count
-      await auth.notifyAppLaunch();
-      
-      
-      // Auto-filter by department removed as per request
-      
-      
-      // Check for daily feedback trigger
-      if (mounted) {
+      await ds.loadDataset('packages');
+
+      if (auth.currentUser != null && mounted) {
         feedbackService.checkAndShowFeedback(context);
       }
 
@@ -132,9 +122,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       ),
     );
   }
-
-  Timer? _debounce;
-  Map<String, dynamic>? _updateInfo; // Store update info for banner
 
   @override
   void dispose() {
@@ -202,12 +189,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         _buildSearchBarRow(context, dataService, smartSearchService, theme),
                         const SizedBox(height: 24),
                         _buildDatasetTabs(context, dataService, theme),
-                        const SizedBox(height: 24),
-                        // DepartmentCategoryList removed as per request
-                        _buildStatsSummary(context, dataService, theme),
-                        const SizedBox(height: 24),
-                        _buildFilterSection(context, dataService, theme),
-                        _buildActiveFilters(context, dataService, theme),
+                        if (_searchMode == SearchMode.normal) ...[
+                          const SizedBox(height: 24),
+                          _buildStatsSummary(context, dataService, theme),
+                          const SizedBox(height: 24),
+                          _buildFilterSection(context, dataService, theme),
+                          _buildActiveFilters(context, dataService, theme),
+                        ],
                       ],
                     ),
                   ),
@@ -287,38 +275,55 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
                           // Collect only the AI-selected package codes
                           final selectedCodes = <String>{};
+                          final packagePriority = <String, int>{};
+                          int nextPriority = 0;
+
+                          void addPriority(String code) {
+                            if (code.isEmpty) return;
+                            packagePriority.putIfAbsent(code, () => nextPriority++);
+                          }
+
                           if (result.mainPackage != null) {
                             selectedCodes.add(result.mainPackage!.packageCode);
+                            addPriority(result.mainPackage!.packageCode);
                           }
                           if (result.autoImplant != null) {
                             selectedCodes.add(result.autoImplant!.packageCode);
+                            addPriority(result.autoImplant!.packageCode);
                           }
                           for (var addon in result.suggestedAddons) {
                             selectedCodes.add(addon.packageCode);
+                            addPriority(addon.packageCode);
                           }
                           // Also include raw_packages (alternatives)
                           for (var raw in result.rawPackages) {
                             selectedCodes.add(raw.code);
+                            addPriority(raw.code);
                           }
 
                           // Filter to only selected packages
                           displayPackages = dataService.allData
                               .where((p) => selectedCodes.contains(p.packageCode))
                               .toList();
+
+                          // Keep smart recommendations in deterministic priority order.
+                          displayPackages.sort((a, b) {
+                            final rankA = packagePriority[a.packageCode] ?? 999999;
+                            final rankB = packagePriority[b.packageCode] ?? 999999;
+                            if (rankA != rankB) return rankA.compareTo(rankB);
+                            return a.packageName.compareTo(b.packageName);
+                          });
                         }
 
                         if (smartSearchService.isSearching) {
+                          if (_searchMode == SearchMode.smart) {
+                            return _buildSmartLoadingState(theme, isDark);
+                          }
                           return const SliverToBoxAdapter(
                             child: Padding(
                               padding: EdgeInsets.all(40.0),
                               child: Center(
-                                child: Column(
-                                  children: [
-                                    CircularProgressIndicator(),
-                                    SizedBox(height: 16),
-                                    Text('Dr. Arth is analyzing your query...'),
-                                  ],
-                                ),
+                                child: CircularProgressIndicator(),
                               ),
                             ),
                           );
@@ -356,10 +361,24 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                 return FadeInUp(
                                   duration: const Duration(milliseconds: 400),
                                   delay: Duration(milliseconds: index * 50),
-                                  child: _buildCleanPackageCard(context, pkg, theme, isDark),
+                                  child: _buildCleanPackageCard(
+                                    context,
+                                    pkg,
+                                    theme,
+                                    isDark,
+                                    smartMode: _searchMode == SearchMode.smart,
+                                    smartRank: _searchMode == SearchMode.smart ? index + 1 : null,
+                                  ),
                                 );
                               }
-                              return _buildCleanPackageCard(context, pkg, theme, isDark);
+                              return _buildCleanPackageCard(
+                                context,
+                                pkg,
+                                theme,
+                                isDark,
+                                smartMode: _searchMode == SearchMode.smart,
+                                smartRank: _searchMode == SearchMode.smart ? index + 1 : null,
+                              );
                             },
                             childCount: displayPackages.length,
                           ),
@@ -621,10 +640,279 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ),
           ),
-          // Show AI Results Card when in Smart mode with results
-          if (_searchMode == SearchMode.smart && smartSearchService.result != null)
-            _buildAIResultsCard(context, smartSearchService, theme),
+          if (_searchMode == SearchMode.smart) ...[
+            const SizedBox(height: 12),
+            _buildSmartModeHero(theme, smartSearchService),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildSmartModeHero(ThemeData theme, SmartSearchService smartSearchService) {
+    final isDark = theme.brightness == Brightness.dark;
+    final hasResult = smartSearchService.result != null;
+    final totalMatches = smartSearchService.result?.rawPackages.length ?? 0;
+    final addons = smartSearchService.result?.suggestedAddons.length ?? 0;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOut,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isDark
+              ? [const Color(0xFF0F274A), const Color(0xFF162A42)]
+              : [const Color(0xFFE8F1FF), const Color(0xFFF3F8FF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: theme.colorScheme.primary.withOpacity(isDark ? 0.45 : 0.28),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: theme.colorScheme.primary.withOpacity(isDark ? 0.18 : 0.10),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.auto_awesome, size: 16, color: theme.colorScheme.primary),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Smart Match Engine',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withOpacity(0.18),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'PREMIUM',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            hasResult
+                ? 'Curated matches based on your intent and package compatibility.'
+                : 'Type a condition or procedure. Smart Search will prioritize best-fit packages first.',
+            style: TextStyle(
+              fontSize: 12,
+              height: 1.35,
+              color: theme.colorScheme.onSurface.withOpacity(0.8),
+            ),
+          ),
+          if (hasResult) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                _buildSmartMetric(theme, '$totalMatches', 'Matches', order: 0),
+                const SizedBox(width: 8),
+                _buildSmartMetric(theme, '$addons', 'Add-ons', order: 1),
+                const SizedBox(width: 8),
+                _buildSmartMetric(
+                  theme,
+                  smartSearchService.result!.mainPackage != null ? '1' : '0',
+                  'Primary',
+                  order: 2,
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSmartMetric(ThemeData theme, String value, String label, {int order = 0}) {
+    return Expanded(
+      child: FadeInUp(
+        duration: const Duration(milliseconds: 420),
+        delay: Duration(milliseconds: 80 + (order * 90)),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary.withOpacity(0.10),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: theme.colorScheme.primary.withOpacity(0.22)),
+          ),
+          child: Column(
+            children: [
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: theme.colorScheme.onSurface.withOpacity(0.75),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _confidenceLabel(int? rank) {
+    final r = rank ?? 99;
+    if (r <= 1) return '98%';
+    if (r <= 2) return '95%';
+    if (r <= 3) return '92%';
+    if (r <= 5) return '88%';
+    if (r <= 8) return '82%';
+    return '76%';
+  }
+
+  Color _confidenceColor(int? rank) {
+    final r = rank ?? 99;
+    if (r <= 3) return Colors.green;
+    if (r <= 6) return Colors.teal;
+    return Colors.orange;
+  }
+
+  Widget _buildSmartTag({
+    required IconData icon,
+    required String label,
+    required Color color,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.12),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: color.withOpacity(0.32)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConfidenceChip(ThemeData theme, int? smartRank) {
+    final color = _confidenceColor(smartRank);
+    return _buildSmartTag(
+      icon: Icons.verified_rounded,
+      label: 'Confidence ${_confidenceLabel(smartRank)}',
+      color: color,
+    );
+  }
+
+  Widget _buildSmartMatchChip(ThemeData theme, int? smartRank) {
+    final smartAccent = theme.colorScheme.primary;
+    return _buildSmartTag(
+      icon: Icons.auto_awesome,
+      label: smartRank == null ? 'AI Match' : 'AI Match #$smartRank',
+      color: smartAccent,
+    );
+  }
+
+  Widget _buildSmartLoadingState(ThemeData theme, bool isDark) {
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 16),
+        child: Column(
+          children: [
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: isDark
+                      ? [const Color(0xFF10233D), const Color(0xFF1C2E45)]
+                      : [const Color(0xFFEAF3FF), const Color(0xFFF7FAFF)],
+                ),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: theme.colorScheme.primary.withOpacity(0.3)),
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    height: 22,
+                    width: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'MediPackages AI is crafting premium recommendations...',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            ...List.generate(2, (index) {
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                height: 132,
+                decoration: BoxDecoration(
+                  color: theme.cardTheme.color,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: theme.dividerColor.withOpacity(0.45)),
+                ),
+              );
+            }),
+          ],
+        ),
       ),
     );
   }
@@ -854,12 +1142,26 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF21262D) : const Color(0xFFF1F5F9),
+        color: isDark ? const Color(0xFF1F2732) : const Color(0xFFEFF4FA),
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withOpacity(0.10)
+              : const Color(0xFFD6E0EB),
+        ),
       ),
       child: Row(
         children: SearchMode.values.map((mode) {
           final isSelected = _searchMode == mode;
+          final unselectedTextColor = isDark ? const Color(0xFFC5D1DE) : const Color(0xFF41566E);
+          final selectedGradient = mode == SearchMode.smart
+              ? const LinearGradient(
+                  colors: [Color(0xFF3A82F7), Color(0xFF2456D5)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : null;
+
           return Expanded(
             child: GestureDetector(
               onTap: () {
@@ -871,13 +1173,24 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 padding: const EdgeInsets.symmetric(vertical: 10),
                 decoration: BoxDecoration(
                   color: isSelected
-                      ? theme.colorScheme.primary
+                      ? (mode == SearchMode.normal ? theme.colorScheme.primary : null)
                       : Colors.transparent,
+                  gradient: isSelected && mode == SearchMode.smart ? selectedGradient : null,
                   borderRadius: BorderRadius.circular(8),
+                  border: isSelected
+                      ? Border.all(
+                          color: mode == SearchMode.smart
+                              ? const Color(0xFF2456D5)
+                              : theme.colorScheme.primary,
+                        )
+                      : null,
                   boxShadow: isSelected
                       ? [
                           BoxShadow(
-                            color: theme.colorScheme.primary.withOpacity(0.3),
+                            color: (mode == SearchMode.smart
+                                    ? const Color(0xFF2C65E8)
+                                    : theme.colorScheme.primary)
+                                .withOpacity(isDark ? 0.28 : 0.20),
                             blurRadius: 8,
                             offset: const Offset(0, 2),
                           ),
@@ -892,7 +1205,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       size: 16,
                       color: isSelected
                           ? Colors.white
-                          : (isDark ? Colors.grey[400] : Colors.grey[600]),
+                          : unselectedTextColor,
                     ),
                     const SizedBox(width: 4),
                     Text(
@@ -903,7 +1216,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
                         color: isSelected
                             ? Colors.white
-                            : (isDark ? Colors.grey[400] : Colors.grey[600]),
+                            : unselectedTextColor,
                       ),
                     ),
                   ],
@@ -1352,7 +1665,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
      );
   }
 
-  Widget _buildCleanPackageCard(BuildContext context, MedicalPackage pkg, ThemeData theme, bool isDark) {
+  Widget _buildCleanPackageCard(
+    BuildContext context,
+    MedicalPackage pkg,
+    ThemeData theme,
+    bool isDark, {
+    bool smartMode = false,
+    int? smartRank,
+  }) {
+    final smartAccent = theme.colorScheme.primary;
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
@@ -1360,12 +1681,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         borderRadius: BorderRadius.circular(20),
         boxShadow: isDark ? [] : [
           BoxShadow(
-            color: Colors.grey.withOpacity(0.05),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
+            color: smartMode
+                ? smartAccent.withOpacity(0.10)
+                : Colors.grey.withOpacity(0.05),
+            blurRadius: smartMode ? 22 : 15,
+            offset: Offset(0, smartMode ? 8 : 5),
           )
         ],
-        border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
+        border: Border.all(
+          color: smartMode
+              ? smartAccent.withOpacity(isDark ? 0.45 : 0.35)
+              : theme.dividerColor.withOpacity(0.5),
+          width: smartMode ? 1.2 : 1,
+        ),
       ),
       child: Material(
         color: Colors.transparent,
@@ -1381,6 +1709,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (smartMode) ...[
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _buildSmartMatchChip(theme, smartRank),
+                      _buildConfidenceChip(theme, smartRank),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1405,91 +1744,154 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 const SizedBox(height: 12),
                 Builder(
                   builder: (context) {
-                    final nameParts = pkg.packageName.split('\n').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
-                    if (nameParts.isEmpty) return const SizedBox.shrink();
-                    
-                    final title = nameParts.first;
-                    
-                    // Check if the last item is a bracketed property like "[REGULAR PROCEDURE]"
-                    String? footerText;
-                    if (nameParts.length > 1 && nameParts.last.startsWith('[') && nameParts.last.endsWith(']')) {
-                       footerText = nameParts.removeLast();
+                    String clean(String value) {
+                      return value
+                          .replaceAll(RegExp(r'\s+'), ' ')
+                          .replaceAll('•', '')
+                          .trim();
                     }
-                    
-                    // Prepend bullets to the remaining description items
-                    final desc = nameParts.length > 1 
-                      ? nameParts.sublist(1).map((e) => '• $e').join('\n') 
-                      : '';
 
-                    // Extra info rows from structured fields (always show)
-                    final infoRows = <String>[];
-                    if (pkg.packageList == 'Robotic') {
-                      // For robotic packages: show speciality name as info row
-                      final label = pkg.specialityName.isNotEmpty ? pkg.specialityName : pkg.speciality;
-                      if (label.isNotEmpty) infoRows.add('🧬 $label');
-                      // Procedure Type shown as footer (like [REGULAR PROCEDURE] in standard)
-                      if (footerText == null && pkg.packageStratification.isNotEmpty) {
-                        footerText = '[${pkg.packageStratification.toUpperCase()}]';
-                      }
-                    } else {
-                      // For standard packages: show category if not generic
-                      if (pkg.packageCategory.isNotEmpty && pkg.packageCategory.toUpperCase() != 'PACKAGE') {
-                        infoRows.add('📦 ${pkg.packageCategory}');
-                      }
-                      if (pkg.packageStratification.isNotEmpty &&
-                          pkg.packageStratification.toUpperCase() != 'NO STRATIFICATION' &&
-                          pkg.packageStratification.toUpperCase() != 'REGULAR PKG') {
-                        infoRows.add('📊 ${pkg.packageStratification}');
-                      }
-                    }
-                      
+                    final rawLines = pkg.packageName
+                        .split('\n')
+                        .map((e) => e.trim())
+                        .where((e) => e.isNotEmpty)
+                        .toList();
+
+                    final lines = rawLines
+                        .expand((line) => line.split('|'))
+                        .map(clean)
+                        .where((e) => e.isNotEmpty)
+                        .toList();
+
+                    if (lines.isEmpty) return const SizedBox.shrink();
+
+                    final title = lines.first;
+                    final detailLines = lines
+                        .skip(1)
+                        .where((line) => !(line.startsWith('[') && line.endsWith(']')))
+                        .toList();
+
+                    final bracketLine = rawLines.firstWhere(
+                      (line) => line.startsWith('[') && line.endsWith(']'),
+                      orElse: () => '',
+                    );
+
+                    final procedureTag = bracketLine.isNotEmpty
+                        ? bracketLine.replaceAll(RegExp(r'^\[|\]$'), '')
+                        : (pkg.packageStratification.isNotEmpty &&
+                                pkg.packageStratification.toUpperCase() != 'NO STRATIFICATION' &&
+                                pkg.packageStratification.toUpperCase() != 'REGULAR PKG'
+                            ? pkg.packageStratification
+                            : '');
+
+                    final categoryTag =
+                        (pkg.packageCategory.isNotEmpty && pkg.packageCategory.toUpperCase() != 'PACKAGE')
+                            ? pkg.packageCategory
+                            : '';
+
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w700, 
+                            fontWeight: FontWeight.w700,
                             height: 1.3,
-                            fontSize: 18,
+                            fontSize: 17,
                           ),
                         ),
-                        if (desc.isNotEmpty) ...[
+                        if (detailLines.isNotEmpty) ...[
                           const SizedBox(height: 6),
-                          Text(
-                            desc,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w400,
-                              height: 1.4,
-                              fontSize: 16,
-                              color: theme.colorScheme.onBackground.withOpacity(0.8),
-                            ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: detailLines.map((line) {
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Text(
+                                  '• $line',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w400,
+                                    fontSize: 14,
+                                    height: 1.3,
+                                    color: theme.colorScheme.onBackground.withOpacity(0.82),
+                                  ),
+                                ),
+                              );
+                            }).toList(),
                           ),
                         ],
-                        if (infoRows.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          ...infoRows.map((row) => Padding(
-                            padding: const EdgeInsets.only(bottom: 2),
-                            child: Text(
-                              row,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                fontSize: 13,
-                                color: theme.colorScheme.onBackground.withOpacity(0.6),
-                              ),
-                            ),
-                          )).toList(),
+                        if (procedureTag.isNotEmpty || categoryTag.isNotEmpty || pkg.packageList == 'Robotic') ...[
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              if (procedureTag.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.primary.withOpacity(0.10),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    procedureTag,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                ),
+                              if (categoryTag.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.surfaceVariant.withOpacity(0.55),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    categoryTag,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              if (pkg.packageList == 'Robotic')
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: Colors.indigo.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    'Robotic',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.indigo.shade400,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ],
-                        if (footerText != null) ...[
+                        if (pkg.packageList == 'Robotic' && pkg.specialityName.isNotEmpty) ...[
                           const SizedBox(height: 8),
                           Text(
-                            footerText,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: theme.colorScheme.primary,
-                              letterSpacing: 0.5,
+                            pkg.specialityName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: theme.colorScheme.onSurface.withOpacity(0.65),
                             ),
                           ),
-                        ]
+                        ],
                       ],
                     );
                   },

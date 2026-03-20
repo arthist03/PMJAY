@@ -239,7 +239,8 @@ def _build_search_context(extracted_data: dict) -> dict:
 
     # Find relevant specialties
     specialties = set()
-    search_terms = [diagnosis.lower(), surgery_name.lower(), procedure_name.lower()]
+    search_terms = [diagnosis.lower(), surgery_name.lower(),
+                    procedure_name.lower()]
     search_terms.extend([str(p).lower() for p in procedures])
 
     for term in search_terms:
@@ -465,7 +466,8 @@ Relevant Specialties: {', '.join(context['relevant_specialties']) or 'Unknown'}
         rate = pkg.get("rate", 0)
         ptype = pkg.get("package_type", "regular")
         score = pkg.get("alignment_score", 0)
-        pkg_lines.append(f"- [{code}] {name} | Rate: {rate} | Type: {ptype} | Score: {score}")
+        pkg_lines.append(
+            f"- [{code}] {name} | Rate: {rate} | Type: {ptype} | Score: {score}")
 
     package_list = "\n".join(pkg_lines)
 
@@ -539,7 +541,8 @@ def intelligent_package_search(
     context = _build_search_context(extracted_data)
 
     if not context["diagnosis"] and not context["surgery_name"]:
-        empty_result["warnings"].append("No diagnosis or surgery found in extracted data")
+        empty_result["warnings"].append(
+            "No diagnosis or surgery found in extracted data")
         return empty_result
 
     logger.info(f"Smart search - Diagnosis: {context['diagnosis']}, "
@@ -596,18 +599,21 @@ def intelligent_package_search(
     candidates = scored_packages[:top_k * 3]
 
     if not candidates:
-        empty_result["warnings"].append("No matching packages found for the given diagnosis")
+        empty_result["warnings"].append(
+            "No matching packages found for the given diagnosis")
         return empty_result
 
     # ── Apply booking rules ─────────────────────────────────────────────
-    result = _apply_booking_rules_smart(candidates, context, maa_packages, robotic_packages)
+    result = _apply_booking_rules_smart(
+        candidates, context, maa_packages, robotic_packages)
 
     # ── Optional LLM refinement ─────────────────────────────────────────
     if use_llm and candidates:
         llm_selection = _call_llm_for_selection(context, candidates)
         if llm_selection:
             result["llm_reasoning"] = llm_selection.get("reasoning", "")
-            result["case_type"] = llm_selection.get("case_type", result.get("case_type", ""))
+            result["case_type"] = llm_selection.get(
+                "case_type", result.get("case_type", ""))
 
             # Apply LLM-suggested exclusions
             excluded_codes = {
@@ -674,12 +680,14 @@ def _apply_booking_rules_smart(
 
     # ── RULE 2: Stand-alone isolation ───────────────────────────────────
     if standalones:
-        best_standalone = max(standalones, key=lambda p: p.get("alignment_score", 0))
+        best_standalone = max(
+            standalones, key=lambda p: p.get("alignment_score", 0))
 
         # Find implants for this standalone
         sa_implants = []
         if "_original" in best_standalone:
-            sa_implants = _find_implant_packages(best_standalone["_original"], robotic_packages)
+            sa_implants = _find_implant_packages(
+                best_standalone["_original"], robotic_packages)
 
         # Everything else gets removed
         all_others = primary + addons + extended_los + medical
@@ -717,7 +725,8 @@ def _apply_booking_rules_smart(
         }
 
     # ── RULE 1: Surgical + medical exclusion ────────────────────────────
-    has_surgical = any(p.get("rate", 0) > 0 for p in primary) or context["is_surgical"]
+    has_surgical = any(p.get("rate", 0) >
+                       0 for p in primary) or context["is_surgical"]
 
     if has_surgical and medical:
         warnings.append(
@@ -751,7 +760,8 @@ def _apply_booking_rules_smart(
     # ── RULE 4: Auto-include implants ───────────────────────────────────
     for pkg in primary:
         if "_original" in pkg:
-            linked_implants = _find_implant_packages(pkg["_original"], robotic_packages)
+            linked_implants = _find_implant_packages(
+                pkg["_original"], robotic_packages)
             for imp in linked_implants:
                 imp_code = imp.get("PACKAGE CODE", "")
                 if not any(i.get("package_code") == imp_code for i in implants):

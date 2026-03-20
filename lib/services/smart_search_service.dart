@@ -8,6 +8,21 @@ import '../utils/dev_http_client.dart';
 class SmartSearchService extends ChangeNotifier {
   // Server URL for AI-powered search
   static const String _defaultBaseUrl = 'https://peoples-met-depend-operates.trycloudflare.com';
+  static const Set<String> _genericMedicalTerms = {
+    'surgery',
+    'surgeries',
+    'surgical',
+    'procedure',
+    'procedures',
+    'operation',
+    'operations',
+    'management',
+    'care',
+    'package',
+    'packages',
+    'treatment',
+    'treatments',
+  };
 
   bool _isSearching = false;
   SmartSearchResult? _result;
@@ -140,8 +155,10 @@ class SmartSearchService extends ChangeNotifier {
         // LOCAL SEARCH - No AI needed
         _result = await _searchLocal(query);
       } else {
-        // AI-POWERED SEARCH - Use server for Smart mode
-        _result = await _searchWithAI(query);
+        // Smart mode keeps AI recommendations, but always merges full local matches for complete package listing.
+        final aiResult = await _searchWithAI(query);
+        final localResult = await _searchLocal(query);
+        _result = _mergeSmartAndLocalResults(aiResult, localResult, query);
       }
     } catch (e) {
       debugPrint('Search error: $e');
@@ -194,24 +211,48 @@ class SmartSearchService extends ChangeNotifier {
     await loadPackages();
 
     final allPackages = [..._maaPackages, ..._roboticPackages];
-    final queryLower = query.toLowerCase();
-    final queryWords = queryLower.split(RegExp(r'\s+')).where((w) => w.length > 2).toList();
+    final queryLower = query.toLowerCase().trim();
+    final intent = _parseIntentQuery(queryLower);
+    final allTerms = intent['allTerms'] as Set<String>;
+    final primaryTerms = intent['primaryTerms'] as Set<String>;
+    final secondaryTerms = intent['secondaryTerms'] as Set<String>;
+    final primaryPhrase = intent['primaryPhrase'] as String;
 
     // Search and score packages
     List<Map<String, dynamic>> matchedPackages = allPackages.where((pkg) {
       final name = (pkg['PACKAGE NAME'] ?? pkg['Package Name'] ?? '').toString().toLowerCase();
       final code = (pkg['PACKAGE CODE'] ?? '').toString().toLowerCase();
       final speciality = (pkg['SPECIALITY'] ?? pkg['Speciality'] ?? pkg['SPECIALITY NAME'] ?? '').toString().toLowerCase();
+      final category = (pkg['PACKAGE CATEGORY'] ?? pkg['PACKAGE TYPE'] ?? '').toString().toLowerCase();
+      final implant = (pkg['IMPLANT PACKAGE'] ?? pkg['IMPLANT'] ?? '').toString().toLowerCase();
+      final stratification = (pkg['PACKAGE STRATIFICATION'] ?? pkg['STRATIFICATION PACKAGE'] ?? '').toString().toLowerCase();
+      final searchableText = '$name $code $speciality $category $implant $stratification';
 
-      return queryWords.any((word) =>
-        name.contains(word) || code.contains(word) || speciality.contains(word)
-      ) || name.contains(queryLower) || code.contains(queryLower);
+      if (queryLower.isNotEmpty && searchableText.contains(queryLower)) {
+        return true;
+      }
+
+      return _matchesSearchTerms(searchableText, allTerms);
     }).toList();
 
     // Score and sort
     matchedPackages.sort((a, b) {
-      final scoreA = _calculateScore(a, queryLower, queryWords);
-      final scoreB = _calculateScore(b, queryLower, queryWords);
+      final scoreA = _calculateScore(
+        a,
+        queryLower,
+        allTerms,
+        primaryTerms,
+        secondaryTerms,
+        primaryPhrase,
+      );
+      final scoreB = _calculateScore(
+        b,
+        queryLower,
+        allTerms,
+        primaryTerms,
+        secondaryTerms,
+        primaryPhrase,
+      );
       return scoreB.compareTo(scoreA);
     });
 
@@ -219,17 +260,221 @@ class SmartSearchService extends ChangeNotifier {
     return _buildSearchResult(matchedPackages, query);
   }
 
-  int _calculateScore(Map<String, dynamic> pkg, String query, List<String> words) {
+  int _calculateScore(
+    Map<String, dynamic> pkg,
+    String query,
+    Set<String> terms,
+    Set<String> primaryTerms,
+    Set<String> secondaryTerms,
+    String primaryPhrase,
+  ) {
     int score = 0;
     final name = (pkg['PACKAGE NAME'] ?? pkg['Package Name'] ?? '').toString().toLowerCase();
     final code = (pkg['PACKAGE CODE'] ?? '').toString().toLowerCase();
+    final speciality = (pkg['SPECIALITY'] ?? pkg['Speciality'] ?? pkg['SPECIALITY NAME'] ?? '').toString().toLowerCase();
+    final category = (pkg['PACKAGE CATEGORY'] ?? pkg['PACKAGE TYPE'] ?? '').toString().toLowerCase();
+    final searchableText = '$name $code $speciality $category';
 
-    if (code.contains(query)) score += 100;
-    if (name.contains(query)) score += 80;
-    for (final word in words) {
-      if (name.contains(word)) score += 20;
+    if (primaryPhrase.isNotEmpty && name.contains(primaryPhrase)) score += 260;
+    if (primaryPhrase.isNotEmpty && searchableText.contains(primaryPhrase)) score += 140;
+    if (query.isNotEmpty && code == query) score += 180;
+    if (query.isNotEmpty && code.contains(query)) score += 120;
+    if (query.isNotEmpty && name.contains(query)) score += 90;
+    if (query.isNotEmpty && searchableText.contains(query)) score += 50;
+
+    for (final term in terms) {
+      if (term.length < 2) continue;
+
+      final isPrimary = primaryTerms.contains(term);
+      final isSecondary = secondaryTerms.contains(term);
+      final weightBoost = isPrimary ? 2 : (isSecondary ? 1 : 0);
+
+      if (name.contains(term)) {
+        score += 28 + (12 * weightBoost);
+      } else if (speciality.contains(term) || category.contains(term)) {
+        score += 18 + (8 * weightBoost);
+      } else if (searchableText.contains(term)) {
+        score += 10 + (5 * weightBoost);
+      }
+
+      if (_hasPrefixTokenMatch(name, term)) {
+        score += 10 + (4 * weightBoost);
+      }
     }
+
     return score;
+  }
+
+  Map<String, Object> _parseIntentQuery(String queryLower) {
+    final segments = queryLower
+        .split(RegExp(r'[,;|]+'))
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    final primaryPhrase = segments.isNotEmpty ? segments.first : queryLower;
+    final secondaryPhrase = segments.length > 1 ? segments.skip(1).join(' ') : '';
+
+    final primaryTerms = _preferSpecificTerms(_expandQueryTerms(primaryPhrase));
+    final secondaryTerms = _preferSpecificTerms(_expandQueryTerms(secondaryPhrase));
+    final allTerms = <String>{...primaryTerms, ...secondaryTerms};
+    final primaryCorePhrase = _buildCorePhrase(primaryPhrase);
+
+    if (allTerms.isEmpty && queryLower.isNotEmpty) {
+      allTerms.addAll(_expandQueryTerms(queryLower));
+    }
+
+    return {
+      'primaryPhrase': primaryCorePhrase,
+      'primaryTerms': primaryTerms,
+      'secondaryTerms': secondaryTerms,
+      'allTerms': allTerms,
+    };
+  }
+
+  bool _isGenericMedicalTerm(String term) {
+    return _genericMedicalTerms.contains(term);
+  }
+
+  Set<String> _preferSpecificTerms(Set<String> terms) {
+    if (terms.isEmpty) return terms;
+
+    final specificTerms = terms.where((term) => !_isGenericMedicalTerm(term)).toSet();
+    return specificTerms.isNotEmpty ? specificTerms : terms;
+  }
+
+  String _buildCorePhrase(String phrase) {
+    final tokens = phrase
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((t) => t.isNotEmpty)
+        .toList();
+
+    if (tokens.isEmpty) return phrase;
+
+    final specificTokens = tokens.where((t) => !_isGenericMedicalTerm(t)).toList();
+    return (specificTokens.isNotEmpty ? specificTokens : tokens).join(' ').trim();
+  }
+
+  Set<String> _expandQueryTerms(String queryLower) {
+    final baseTerms = queryLower
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((t) => t.length >= 2)
+        .toSet();
+
+    final expanded = <String>{...baseTerms};
+
+    for (final term in baseTerms) {
+      if (term.endsWith('ies') && term.length > 3) {
+        expanded.add('${term.substring(0, term.length - 3)}y');
+      }
+      if (term.endsWith('es') && term.length > 3) {
+        expanded.add(term.substring(0, term.length - 2));
+      }
+      if (term.endsWith('s') && term.length > 3) {
+        expanded.add(term.substring(0, term.length - 1));
+      } else if (term.length > 2) {
+        expanded.add('${term}s');
+      }
+      if (term.endsWith('ing') && term.length > 5) {
+        expanded.add(term.substring(0, term.length - 3));
+      }
+      if (term.endsWith('ed') && term.length > 4) {
+        expanded.add(term.substring(0, term.length - 2));
+      }
+    }
+
+    return expanded;
+  }
+
+  bool _matchesSearchTerms(String searchableText, Set<String> terms) {
+    if (terms.isEmpty) return false;
+
+    final tokens = searchableText
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((t) => t.length >= 2)
+        .toList();
+
+    for (final term in terms) {
+      if (searchableText.contains(term)) {
+        return true;
+      }
+
+      for (final token in tokens) {
+        if (term.length >= 3 && token.length >= 3) {
+          if (token.startsWith(term) || term.startsWith(token)) {
+            return true;
+          }
+        }
+      }
+    }
+
+    return false;
+  }
+
+  bool _hasPrefixTokenMatch(String searchableText, String term) {
+    if (term.length < 3) return false;
+
+    final tokens = searchableText
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((t) => t.length >= 3);
+
+    for (final token in tokens) {
+      if (token.startsWith(term) || term.startsWith(token)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  SmartSearchResult _mergeSmartAndLocalResults(
+    SmartSearchResult? aiResult,
+    SmartSearchResult? localResult,
+    String query,
+  ) {
+    if (aiResult == null) {
+      return localResult ??
+          SmartSearchResult(
+            doctorReasoning: 'No packages found for "$query". Try different keywords.',
+            rawPackages: const [],
+          );
+    }
+
+    if (localResult == null || localResult.rawPackages.isEmpty) {
+      return aiResult;
+    }
+
+    final mergedRaw = _mergeRawPackages(aiResult.rawPackages, localResult.rawPackages);
+
+    return SmartSearchResult(
+      mainPackage: aiResult.mainPackage ?? localResult.mainPackage,
+      autoImplant: aiResult.autoImplant ?? localResult.autoImplant,
+      suggestedAddons: aiResult.suggestedAddons.isNotEmpty
+          ? aiResult.suggestedAddons
+          : localResult.suggestedAddons,
+      blockedRules: aiResult.blockedRules,
+      doctorReasoning: aiResult.doctorReasoning.isNotEmpty
+          ? aiResult.doctorReasoning
+          : localResult.doctorReasoning,
+      rawPackages: mergedRaw,
+      approvalLikelihood: aiResult.approvalLikelihood.isNotEmpty
+          ? aiResult.approvalLikelihood
+          : localResult.approvalLikelihood,
+    );
+  }
+
+  List<RawPackage> _mergeRawPackages(List<RawPackage> primary, List<RawPackage> secondary) {
+    final byCode = <String, RawPackage>{};
+
+    for (final item in primary) {
+      byCode[item.code] = item;
+    }
+
+    for (final item in secondary) {
+      byCode.putIfAbsent(item.code, () => item);
+    }
+
+    return byCode.values.toList();
   }
 
   /// Helper to identify package type based on name and rate

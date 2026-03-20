@@ -301,7 +301,7 @@ SURGICAL_SUFFIXES: Set[str] = {
     "pexy",     # fixation (orchiopexy, nephropexy)
     "ostomy",   # creating opening (colostomy, tracheostomy)
     "rrhaphy",  # suturing (herniorrhaphy)
-    "centesis", # puncture (thoracentesis, paracentesis)
+    "centesis",  # puncture (thoracentesis, paracentesis)
     "scopy",    # visualization (laparoscopy, endoscopy) - may be diagnostic
 }
 
@@ -350,10 +350,286 @@ EXTENDED_LOS_TRIGGERS: Set[str] = {
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# HELPER FUNCTIONS
+# CLINICAL PATHWAYS - Doctor-like reasoning for symptoms → diagnosis → treatment
 # ══════════════════════════════════════════════════════════════════════════════
 
-def get_specialties_for_term(term: str) -> List[str]:
+CLINICAL_PATHWAYS: Dict[str, Dict] = {
+    # ── Cardiac Symptoms ─────────────────────────────────────────────────
+    "chest pain": {
+        "specialty": "Cardiology",
+        "initial_workup": ["ECG", "Cardiac markers", "2D Echo"],
+        "diagnosis_packages": ["Coronary Angiography"],
+        "treatment_pathway": {
+            "if_mi_confirmed": ["Systemic Thrombolysis (for MI)", "PTCA"],
+            "if_blockage_found": ["PTCA", "CABG"],
+            "if_heart_failure": ["Congestive heart failure"],
+            "if_stable_angina": ["Medical management", "PTCA if severe"],
+        },
+        "package_codes": {
+            # Coronary Angiography
+            "diagnosis": ["1831-MC023A", "2831-MC023A"],
+            "thrombolysis": ["1831-MC020A"],  # Systemic Thrombolysis
+            "ptca": ["2831-MC026A"],  # PTCA/Angioplasty
+            "cabg": ["2832-SV018A"],  # Bypass surgery
+            "heart_failure": ["1831-MG038A"],  # CHF
+        },
+        "doctor_reasoning": "For chest pain, first confirm diagnosis via Coronary Angiography. If MI → Thrombolysis/PTCA. If blockages → PTCA (1-2 vessels) or CABG (multiple vessels)."
+    },
+
+    "heart attack": {
+        "specialty": "Cardiology",
+        "synonyms": ["mi", "myocardial infarction", "stemi", "nstemi"],
+        "emergency": True,
+        "treatment_pathway": {
+            "primary": ["Systemic Thrombolysis (for MI)", "Primary PTCA"],
+            "post_thrombolysis": ["Coronary Angiography", "PTCA if needed"],
+            "if_multiple_blockages": ["CABG"],
+        },
+        "package_codes": {
+            "thrombolysis": ["1831-MC020A"],
+            "ptca": ["2831-MC026A"],
+            "angiography": ["1831-MC023A"],
+            "cabg": ["2832-SV018A"],
+        },
+        "doctor_reasoning": "Heart attack requires immediate action. STEMI → Primary PTCA or Thrombolysis. NSTEMI → Stabilize then Angiography. Multiple vessel disease → CABG."
+    },
+
+    "breathlessness": {
+        "specialty": ["Cardiology", "Pulmonology"],
+        "differential": ["Heart failure", "Pulmonary disease", "Anemia"],
+        "initial_workup": ["2D Echo", "Chest X-ray", "Pulmonary function test"],
+        "treatment_pathway": {
+            "if_cardiac": ["Congestive heart failure", "Valve surgery if needed"],
+            "if_pulmonary": ["Medical management", "Thoracoscopy if needed"],
+        },
+        "package_codes": {
+            "heart_failure": ["1831-MG038A"],
+            "valve_surgery": ["2832-SV004A"],
+        },
+        "doctor_reasoning": "Breathlessness needs cardiac vs pulmonary differentiation. Cardiac → CHF management or valve surgery. Pulmonary → Medical or surgical based on cause."
+    },
+
+    # ── Abdominal Pain Pathways ─────────────────────────────────────────
+    "abdominal pain": {
+        "specialty": ["General Surgery", "Gastroenterology"],
+        "differential": ["Appendicitis", "Cholecystitis", "Pancreatitis", "Intestinal obstruction"],
+        "location_based": {
+            "right_lower": ["Appendicitis", "Appendectomy"],
+            "right_upper": ["Cholecystitis", "Cholecystectomy"],
+            "epigastric": ["Pancreatitis", "Peptic ulcer"],
+            "generalized": ["Intestinal obstruction", "Peritonitis"],
+        },
+        "doctor_reasoning": "Abdominal pain location guides diagnosis. RLQ → Appendicitis. RUQ → Gallbladder. Epigastric → Pancreas/Stomach."
+    },
+
+    "appendicitis": {
+        "specialty": "General Surgery",
+        "synonyms": ["appendix pain", "appendix"],
+        "treatment": ["Appendectomy - Laparoscopic", "Appendectomy - Open"],
+        "package_codes": {
+            "lap": ["1851-SV001A"],
+            "open": ["1851-SV001B"],
+        },
+        "doctor_reasoning": "Appendicitis requires appendectomy. Laparoscopic preferred if available and patient stable."
+    },
+
+    "gallstone": {
+        "specialty": "General Surgery",
+        "synonyms": ["cholecystitis", "cholelithiasis", "gallbladder stone", "biliary colic"],
+        "treatment": ["Cholecystectomy - Laparoscopic", "Cholecystectomy - Open"],
+        "package_codes": {
+            "lap": ["1851-SV002A"],
+            "open": ["1851-SV002B"],
+        },
+        "doctor_reasoning": "Gallstones with symptoms require cholecystectomy. Laparoscopic is gold standard."
+    },
+
+    # ── Orthopedic Pathways ─────────────────────────────────────────────
+    "fracture": {
+        "specialty": "Orthopaedics",
+        "treatment_by_type": {
+            "simple": ["Closed reduction", "POP cast"],
+            "compound": ["Open reduction", "Internal fixation (ORIF)"],
+            "joint_involved": ["Arthroplasty may be needed"],
+        },
+        "implant_needed": True,
+        "doctor_reasoning": "Fracture treatment depends on type and location. Simple → Conservative. Displaced/Compound → ORIF with implant."
+    },
+
+    "knee pain": {
+        "specialty": "Orthopaedics",
+        "differential": ["Osteoarthritis", "Ligament injury", "Meniscus tear"],
+        "treatment_pathway": {
+            "if_arthritis": ["Medical management", "Total Knee Replacement if severe"],
+            "if_ligament": ["ACL reconstruction", "MCL repair"],
+            "if_meniscus": ["Arthroscopic meniscectomy"],
+        },
+        "doctor_reasoning": "Knee pain in elderly → likely OA → TKR if severe. Young patient with injury → likely ligament/meniscus → Arthroscopy."
+    },
+
+    "hip pain": {
+        "specialty": "Orthopaedics",
+        "differential": ["Osteoarthritis", "Fracture neck femur", "AVN"],
+        "treatment_pathway": {
+            "if_fracture": ["Hemiarthroplasty", "Total Hip Replacement"],
+            "if_arthritis": ["Total Hip Replacement"],
+        },
+        "doctor_reasoning": "Hip pain in elderly with history of fall → likely fracture → THR/Hemiarthroplasty. Chronic pain → OA → THR."
+    },
+
+    # ── Eye Pathways ────────────────────────────────────────────────────
+    "vision loss": {
+        "specialty": "Ophthalmology",
+        "differential": ["Cataract", "Glaucoma", "Retinal detachment", "Diabetic retinopathy"],
+        "treatment_pathway": {
+            "if_cataract": ["Phacoemulsification with IOL"],
+            "if_glaucoma": ["Trabeculectomy", "Medical management"],
+            "if_retinal": ["Vitrectomy", "Laser treatment"],
+        },
+        "doctor_reasoning": "Gradual vision loss in elderly → likely cataract → Phaco with IOL. Sudden loss → Emergency - retinal issue or glaucoma."
+    },
+
+    "cataract": {
+        "specialty": "Ophthalmology",
+        "treatment": ["Phacoemulsification with IOL", "SICS with IOL"],
+        "implant_needed": True,
+        "package_codes": {
+            "phaco": ["1842-SV001A"],
+            "sics": ["1842-SV001B"],
+        },
+        "doctor_reasoning": "Cataract surgery: Phaco is gold standard. SICS for hard cataracts. Always includes IOL implant."
+    },
+
+    # ── Urology Pathways ────────────────────────────────────────────────
+    "kidney stone": {
+        "specialty": "Urology",
+        "synonyms": ["renal calculus", "ureteric stone", "urolithiasis"],
+        "treatment_by_size": {
+            "small_<5mm": ["Medical expulsive therapy"],
+            "medium_5-10mm": ["URSL", "ESWL"],
+            "large_>10mm": ["PCNL", "Open surgery if very large"],
+        },
+        "package_codes": {
+            "ursl": ["1877-SV003A"],
+            "pcnl": ["1877-SV004A"],
+            "eswl": ["1877-SV002A"],
+        },
+        "doctor_reasoning": "Stone size determines treatment. <5mm → Medical. 5-10mm → URSL. >10mm or staghorn → PCNL."
+    },
+
+    # ── OBG Pathways ────────────────────────────────────────────────────
+    "pregnancy delivery": {
+        "specialty": "Obstetrics and Gynaecology",
+        "options": ["Normal vaginal delivery", "Cesarean section"],
+        "indications_for_cs": ["Previous CS", "Fetal distress", "CPD", "Malpresentation"],
+        "package_codes": {
+            "nvd": ["1872-OB001A"],
+            "lscs": ["1872-SV001A"],
+        },
+        "doctor_reasoning": "Delivery mode based on obstetric factors. Previous CS, CPD, fetal distress → LSCS. Otherwise → NVD."
+    },
+
+    "fibroid": {
+        "specialty": "Obstetrics and Gynaecology",
+        "synonyms": ["uterine fibroid", "myoma", "leiomyoma"],
+        "treatment_pathway": {
+            "if_symptomatic": ["Myomectomy", "Hysterectomy"],
+            "if_fertility_desired": ["Myomectomy"],
+            "if_completed_family": ["Hysterectomy"],
+        },
+        "doctor_reasoning": "Fibroid treatment depends on symptoms and fertility plans. Young patient → Myomectomy. Completed family → Hysterectomy."
+    },
+}
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# SYMPTOM TO PACKAGE DIRECT MAPPING
+# ══════════════════════════════════════════════════════════════════════════════
+
+SYMPTOM_PACKAGE_MAPPING: Dict[str, List[Dict]] = {
+    "chest pain": [
+        {"code": "1831-MC023A", "name": "Coronary Angiography",
+            "reason": "First step: Diagnose cause of chest pain", "priority": 1},
+        {"code": "2831-MC026A",
+            "name": "PTCA (Angioplasty)", "reason": "If blockage found on angiography", "priority": 2},
+        {"code": "1831-MC020A", "name": "Systemic Thrombolysis",
+            "reason": "If acute MI confirmed", "priority": 2},
+        {"code": "2832-SV018A", "name": "CABG",
+            "reason": "If multiple vessel disease or left main disease", "priority": 3},
+        {"code": "1831-MG038A", "name": "Congestive Heart Failure",
+            "reason": "If heart failure is the cause", "priority": 2},
+    ],
+    "heart attack": [
+        {"code": "1831-MC020A",
+            "name": "Systemic Thrombolysis (for MI)", "reason": "Emergency: Dissolve clot if within window", "priority": 1},
+        {"code": "2831-MC026A",
+            "name": "PTCA (Primary Angioplasty)", "reason": "Primary PCI for STEMI", "priority": 1},
+        {"code": "1831-MC023A", "name": "Coronary Angiography",
+            "reason": "Assess coronary anatomy post-MI", "priority": 2},
+        {"code": "2832-SV018A", "name": "CABG",
+            "reason": "If triple vessel disease", "priority": 3},
+    ],
+    "breathlessness": [
+        {"code": "1831-MG038A", "name": "Congestive Heart Failure",
+            "reason": "If cardiac cause confirmed", "priority": 1},
+        {"code": "1831-MC023A", "name": "Coronary Angiography",
+            "reason": "To rule out ischemic cause", "priority": 2},
+    ],
+    "stomach pain": [
+        {"code": "1851-SV001A", "name": "Appendectomy - Lap",
+            "reason": "If right lower quadrant pain (appendicitis)", "priority": 1},
+        {"code": "1851-SV002A", "name": "Cholecystectomy - Lap",
+            "reason": "If right upper quadrant pain (gallstones)", "priority": 1},
+    ],
+    "eye problem": [
+        {"code": "1842-SV001A", "name": "Cataract Surgery - Phaco",
+            "reason": "If gradual vision loss with lens opacity", "priority": 1},
+    ],
+    "difficulty urinating": [
+        {"code": "1877-SV005A", "name": "TURP",
+            "reason": "For benign prostatic hyperplasia", "priority": 1},
+    ],
+    "blood in urine": [
+        {"code": "1877-SV003A", "name": "Cystoscopy",
+            "reason": "To evaluate source of hematuria", "priority": 1},
+    ],
+}
+
+
+def get_clinical_pathway(symptom: str) -> Dict:
+    """Get clinical pathway for a symptom or condition."""
+    symptom_lower = symptom.lower().strip()
+
+    # Direct match
+    if symptom_lower in CLINICAL_PATHWAYS:
+        return CLINICAL_PATHWAYS[symptom_lower]
+
+    # Check synonyms in pathways
+    for condition, pathway in CLINICAL_PATHWAYS.items():
+        if "synonyms" in pathway:
+            if symptom_lower in [s.lower() for s in pathway["synonyms"]]:
+                return pathway
+        if symptom_lower in condition or condition in symptom_lower:
+            return pathway
+
+    return {}
+
+
+def get_packages_for_symptom(symptom: str) -> List[Dict]:
+    """Get recommended packages for a symptom with doctor reasoning."""
+    symptom_lower = symptom.lower().strip()
+
+    # Direct match
+    if symptom_lower in SYMPTOM_PACKAGE_MAPPING:
+        return SYMPTOM_PACKAGE_MAPPING[symptom_lower]
+
+    # Partial match
+    for key, packages in SYMPTOM_PACKAGE_MAPPING.items():
+        if key in symptom_lower or symptom_lower in key:
+            return packages
+
+    return []
+
     """Get relevant specialties for a medical term."""
     term_lower = term.lower()
     specialties = set()
@@ -507,7 +783,8 @@ def get_related_packages_hint(
 
     # Add warnings for ambiguous cases
     if is_surgical_term(diagnosis) and is_medical_management_term(diagnosis):
-        warnings.append("Case has both surgical and medical indicators - verify case type")
+        warnings.append(
+            "Case has both surgical and medical indicators - verify case type")
 
     return {
         "search_terms": list(set(search_terms)),

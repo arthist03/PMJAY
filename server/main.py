@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import base64
 import gc
+import json
 import logging
 import os
 import time
@@ -26,10 +27,16 @@ from fastapi.security.api_key import APIKeyHeader
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel
-import json
-import asyncio
+import uvicorn
 
-from config.settings import MAX_UPLOAD_MB, SERVER_HOST, SERVER_PORT, LOG_LEVEL, GROQ_API_KEY, API_AUTH_TOKEN
+from config.settings import (
+    MAX_UPLOAD_MB,
+    SERVER_HOST,
+    SERVER_PORT,
+    LOG_LEVEL,
+    GROQ_API_KEY,
+    API_AUTH_TOKEN,
+)
 
 # ── Logging ────────────────────────────────────────────────────────────
 logging.basicConfig(
@@ -136,7 +143,7 @@ class SmartSearchRequest(BaseModel):
     symptoms: list[str] = []
     patient_age: int = 0
     patient_gender: str = ""
-    limit: int = 10
+    limit: int = 50  # Default to 50 to show all matching packages
 
 
 class PackageResultModel(BaseModel):
@@ -588,10 +595,33 @@ def _load_packages_cache():
 
 
 def _search_packages_basic(query: str, limit: int = 50) -> list[dict]:
-    """Basic keyword search to pre-filter packages."""
+    """Basic keyword search to pre-filter packages with medical synonym expansion."""
     _load_packages_cache()
     query_lower = query.lower()
     terms = query_lower.split()
+
+    # Expand search terms with medical synonyms and related terms
+    expanded_terms = set(terms)
+    SYMPTOM_EXPANSIONS = {
+        "chest pain": ["coronary", "angiography", "cardiac", "heart", "ptca", "cabg", "thrombolysis", "mi"],
+        "heart attack": ["mi", "myocardial", "thrombolysis", "ptca", "coronary", "stemi", "nstemi", "cabg"],
+        "breathlessness": ["heart failure", "cardiac", "pulmonary", "respiratory", "chf"],
+        "stomach pain": ["appendix", "gallbladder", "cholecyst", "pancreat", "intestin"],
+        "abdominal pain": ["appendix", "gallbladder", "cholecyst", "pancreat", "intestin", "hernia"],
+        "eye": ["cataract", "glaucoma", "retina", "phaco", "iol"],
+        "knee": ["arthroplasty", "tkr", "replacement", "arthroscopy", "ligament"],
+        "hip": ["arthroplasty", "thr", "replacement", "hemiarthroplasty", "fracture"],
+        "kidney stone": ["urolithiasis", "pcnl", "ursl", "lithotripsy", "renal"],
+        "fracture": ["orif", "fixation", "plate", "nail", "reduction"],
+        "burn": ["burns", "graft", "debridement", "dressing", "skin", "eschar", "tbsa"],
+        "gastric": ["gastric", "gastrectomy", "gastrojejunostomy", "ulcer", "stomach"],
+        "blood": ["transfusion", "blood", "component", "packed", "ffp", "platelet"],
+    }
+
+    for symptom, related in SYMPTOM_EXPANSIONS.items():
+        if symptom in query_lower or any(t in symptom for t in terms):
+            expanded_terms.update(related)
+
     all_packages = _packages_cache + _robotic_cache
     scored = []
 
@@ -601,13 +631,24 @@ def _search_packages_basic(query: str, limit: int = 50) -> list[dict]:
         spec = str(pkg.get("SPECIALITY", pkg.get("Speciality", ""))).lower()
 
         score = 0
+        # Score original terms higher
         for term in terms:
             if term in code:
-                score += 10
+                score += 15
             if term in name:
-                score += 5
+                score += 10
             if term in spec:
-                score += 3
+                score += 5
+
+        # Score expanded terms
+        for term in expanded_terms:
+            if term not in terms:  # Don't double count
+                if term in code:
+                    score += 8
+                if term in name:
+                    score += 5
+                if term in spec:
+                    score += 3
 
         if score > 0:
             scored.append((score, pkg))
@@ -723,24 +764,60 @@ APPROVAL CRITERIA:
 
     if mode == "smart":
         mode_text = """
-MODE: MAA YOJANA SMART PACKAGE SELECTOR (Dr. Arth's Expert Analysis)
+MODE: MAA YOJANA SMART PACKAGE SELECTOR (Dr. Arth - Clinical Expert)
 
-YOUR ROLE: You are Dr. Arth, an experienced MAA Yojana/PMJAY package consultant.
-You help hospitals and patients find the CORRECT package for their medical condition.
+YOUR ROLE: You are Dr. Arth, a senior consultant with 15+ years experience in PMJAY/Ayushman Bharat.
+You THINK LIKE A DOCTOR - understanding symptoms, diagnosis pathways, and treatment options.
 
-ANALYSIS WORKFLOW:
-1. UNDERSTAND THE CASE: What is the disease/condition? What procedure is needed?
-2. FIND EXACT MATCH: Search for the package that EXACTLY covers this procedure
-3. CHECK IMPLANTS: Does this procedure require any implants? Add implant code.
-4. ADD ELIGIBLE ADD-ONS: ICU, anesthesia, extended stay - ONLY if medically needed
-5. VALIDATE RULES: Ensure no rule violations (surgical+medical, stand-alone, etc.)
-6. PROVIDE VERDICT: Will this likely be APPROVED or REJECTED?
+═══════════════════════════════════════════════════════════════
+CLINICAL REASONING PATHWAYS (Think step-by-step like a doctor):
+═══════════════════════════════════════════════════════════════
 
-IMPORTANT:
-- Be VERY STRICT - return only 1-3 packages maximum
-- If the query is vague (e.g., "heart problem"), ask for specific procedure in doctor_summary
-- If NO exact package matches, clearly state "NO MATCHING PACKAGE FOUND"
-- Always explain WHY you selected this package"""
+🫀 CHEST PAIN / CARDIAC SYMPTOMS:
+   Step 1: Coronary Angiography (diagnosis) - ALWAYS FIRST for chest pain
+   Step 2: If MI/Heart Attack confirmed → Thrombolysis OR Primary PTCA
+   Step 3: If blockages found:
+           - 1-2 vessels → PTCA (Angioplasty) with stent
+           - 3 vessels or Left Main → CABG (Bypass surgery)
+   Step 4: If Heart Failure → CHF management package
+
+🫁 BREATHLESSNESS:
+   - If cardiac cause → Heart Failure package
+   - If pulmonary → Pulmonology packages
+   - May need valve surgery if valvular disease
+
+🤕 ABDOMINAL PAIN (by location):
+   - Right Lower Quadrant → Appendicitis → Appendectomy
+   - Right Upper Quadrant → Gallstones → Cholecystectomy
+   - Epigastric → Pancreatitis or Peptic ulcer
+   - Generalized → Obstruction or Peritonitis
+
+🦴 ORTHOPEDIC:
+   - Fracture → ORIF with implant (plates/screws)
+   - Knee OA in elderly → Total Knee Replacement
+   - Hip fracture/OA → Total Hip Replacement or Hemiarthroplasty
+
+👁️ EYE:
+   - Gradual vision loss + lens opacity → Cataract surgery (Phaco + IOL)
+   - Pressure/field loss → Glaucoma surgery
+
+═══════════════════════════════════════════════════════════════
+YOUR ANALYSIS WORKFLOW:
+═══════════════════════════════════════════════════════════════
+
+1. 🔍 IDENTIFY: What symptom/condition is presented?
+2. 🧠 DIAGNOSE: What's the likely diagnosis? What workup is needed?
+3. 💊 TREAT: What's the standard treatment pathway?
+4. 📦 PACKAGE: Find the EXACT MAA Yojana package for this treatment
+5. 🔗 ADDONS: Does it need implants? ICU? Extended stay?
+6. ✅ VALIDATE: Check business rules - no violations
+
+RESPONSE REQUIREMENTS:
+- ALWAYS provide a main_package_code - NEVER return null or "not specified"
+- If symptom is vague, suggest the DIAGNOSTIC package first
+- Explain the clinical reasoning in doctor_summary
+- For chest pain → ALWAYS suggest Coronary Angiography first
+- For heart attack → Thrombolysis or PTCA as primary"""
     elif mode == "procedure":
         mode_text = """
 MODE: PROCEDURE SEARCH
@@ -804,11 +881,51 @@ async def smart_search(request: SmartSearchRequest):
             raw_packages=[]
         )
 
-    relevant_packages = _search_packages_basic(combined_query, limit=30)
+    # Parse comma-separated query: first = main package, rest = add-ons
+    main_search_term = combined_query
+    addon_search_terms = []
+    if "," in combined_query:
+        parts = [p.strip() for p in combined_query.split(",") if p.strip()]
+        if parts:
+            main_search_term = parts[0]
+            addon_search_terms = parts[1:] if len(parts) > 1 else []
+
+    # Get clinical pathway hints
+    clinical_hint = ""
+    try:
+        from tools.medical_knowledge import get_clinical_pathway, get_packages_for_symptom
+        pathway = get_clinical_pathway(main_search_term)
+        if pathway:
+            clinical_hint = f"\n\nCLINICAL PATHWAY HINT:\n{pathway.get('doctor_reasoning', '')}"
+        symptom_packages = get_packages_for_symptom(main_search_term)
+        if symptom_packages:
+            clinical_hint += "\n\nRECOMMENDED PACKAGES FOR THIS SYMPTOM:"
+            for pkg in symptom_packages[:3]:
+                clinical_hint += f"\n- {pkg['code']}: {pkg['name']} ({pkg['reason']})"
+    except Exception as e:
+        logger.warning(f"Could not get clinical pathway: {e}")
+
+    # Search for main packages with higher limit
+    relevant_packages = _search_packages_basic(main_search_term, limit=request.limit)
+
+    # Also search for add-on packages if specified
+    addon_packages = []
+    for addon_term in addon_search_terms:
+        addon_results = _search_packages_basic(addon_term, limit=20)
+        addon_packages.extend(addon_results)
+
+    # Combine but keep main packages first
+    all_relevant_packages = relevant_packages.copy()
+    seen_codes = {pkg.get("PACKAGE CODE", "") for pkg in relevant_packages}
+    for pkg in addon_packages:
+        code = pkg.get("PACKAGE CODE", "")
+        if code not in seen_codes:
+            all_relevant_packages.append(pkg)
+            seen_codes.add(code)
 
     if not relevant_packages:
         return SmartSearchResponse(
-            doctor_reasoning=f"No packages found matching '{combined_query}'. Please try different keywords or check spelling.",
+            doctor_reasoning=f"No packages found matching '{main_search_term}'. Please try different keywords or check spelling.",
             raw_packages=[]
         )
 
@@ -822,24 +939,34 @@ async def smart_search(request: SmartSearchRequest):
 
         client = Groq(api_key=GROQ_API_KEY)
         packages_context = _format_packages_for_ai(
-            relevant_packages[:15])  # Limit context
+            all_relevant_packages[:25])  # Increase context for AI
 
         symptoms_str = ', '.join(
             request.symptoms) if request.symptoms else 'None specified'
 
-        # Build detailed user prompt
+        # Indicate main vs addon terms to AI
+        addon_hint = ""
+        if addon_search_terms:
+            addon_hint = f"\n- Add-on procedures requested: {', '.join(addon_search_terms)}"
+
+        # Build detailed user prompt with clinical pathway
         user_prompt = f"""PATIENT CASE:
+- Main Procedure Search: {main_search_term}
 - Search Query: {request.query or 'Not specified'}
 - Procedure Needed: {request.procedure or 'Not specified'}
 - Disease/Condition: {request.disease or 'Not specified'}
 - Symptoms: {symptoms_str}
 - Patient Age: {request.patient_age if request.patient_age > 0 else 'Not specified'}
-- Patient Gender: {request.patient_gender or 'Not specified'}
+- Patient Gender: {request.patient_gender or 'Not specified'}{addon_hint}
+{clinical_hint}
 
 AVAILABLE PACKAGES (select ONLY from these):
 {packages_context}
 
 TASK: As Dr. Arth, select the BEST matching package(s) for MAA Yojana approval.
+Think like a doctor: What is the diagnosis? What treatment is needed? Which package covers that treatment?
+IMPORTANT: You MUST return a main_package_code - do NOT return null or empty.
+The FIRST search term "{main_search_term}" is the MAIN package. Any additional comma-separated terms are ADD-ONS.
 Return ONLY packages that will likely be APPROVED for this specific case."""
 
         response = client.chat.completions.create(
@@ -858,7 +985,8 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
 
         # Build result with ONLY AI-selected packages + validation
         selected_codes = set()
-        validation_errors = list(ai_result.get("blocked_rules", []))  # Start with AI-detected violations
+        # Start with AI-detected violations
+        validation_errors = list(ai_result.get("blocked_rules", []))
         result = SmartSearchResponse(
             doctor_reasoning=ai_result.get("doctor_summary", ""),
             blocked_rules=[],  # Will be populated with validated rules
@@ -875,19 +1003,23 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
             selected_codes.add(main_code)
             for pkg in relevant_packages:
                 if pkg.get("PACKAGE CODE", "") == main_code:
-                    pkg_name = pkg.get("PACKAGE NAME", pkg.get("Package Name", ""))
+                    pkg_name = pkg.get(
+                        "PACKAGE NAME", pkg.get("Package Name", ""))
                     pkg_rate = float(pkg.get("RATE", pkg.get("Rate", 0)))
                     pkg_implant = pkg.get("IMPLANT PACKAGE", "")
 
-                    main_pkg_type = _identify_package_type(pkg_name, pkg_rate, pkg_implant)
+                    main_pkg_type = _identify_package_type(
+                        pkg_name, pkg_rate, pkg_implant)
                     main_pkg_data = pkg
 
                     result.main_package = PackageResultModel(
                         package_code=main_code,
                         package_name=pkg_name,
                         rate=pkg_rate,
-                        speciality=pkg.get("SPECIALITY", pkg.get("Speciality", "")),
-                        category=pkg.get("PACKAGE CATEGORY", pkg.get("PACKAGE TYPE", "")),
+                        speciality=pkg.get(
+                            "SPECIALITY", pkg.get("Speciality", "")),
+                        category=pkg.get("PACKAGE CATEGORY",
+                                         pkg.get("PACKAGE TYPE", "")),
                         is_main=True,
                         medical_reason=ai_result.get("main_package_reason", "")
                     )
@@ -899,14 +1031,17 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
             selected_codes.add(implant_code)
             for pkg in _packages_cache + _robotic_cache:
                 if pkg.get("PACKAGE CODE", "") == implant_code:
-                    pkg_name = pkg.get("PACKAGE NAME", pkg.get("Package Name", ""))
+                    pkg_name = pkg.get(
+                        "PACKAGE NAME", pkg.get("Package Name", ""))
                     pkg_rate = float(pkg.get("RATE", pkg.get("Rate", 0)))
                     pkg_implant = pkg.get("IMPLANT PACKAGE", "")
 
                     # Validate if main package exists
                     if main_pkg_type:
-                        implant_type = _identify_package_type(pkg_name, pkg_rate, pkg_implant)
-                        validation_error = _validate_package_combination(main_pkg_type, implant_type, implant_code)
+                        implant_type = _identify_package_type(
+                            pkg_name, pkg_rate, pkg_implant)
+                        validation_error = _validate_package_combination(
+                            main_pkg_type, implant_type, implant_code)
                         if validation_error:
                             validation_errors.append(validation_error)
                             break  # Skip this implant
@@ -915,8 +1050,10 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
                         package_code=implant_code,
                         package_name=pkg_name,
                         rate=pkg_rate,
-                        speciality=pkg.get("SPECIALITY", pkg.get("Speciality", "")),
-                        category=pkg.get("PACKAGE CATEGORY", pkg.get("PACKAGE TYPE", "")),
+                        speciality=pkg.get(
+                            "SPECIALITY", pkg.get("Speciality", "")),
+                        category=pkg.get("PACKAGE CATEGORY",
+                                         pkg.get("PACKAGE TYPE", "")),
                         is_implant=True,
                         medical_reason="Rule 4: Auto-suggested implant"
                     )
@@ -928,12 +1065,15 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
             if addon_code and main_pkg_type:
                 for pkg in _packages_cache + _robotic_cache:
                     if pkg.get("PACKAGE CODE", "") == addon_code:
-                        pkg_name = pkg.get("PACKAGE NAME", pkg.get("Package Name", ""))
+                        pkg_name = pkg.get(
+                            "PACKAGE NAME", pkg.get("Package Name", ""))
                         pkg_rate = float(pkg.get("RATE", pkg.get("Rate", 0)))
                         pkg_implant = pkg.get("IMPLANT PACKAGE", "")
 
-                        addon_type = _identify_package_type(pkg_name, pkg_rate, pkg_implant)
-                        validation_error = _validate_package_combination(main_pkg_type, addon_type, addon_code)
+                        addon_type = _identify_package_type(
+                            pkg_name, pkg_rate, pkg_implant)
+                        validation_error = _validate_package_combination(
+                            main_pkg_type, addon_type, addon_code)
 
                         if validation_error:
                             validation_errors.append(validation_error)
@@ -949,8 +1089,10 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
                                 package_code=addon_code,
                                 package_name=pkg_name,
                                 rate=pkg_rate,
-                                speciality=pkg.get("SPECIALITY", pkg.get("Speciality", "")),
-                                category=pkg.get("PACKAGE CATEGORY", pkg.get("PACKAGE TYPE", "")),
+                                speciality=pkg.get(
+                                    "SPECIALITY", pkg.get("Speciality", "")),
+                                category=pkg.get(
+                                    "PACKAGE CATEGORY", pkg.get("PACKAGE TYPE", "")),
                                 is_addon=True,
                                 medical_reason=addon_reason
                             ))
@@ -961,15 +1103,29 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
             if alt_code and alt_code not in selected_codes:
                 selected_codes.add(alt_code)
 
-        # Populate raw_packages with ONLY selected codes
-        for pkg in relevant_packages:
+        # Populate raw_packages with ALL matching packages (AI-selected first)
+        # First add AI-selected packages
+        for pkg in all_relevant_packages:
             code = pkg.get("PACKAGE CODE", "")
             if code in selected_codes:
                 result.raw_packages.append({
                     "code": code,
                     "name": pkg.get("PACKAGE NAME", pkg.get("Package Name", "")),
                     "rate": pkg.get("RATE", pkg.get("Rate", 0)),
-                    "speciality": pkg.get("SPECIALITY", pkg.get("Speciality", ""))
+                    "speciality": pkg.get("SPECIALITY", pkg.get("Speciality", "")),
+                    "ai_selected": True
+                })
+
+        # Then add remaining packages (not AI-selected)
+        for pkg in all_relevant_packages:
+            code = pkg.get("PACKAGE CODE", "")
+            if code not in selected_codes:
+                result.raw_packages.append({
+                    "code": code,
+                    "name": pkg.get("PACKAGE NAME", pkg.get("Package Name", "")),
+                    "rate": pkg.get("RATE", pkg.get("Rate", 0)),
+                    "speciality": pkg.get("SPECIALITY", pkg.get("Speciality", "")),
+                    "ai_selected": False
                 })
 
         # Set blocked rules and adjust approval likelihood if violations found
@@ -978,27 +1134,28 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
             if result.approval_likelihood not in ["REJECTED", "LOW"]:
                 result.approval_likelihood = "LOW"
             # Append validation summary to doctor reasoning
-            result.doctor_reasoning += f"\n\n⚠️ RULE VIOLATIONS DETECTED:\n" + "\n".join(f"• {err}" for err in validation_errors[:5])
+            result.doctor_reasoning += f"\n\n⚠️ RULE VIOLATIONS DETECTED:\n" + \
+                "\n".join(f"• {err}" for err in validation_errors[:5])
 
         logger.info(
-            f"Smart search completed: '{combined_query}' -> {len(selected_codes)} packages selected, {len(validation_errors)} violations")
+            f"Smart search completed: '{main_search_term}' -> {len(selected_codes)} packages selected, {len(validation_errors)} violations")
         return result
 
     except Exception as e:
         logger.warning(f"AI search failed, falling back to basic search: {e}")
-        # Fallback: return top 5 keyword matches only
+        # Fallback: return ALL keyword matches
         return SmartSearchResponse(
-            doctor_reasoning=f"AI analysis unavailable. Showing top 5 keyword matches for: {combined_query}",
+            doctor_reasoning=f"AI analysis unavailable. Showing all {len(all_relevant_packages)} matches for: {main_search_term}",
             raw_packages=[{
                 "code": p.get("PACKAGE CODE", ""),
                 "name": p.get("PACKAGE NAME", p.get("Package Name", "")),
                 "rate": p.get("RATE", p.get("Rate", 0)),
-                "speciality": p.get("SPECIALITY", p.get("Speciality", ""))
-            } for p in relevant_packages[:5]]  # Limit to 5 on fallback
+                "speciality": p.get("SPECIALITY", p.get("Speciality", "")),
+                "ai_selected": False
+            } for p in all_relevant_packages]
         )
 
 
 # ── Dev entry point ────────────────────────────────────────────────────
 if __name__ == "__main__":
-    import uvicorn
     uvicorn.run("main:app", host=SERVER_HOST, port=SERVER_PORT, reload=False)
