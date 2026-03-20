@@ -259,13 +259,41 @@ def search_packages(
     surgery_name: str = "",
     procedure_name: str = "",
     top_k: int = TOP_K_PACKAGES,
+    use_smart_agent: bool = True,
 ) -> dict[str, Any]:
     """
     Returns structured package results with booking rule enforcement.
 
+    Args:
+        diagnosis: Primary diagnosis or condition
+        speciality: Medical specialty/department
+        extra_keywords: Additional search terms
+        surgery_name: Name of surgery if applicable
+        procedure_name: Name of procedure if applicable
+        top_k: Number of top packages to return
+        use_smart_agent: If True, uses the intelligent LLM-powered agent
+
     Result keys: primary_packages, addon_packages, implant_packages,
                  warnings, removed_packages, total_matched
     """
+    # Try smart agent first for better results
+    if use_smart_agent:
+        try:
+            from tools.smart_package_agent import search_packages_smart
+            result = search_packages_smart(
+                diagnosis=diagnosis,
+                speciality=speciality,
+                extra_keywords=extra_keywords,
+                surgery_name=surgery_name,
+                procedure_name=procedure_name,
+                top_k=top_k,
+            )
+            logger.info("Using Smart Package Agent for intelligent matching")
+            return result
+        except Exception as e:
+            logger.warning(f"Smart agent failed, falling back to basic search: {e}")
+
+    # Fallback to basic token-based search
     packages = _load_packages()
     robotic = _load_robotic_surgeries()
     empty: dict[str, Any] = {
