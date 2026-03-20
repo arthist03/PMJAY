@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'auth_service.dart';
 import '../screens/feedback_screen.dart';
 
@@ -60,6 +61,7 @@ class FeedbackService {
     if (user == null) return;
 
     try {
+      final packageInfo = await PackageInfo.fromPlatform();
       await _firestore.collection('feedback').add({
         'uid': user.uid,
         'fullName': authService.userName ?? 'Unknown',
@@ -73,15 +75,11 @@ class FeedbackService {
         'improvementText': improvement,
         'additionalFeedback': other ?? '',
         'timestamp': FieldValue.serverTimestamp(),
-        'appVersion': '1.0.0', 
+        'appVersion': packageInfo.version,
       });
     } catch (e) {
       debugPrint('Error submitting feedback: $e');
       rethrow;
     }
   }
-
-  // Helper no longer needed but keeping it empty or finding usages might be better. 
-  // actually I can just remove it and the call to it in submitFeedback (which I did above).
-  Future<void> _markAsShown(int count) async {}
 }

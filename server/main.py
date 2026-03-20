@@ -45,7 +45,21 @@ MAX_FILE_BYTES = MAX_UPLOAD_MB * 1024 * 1024
 
 # ── Global pipeline (compiled once at startup) ─────────────────────────
 _pipeline = None
-_pending_sessions: dict[str, dict] = {}  # session_id → thread_id for resume
+_pending_sessions: dict[str, dict] = {}  # session_id → session data
+SESSION_TTL_SECONDS = 3600  # sessions older than 1h are pruned
+
+
+def _prune_stale_sessions() -> None:
+    """Remove sessions older than SESSION_TTL_SECONDS to prevent memory leaks."""
+    now = time.time()
+    stale = [
+        sid for sid, data in _pending_sessions.items()
+        if now - data.get("created_at", now) > SESSION_TTL_SECONDS
+    ]
+    for sid in stale:
+        _pending_sessions.pop(sid, None)
+    if stale:
+        logger.info(f"Pruned {len(stale)} stale session(s)")
 
 
 @asynccontextmanager
@@ -226,7 +240,7 @@ async def extract_ocr(image: UploadFile = File(...), api_key: str = Depends(get_
                 yield f"data: {json.dumps({'status': 'progress', 'message': msg})}\n\n"
 
                 # Check interruption (human review point)
-                if "__interrupt__" in str(event):
+                if event.get("__interrupt__") or "__interrupt__" in event:
                     final_state["__interrupted__"] = True
                     break
 
@@ -246,7 +260,11 @@ async def extract_ocr(image: UploadFile = File(...), api_key: str = Depends(get_
                 "mime_type": mime_type,
                 "raw_text": final_state.get("raw_text", ""),
                 "vision_text": final_state.get("vision_text", ""),
+                "created_at": time.time(),
             }
+
+            # Prune old sessions on each new request to avoid unbounded growth
+            _prune_stale_sessions()
 
             resp = {
                 "success": True,
@@ -425,7 +443,7 @@ async def retry_extraction(req: FeedbackRequest, api_key: str = Depends(get_api_
                 notes = event.get("supervisor_notes", [])
                 msg = notes[-1] if notes else "Pipeline step completed..."
                 yield f"data: {json.dumps({'status': 'progress', 'message': msg})}\n\n"
-                if "__interrupt__" in str(event):
+                if event.get("__interrupt__") or "__interrupt__" in event:
                     final_state["__interrupted__"] = True
                     break
 
@@ -444,6 +462,7 @@ async def retry_extraction(req: FeedbackRequest, api_key: str = Depends(get_api_
                 "mime_type": mime_type,
                 "raw_text": final_state.get("raw_text", ""),
                 "vision_text": final_state.get("vision_text", ""),
+                "created_at": time.time(),
             }
 
             resp = {

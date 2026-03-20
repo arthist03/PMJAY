@@ -13,7 +13,7 @@ load_dotenv(Path(__file__).parents[1] / ".env", override=True)
 # ── Paths ─────────────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).parents[1].resolve()
 PACKAGES_JSON = Path(os.getenv("PACKAGES_JSON", str(
-    BASE_DIR.parent / "assets" / "packages.json")))
+    BASE_DIR.parent / "assets" / "maa_packages.json")))
 OUTPUT_DIR = Path(os.getenv("OUTPUT_DIR", str(BASE_DIR / "output")))
 MEMORY_DB = Path(os.getenv("MEMORY_DB", str(
     BASE_DIR / "memory" / "agent_memory.db")))
@@ -49,9 +49,15 @@ SERVER_HOST = os.getenv("SERVER_HOST", "0.0.0.0")
 SERVER_PORT = int(os.getenv("SERVER_PORT", "8000"))
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "20"))
-# Replace in production .env
-API_AUTH_TOKEN = os.getenv("API_AUTH_TOKEN", "maa_yojana_secret_token_123")
-
 # ── Ensure dirs exist ─────────────────────────────────────────────────
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 MEMORY_DB.parent.mkdir(parents=True, exist_ok=True)
+
+# ── Security validation ────────────────────────────────────────────────
+# API_AUTH_TOKEN MUST be set in .env — no hardcoded fallback allowed
+API_AUTH_TOKEN = os.getenv("API_AUTH_TOKEN", "")
+if not API_AUTH_TOKEN:
+    raise RuntimeError(
+        "API_AUTH_TOKEN is not set. "
+        "Add it to server/.env before starting the server."
+    )

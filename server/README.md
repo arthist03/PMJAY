@@ -15,7 +15,7 @@ Validation Agent (Pydantic)        — confidence scoring
     ↓
 Human Review                       — POST /feedback to approve/reject
     ↓
-Package Matching Agent             — keyword search against PMJAY database
+Package Matching Agent             — keyword search against MAA YOJANA database
     ↓
 FastAPI Response → Flutter App
 ```

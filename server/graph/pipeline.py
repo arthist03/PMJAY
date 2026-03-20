@@ -7,7 +7,7 @@ Graph flow:
     → extraction_node (Two-pass: Vision read + LLM structure)
     → validation_node (Pydantic schema + confidence)
     → human_review    (LangGraph interrupt — ALWAYS pauses for user verification)
-    → package_node    (PMJAY package matching — only after user approval)
+    → package_node    (MAA YOJANA package matching — only after user approval)
     → supervisor_node (apply corrections, assemble response, store memory)
     → END
 

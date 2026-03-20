@@ -49,10 +49,13 @@ class CartModel {
       createdAt: DateTime.parse(json['createdAt'] as String),
       status: CartStatus.values[json['status'] as int? ?? 0],
       packages: (json['packages'] as List<dynamic>)
-          .map((p) => MedicalPackage.fromJson(
-                p as Map<String, dynamic>,
-                packageList: (p as Map<String, dynamic>)['PACKAGE_LIST'] ?? 'Standard',
-              ))
+          .map((p) {
+            final map = p as Map<String, dynamic>;
+            return MedicalPackage.fromJson(
+              map,
+              packageList: map['PACKAGE_LIST'] ?? 'Standard',
+            );
+          })
           .toList(),
       completedPreAuthDocs: List<String>.from(json['completedPreAuthDocs'] ?? []),
       completedClaimDocs: List<String>.from(json['completedClaimDocs'] ?? []),

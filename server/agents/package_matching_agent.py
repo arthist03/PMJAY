@@ -1,8 +1,9 @@
 """
-agents/package_matching_agent.py  —  Node 4: PMJAY package matching via clinical intelligence.
+agents/package_matching_agent.py  —  Node 4: MAA YOJANA package matching via clinical intelligence.
 
 Combines primary diagnosis, secondary conditions, procedures, surgery info,
-and clinical flags to surface the most relevant PMJAY + robotic surgery packages.
+and clinical flags to surface the most relevant MAA YOJANA + robotic surgery packages.
+Returns structured results with booking rule enforcement.
 """
 from __future__ import annotations
 
@@ -15,13 +16,20 @@ logger = logging.getLogger("package_matching_agent")
 
 
 def package_matching_agent(state: OcrPipelineState) -> dict:
-    """LangGraph node: find best-fit PMJAY / Ayushman Bharat packages using full clinical context."""
-    logger.info("📦 Package Matching Agent: PMJAY + Robotic Surgery search")
+    """LangGraph node: find best-fit MAA YOJANA / Ayushman Bharat packages with booking rules."""
+    logger.info("📦 Package Matching Agent: MAA YOJANA + Robotic Surgery search")
 
     extracted = state.get("extracted", {})
     if not extracted:
         return {
-            "best_packages": [],
+            "best_packages": {
+                "primary_packages": [],
+                "addon_packages": [],
+                "implant_packages": [],
+                "warnings": [],
+                "removed_packages": [],
+                "total_matched": 0,
+            },
             "supervisor_notes": ["Package matching: no extracted data, skipped"],
         }
 
@@ -46,7 +54,14 @@ def package_matching_agent(state: OcrPipelineState) -> dict:
         if not diagnosis:
             logger.info("No diagnosis found — skipping package matching")
             return {
-                "best_packages": [],
+                "best_packages": {
+                    "primary_packages": [],
+                    "addon_packages": [],
+                    "implant_packages": [],
+                    "warnings": [],
+                    "removed_packages": [],
+                    "total_matched": 0,
+                },
                 "supervisor_notes": ["Package matching: no diagnosis found"],
             }
 
@@ -58,9 +73,14 @@ def package_matching_agent(state: OcrPipelineState) -> dict:
             surgery_name=surgery_name,
             procedure_name=procedure_name,
         )
-        note = f"{len(results)} packages found for '{diagnosis}'"
+
+        total = results.get("total_matched", 0)
+        note = f"{total} packages found for '{diagnosis}'"
         if surgery_name:
             note += f" (surgery: {surgery_name})"
+        if results.get("warnings"):
+            note += f" [{len(results['warnings'])} rule warning(s)]"
+
         logger.info(f"✅ {note}")
         return {
             "best_packages": results,
@@ -69,7 +89,13 @@ def package_matching_agent(state: OcrPipelineState) -> dict:
     except Exception as e:
         logger.exception("Package matching error")
         return {
-            "best_packages": [],
+            "best_packages": {
+                "primary_packages": [],
+                "addon_packages": [],
+                "implant_packages": [],
+                "warnings": [f"Error: {e}"],
+                "removed_packages": [],
+                "total_matched": 0,
+            },
             "supervisor_notes": [f"Package matching error: {e}"],
         }
-

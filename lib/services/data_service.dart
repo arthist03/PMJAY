@@ -102,7 +102,7 @@ class DataService extends ChangeNotifier {
   }
 
   int get totalPages => (_filteredData.length / _pageSize).ceil();
-  int get totalRows => _allData.length;
+  int get totalRows => _filteredData.length;
   int get filteredRows => _filteredData.length;
   
   Set<String> get uniqueCodes => _allData.map((e) => e.packageCode).toSet();
@@ -214,18 +214,18 @@ class DataService extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setSort(String column) {
+  Future<void> setSort(String column) async {
     if (_sortColumn == column) {
       _sortAscending = !_sortAscending;
     } else {
       _sortColumn = column;
       _sortAscending = true;
     }
-    _processData(); // fire and forget is fine here or we can make it async
+    await _processData();
     notifyListeners();
   }
 
-  void toggleFilter(String field, String value) {
+  Future<void> toggleFilter(String field, String value) async {
     if (_activeFilters.containsKey(field) && _activeFilters[field]!.contains(value)) {
       _activeFilters[field]!.remove(value);
       if (_activeFilters[field]!.isEmpty) _activeFilters.remove(field);
@@ -234,14 +234,14 @@ class DataService extends ChangeNotifier {
       _activeFilters[field]!.add(value);
     }
     _currentPage = 1;
-    _processData(); // We will keep this sync wrapper logic and just let it finish 
+    await _processData();
     notifyListeners();
   }
   
-  void clearFilters() {
+  Future<void> clearFilters() async {
     _activeFilters.clear();
     _currentPage = 1;
-    _processData();
+    await _processData();
     notifyListeners();
   }
 
@@ -342,13 +342,14 @@ class DataService extends ChangeNotifier {
     }
   }
 
-  void removeUploadedFile(UploadedFile file) {
+  Future<void> removeUploadedFile(UploadedFile file) async {
     _uploadedFiles.remove(file);
     if (_uploadedFiles.isEmpty && _currentDataset == 'uploaded') {
       _filteredData = [];
       _totalRows = 0;
+      _currentPage = 1;
     } else {
-      _processData();
+      await _processData();
     }
     notifyListeners();
   }
@@ -376,8 +377,8 @@ class DataService extends ChangeNotifier {
 
       // ALWAYS ensure `_allData` contains the full global catalog
       if (_allData.isEmpty && _currentDataset != 'uploaded') {
-         final String standardJson = await rootBundle.loadString('assets/packages.json');
-         final String roboticJson = await rootBundle.loadString('assets/robotic_surgeries.json');
+         final String standardJson = await rootBundle.loadString('assets/maa_packages.json');
+         final String roboticJson = await rootBundle.loadString('assets/maa_robotic_surgeries.json');
          
          final standardList = await compute(parsePackages, ParseArgs(standardJson, 'Standard'));
          final roboticList = await compute(parsePackages, ParseArgs(roboticJson, 'Robotic'));

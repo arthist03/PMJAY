@@ -636,7 +636,7 @@ class _VerificationButtonsState extends State<_VerificationButtons> {
   final _ocrService = OcrService();
 
   Future<void> _handleApprove() async {
-    setState(() { _isLoading = true; _loadingText = 'Finding matching PMJAY packages...'; });
+    setState(() { _isLoading = true; _loadingText = 'Finding matching MAA YOJANA packages...'; });
     HapticFeedback.mediumImpact();
 
     final result = await _ocrService.submitFeedback(
@@ -648,17 +648,41 @@ class _VerificationButtonsState extends State<_VerificationButtons> {
       setState(() { _isLoading = false; _loadingText = null; });
 
       if (result['success'] == true && result['data'] != null) {
-        final packages = result['data']['_agentic_data']?['best_packages'] as List<dynamic>?;
-        if (packages != null && packages.isNotEmpty) {
+        final bestPkgs = result['data']['_agentic_data']?['best_packages'];
+        // New structured format: { primary_packages, addon_packages, implant_packages, warnings, ... }
+        if (bestPkgs is Map<String, dynamic>) {
+          final primary = bestPkgs['primary_packages'] as List<dynamic>? ?? [];
+          final addons = bestPkgs['addon_packages'] as List<dynamic>? ?? [];
+          final implants = bestPkgs['implant_packages'] as List<dynamic>? ?? [];
+          final allPkgs = [...primary, ...addons, ...implants];
+          if (allPkgs.isNotEmpty) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => OcrPackagesScreen(packagesData: bestPkgs),
+              ),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('✅ Approved! No matching MAA YOJANA packages found.'), backgroundColor: Colors.green),
+            );
+          }
+        } else if (bestPkgs is List<dynamic> && bestPkgs.isNotEmpty) {
+          // Fallback: old flat list format
           Navigator.pushReplacement(
             context,
             MaterialPageRoute(
-              builder: (context) => OcrPackagesScreen(packagesData: packages),
+              builder: (context) => OcrPackagesScreen(packagesData: {
+                'primary_packages': bestPkgs,
+                'addon_packages': [],
+                'implant_packages': [],
+                'warnings': [],
+              }),
             ),
           );
         } else {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('✅ Approved! No matching PMJAY packages found.'), backgroundColor: Colors.green),
+            const SnackBar(content: Text('✅ Approved! No matching MAA YOJANA packages found.'), backgroundColor: Colors.green),
           );
         }
       } else {
@@ -768,7 +792,7 @@ class _VerificationButtonsState extends State<_VerificationButtons> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Text(
-                '📦 ${packages.length} Matching PMJAY Packages',
+                '📦 ${packages.length} Matching MAA YOJANA Packages',
                 style: OcrTheme.headline(ctx).copyWith(fontSize: 18),
               ),
             ),
@@ -800,7 +824,7 @@ class _VerificationButtonsState extends State<_VerificationButtons> {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                pkg['source'] ?? 'PMJAY',
+                                pkg['source'] ?? 'MAA YOJANA',
                                 style: OcrTheme.tag(ctx).copyWith(color: Colors.blue, fontSize: 10),
                               ),
                             ),

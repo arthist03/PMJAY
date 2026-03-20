@@ -22,13 +22,13 @@ class DetailScreen extends StatelessWidget {
 
   void _sharePackage(BuildContext context) {
     final text = _getPackageAsText();
-    Share.share(text, subject: 'PMJAY Package: ${package.packageCode}');
+    Share.share(text, subject: 'MAA YOJANA Package: ${package.packageCode}');
   }
 
   String _getPackageAsText() {
     final isRobotic = package.packageList == 'Robotic';
     return '''
-PMJAY Package Details
+MAA YOJANA Package Details
 --------------------------
 Code: ${package.packageCode}
 Name: ${package.packageName}
@@ -337,7 +337,7 @@ ${package.claimDocument}
               runSpacing: 8,
               children: [
                 _buildChip(
-                  label: package.packageList == 'Robotic' ? 'PMJAY Robotic' : package.packageCategory,
+                  label: package.packageList == 'Robotic' ? 'MAA YOJANA Robotic' : package.packageCategory,
                   icon: package.packageList == 'Robotic' ? Icons.precision_manufacturing_outlined : Icons.category_outlined,
                   color: package.packageList == 'Robotic' ? Colors.deepPurple : Colors.blueGrey,
                   theme: theme,

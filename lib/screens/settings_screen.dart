@@ -506,7 +506,7 @@ class SettingsScreen extends StatelessWidget {
          content: const SingleChildScrollView(
           child: Text(
             'This application is intended for reference and educational purposes only. '
-            'It is designed to assist medical professionals in identifying potential PMJAY packages '
+            'It is designed to assist medical professionals in identifying potential MAA YOJANA packages '
             'but does NOT guarantee pre-authorization or claim approval.\n\n'
             'The final decision regarding package eligibility, coding, and claims rests with the '
             'insurance provider and government authorities. Users are advised to verify all information '

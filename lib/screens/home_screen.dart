@@ -21,7 +21,6 @@ import '../screens/coming_soon_screen.dart';
 import '../widgets/mp_animated_icon.dart';
 import '../widgets/feature_tour_dialog.dart';
 import 'cart_screen.dart';
-import 'detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -162,11 +161,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             onRefresh: () async {
               // Ensure we load both sets whenever requested
               await dataService.loadDataset(dataService.currentDataset == 'frequent' || dataService.currentDataset == 'favorites' ? dataService.currentDataset : 'packages');
-              // Re-check for updates on pull-to-refresh
-              final info = await UpdateService.checkForUpdate();
-              if (mounted && info != null) {
-                setState(() => _updateInfo = info);
-              }
+              // Re-check for updates on pull-to-refresh (silently ignore failures)
+              try {
+                final info = await UpdateService.checkForUpdate();
+                if (mounted && info != null) {
+                  setState(() => _updateInfo = info);
+                }
+              } catch (_) {}
             },
             color: theme.colorScheme.primary,
             backgroundColor: theme.cardColor,
@@ -489,7 +490,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     final hasSelection = activeListFilters != null && activeListFilters.isNotEmpty;
     // For single selection, we can just grab the first one if it exists
     final rawSelection = hasSelection ? activeListFilters.first : 'Select Package';
-    final uiSelection = rawSelection == 'Standard' ? 'PMJAY Standard' : (rawSelection == 'Robotic' ? 'PMJAY Robotic' : rawSelection);
+    final uiSelection = rawSelection == 'Standard' ? 'MAA YOJANA Standard' : (rawSelection == 'Robotic' ? 'MAA YOJANA Robotic' : rawSelection);
 
     return AnimatedBuilder(
       animation: pulseAnim,
@@ -543,7 +544,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
            final lists = ['Standard', 'Robotic'];
            return lists.map((list) {
               final isSelected = list == rawSelection;
-              final displayList = list == 'Standard' ? 'PMJAY Standard' : 'PMJAY Robotic';
+              final displayList = list == 'Standard' ? 'MAA YOJANA Standard' : 'MAA YOJANA Robotic';
               return PopupMenuItem<String>(
                 value: list,
                 child: Container(
@@ -656,35 +657,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildTab(BuildContext context, String label, String value, DataService ds, ThemeData theme) {
-    final isSelected = ds.currentDataset == value;
-    final primary = theme.colorScheme.primary;
-    
-    return InkWell(
-      onTap: () => ds.loadDataset(value),
-      borderRadius: BorderRadius.circular(30),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? primary : theme.cardTheme.color,
-          borderRadius: BorderRadius.circular(30),
-          border: Border.all(color: isSelected ? primary : theme.dividerColor.withOpacity(0.5)),
-          boxShadow: isSelected ? [
-            BoxShadow(color: primary.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 2))
-          ] : [],
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? Colors.white : theme.colorScheme.onBackground.withOpacity(0.6),
-            fontWeight: FontWeight.w600,
-            fontSize: 14,
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _buildUpdateBanner(ThemeData theme) {
     return FadeInDown(
