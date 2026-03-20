@@ -10,8 +10,8 @@
         "Package Name": "CA Oral Head & Neck - Tab. CAPECITABINE",
         "Rate": 5000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "Admission notes with planned line of treatment\nHistopathology report confirming diagnosis",
-        "Mandatory Documents - Claim Processing": "BAR CODE OF THE DRUG\nsupportive investigation reports\nDISCHARGE SUMMARY\nCHARTS OF CHEMOTHERAPY REGIMEN"
+        "Mandatory Documents": "Admission notes with planned line of treatment ,\nHistopathology report confirming diagnosis",
+        "Mandatory Documents - Claim Processing": "BAR CODE OF THE DRUG ,\nsupportive investigation reports ,\nDISCHARGE SUMMARY ,\nCHARTS OF CHEMOTHERAPY REGIMEN"
     },
     {
         "SR. NO.": 2,
@@ -24,8 +24,8 @@
         "Package Name": "CA Oral Head & Neck - Tab. GEFITINIB + Methotrexate + Celecoxib",
         "Rate": 4000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "Admission notes with planned line of treatment\nHistopathology report confirming diagnosis",
-        "Mandatory Documents - Claim Processing": "BAR CODE OF THE DRUG\nsupportive investigation reports\nDISCHARGE SUMMARY\nCHARTS OF CHEMOTHERAPY REGIMEN"
+        "Mandatory Documents": "Admission notes with planned line of treatment ,\nHistopathology report confirming diagnosis",
+        "Mandatory Documents - Claim Processing": "BAR CODE OF THE DRUG ,\nsupportive investigation reports ,\nDISCHARGE SUMMARY ,\nCHARTS OF CHEMOTHERAPY REGIMEN"
     },
     {
         "SR. NO.": 3,
@@ -38,8 +38,8 @@
         "Package Name": "CA Oral Head & Neck - Tab. Methotrexate + Celecoxib",
         "Rate": 3000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "Admission notes with planned line of treatment\nHistopathology report confirming diagnosis",
-        "Mandatory Documents - Claim Processing": "BAR CODE OF THE DRUG\nsupportive investigation reports\nDISCHARGE SUMMARY\nCHARTS OF CHEMOTHERAPY REGIMEN"
+        "Mandatory Documents": "Admission notes with planned line of treatment ,\nHistopathology report confirming diagnosis",
+        "Mandatory Documents - Claim Processing": "BAR CODE OF THE DRUG ,\nsupportive investigation reports ,\nDISCHARGE SUMMARY ,\nCHARTS OF CHEMOTHERAPY REGIMEN"
     },
     {
         "SR. NO.": 4,
@@ -52,8 +52,8 @@
         "Package Name": "CA Oral Head & Neck - Tab. ETOPOSIDE",
         "Rate": 2000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "Admission notes with planned line of treatment\nHistopathology report confirming diagnosis",
-        "Mandatory Documents - Claim Processing": "BAR CODE OF THE DRUG\nsupportive investigation reports\nDISCHARGE SUMMARY\nCHARTS OF CHEMOTHERAPY REGIMEN"
+        "Mandatory Documents": "Admission notes with planned line of treatment ,\nHistopathology report confirming diagnosis",
+        "Mandatory Documents - Claim Processing": "BAR CODE OF THE DRUG ,\nsupportive investigation reports ,\nDISCHARGE SUMMARY ,\nCHARTS OF CHEMOTHERAPY REGIMEN"
     },
     {
         "SR. NO.": 5,
@@ -66,8 +66,8 @@
         "Package Name": "CA Oral Head & Neck - Inj. VINORELBINE",
         "Rate": 3500,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "Admission notes with planned line of treatment\nHistopathology report confirming diagnosis",
-        "Mandatory Documents - Claim Processing": "ICP\nSupportive investigation\ndischarge summary"
+        "Mandatory Documents": "Admission notes with planned line of treatment ,\nHistopathology report confirming diagnosis",
+        "Mandatory Documents - Claim Processing": "ICP ,\nSupportive investigation ,\ndischarge summary"
     },
     {
         "SR. NO.": 6,
@@ -81,7 +81,7 @@
         "Rate": 1800,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "Admission notes with planned line of treatment",
-        "Mandatory Documents - Claim Processing": "ICP\nSupportive investigation\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICP ,\nSupportive investigation ,\ndischarge summary"
     },
     {
         "SR. NO.": 7,
@@ -95,7 +95,7 @@
         "Rate": 1800,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "Admission notes with planned line of treatment",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary"
     },
     {
         "SR. NO.": 8,
@@ -108,8 +108,8 @@
         "Package Name": "supportive care for long term patient - Per day",
         "Rate": 1800,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "Clinical notes(with past history of illness)\nwith planned line of treatment",
-        "Mandatory Documents - Claim Processing": "ICP\nSupportive investigation\ndischarge summary\nclinical photo"
+        "Mandatory Documents": "Clinical notes(with past history of illness) with planned line of treatment",
+        "Mandatory Documents - Claim Processing": "ICP ,\nSupportive investigation ,\ndischarge summary ,\nclinical photo"
     },
     {
         "SR. NO.": 9,
@@ -122,8 +122,8 @@
         "Package Name": "Geriatric care approach to managing pressure sore - Per day",
         "Rate": 1800,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "Clinical notes(with past history of illness)\nwith planned line of treatment",
-        "Mandatory Documents - Claim Processing": "ICP\nSupportive investigation\ndischarge summary\nclinical photo"
+        "Mandatory Documents": "Clinical notes(with past history of illness) with planned line of treatment",
+        "Mandatory Documents - Claim Processing": "ICP ,\nSupportive investigation ,\ndischarge summary ,\nclinical photo"
     },
     {
         "SR. NO.": 10,
@@ -137,7 +137,7 @@
         "Rate": 800,
         "Procedure Type": "Add on",
         "Mandatory Documents": "Clinical notes",
-        "Mandatory Documents - Claim Processing": "procedure notes\nBarcode or invoice of catheter\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "procedure notes ,\nBarcode or invoice of catheter ,\ndischarge summary"
     },
     {
         "SR. NO.": 11,
@@ -150,8 +150,8 @@
         "Package Name": "feeding jejunostomy tube for Geriatric care including implant",
         "Rate": 5500,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "Clinical notes(with past history of illness)\nwith planned line of treatment",
-        "Mandatory Documents - Claim Processing": "ICP\nSupportive investigation\ndischarge summary\nclinical photo"
+        "Mandatory Documents": "Clinical notes(with past history of illness) with planned line of treatment",
+        "Mandatory Documents - Claim Processing": "ICP ,\nSupportive investigation ,\ndischarge summary ,\nclinical photo"
     },
     {
         "SR. NO.": 12,
@@ -164,8 +164,8 @@
         "Package Name": "Early health check-up investigation for above 70 year (CBC, LFT, RFT, Chest X ray, RBS, HBA1C, PSA (Male), pap smear (Female), ECG, T4, TSH, Vitamin B12, USG - Abdomen & Pelvis), 2 D Echo",
         "Rate": 3000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "Clinical notes(with past history of illness)\nwith reason of investigations",
-        "Mandatory Documents - Claim Processing": "Clinical photo\nprosthesis details\ndischarge summary"
+        "Mandatory Documents": "Clinical notes(with past history of illness) with reason of investigations",
+        "Mandatory Documents - Claim Processing": "Clinical photo ,\nprosthesis details ,\ndischarge summary"
     },
     {
         "SR. NO.": 13,
@@ -179,7 +179,7 @@
         "Rate": 5000,
         "Procedure Type": "Add on",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "Clinical photo\nprosthesis details\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "Clinical photo ,\nprosthesis details ,\ndischarge summary"
     },
     {
         "SR. NO.": 14,
@@ -193,7 +193,7 @@
         "Rate": 3000,
         "Procedure Type": "Add on",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nRelavent investigation if done\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nRelavent investigation if done ,\ndischarge summary"
     },
     {
         "SR. NO.": 15,
@@ -203,11 +203,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1015A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Comprehensive management & Rehabilitation of degenerative / neuromuscular / Kyphoscoliosis/Vestibular disorder - in specially abled person with or without use of cast/skin traction/orthosis/assistive aids/injections etc - Day care",
+        "Package Name": "Comprehensive management & Rehabilitation of degenerative / neuromuscular / Kyphoscoliosis/Vestibular disorder in specially abled person with or without use of cast/skin traction/orthosis/assistive aids/injections etc - Day care",
         "Rate": 500,
         "Procedure Type": "Day care",
         "Mandatory Documents": "Clinical notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nRelavent investigation if done\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nRelavent investigation if done ,\ndischarge summary"
     },
     {
         "SR. NO.": 16,
@@ -217,11 +217,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1016A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Comprehensive rehabilitation of post cancer disability of specially abled persons - with or without assistive aids/orthosis/prosthesis - Day care",
+        "Package Name": "Comprehensive rehabilitation of post cancer disability of specially abled persons with or without assistive aids/orthosis/prosthesis - Day care",
         "Rate": 500,
         "Procedure Type": "Day care",
         "Mandatory Documents": "Clinical notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nRelavent investigation if done\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nRelavent investigation if done ,\ndischarge summary"
     },
     {
         "SR. NO.": 17,
@@ -231,11 +231,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1017A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Comprehensive rehabilitation and prevention of complications related to anaesthetic parts/hand/foot - of specially abled persons with or without assistive aids/splints/orthosis/cast - Day care",
+        "Package Name": "Comprehensive rehabilitation and prevention of complications related to anaesthetic parts/hand/foot of specially abled persons with or without assistive aids/splints/orthosis/cast - Day care",
         "Rate": 500,
         "Procedure Type": "Day care",
         "Mandatory Documents": "Clinical notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nRelavent investigation if done\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nRelavent investigation if done ,\ndischarge summary"
     },
     {
         "SR. NO.": 18,
@@ -245,11 +245,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1018A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Rehabilitation and management of neurogenic bladder/bowl and sexual rehabilitation - of specially abled persons and Silicon Catheter for needful - Day care",
+        "Package Name": "Rehabilitation and management of neurogenic bladder/bowl and sexual rehabilitation of specially abled persons and Silicon Catheter for needful - Day care",
         "Rate": 500,
         "Procedure Type": "Day care",
         "Mandatory Documents": "Clinical notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nRelavent investigation if done\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nRelavent investigation if done ,\ndischarge summary"
     },
     {
         "SR. NO.": 19,
@@ -259,11 +259,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1019A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Rehabilitation and management of complications related to amputee stump - (neuroma/skin problem/infections/ulcerations/contractures) of specially abled persons - Day care",
+        "Package Name": "Rehabilitation and management of complications related to amputee stump (neuroma/skin problem/infections/ulcerations/contractures) of specially abled persons - Day care",
         "Rate": 500,
         "Procedure Type": "Day care",
         "Mandatory Documents": "Clinical notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nclinical photo\ntreatment details"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nclinical photo ,\ntreatment details"
     },
     {
         "SR. NO.": 20,
@@ -273,11 +273,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1020A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Rehabilitative corrective surgery for neuromuscular related deformity - in specially abled persons. (PPRP,CP,TBI,STROKE, Muscular distrophy, CTEV) (more than two joints)",
+        "Package Name": "Rehabilitative corrective surgery for neuromuscular related deformity in specially abled persons. (PPRP,CP,TBI,STROKE, Muscular distrophy, CTEV) (more than two joints)",
         "Rate": 10000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "Admission notes with planned line of treatment",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nclinical photo\ntreatment details"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nclinical photo ,\ntreatment details"
     },
     {
         "SR. NO.": 21,
@@ -287,11 +287,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1021A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "SSMLS for Rehabilitation of neuromuscular related contractures - in specially abled persons. (PPRP,CP,TBI,STROKE, Muscular distrophy, CTEV) (More than four joints)",
+        "Package Name": "SSMLS for Rehabilitation of neuromuscular related contractures in specially abled persons. (PPRP,CP,TBI,STROKE, Muscular distrophy, CTEV) (More than four joints)",
         "Rate": 15000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "Admission notes with planned line of treatment",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nclinical photo\ntreatment details"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nclinical photo ,\ntreatment details"
     },
     {
         "SR. NO.": 22,
@@ -301,11 +301,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1022A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Surgical Rehabilitation of Single joint neuromuscular related deformity - in specially abled persons. (PPRP,CP,TBI,STROKE, Muscular distrophy, CTEV)",
+        "Package Name": "Surgical Rehabilitation of Single joint neuromuscular related deformity in specially abled persons. (PPRP,CP,TBI,STROKE, Muscular distrophy, CTEV)",
         "Rate": 7000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "Admission notes with planned line of treatment",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nclinical photo\ntreatment details"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nclinical photo ,\ntreatment details"
     },
     {
         "SR. NO.": 23,
@@ -315,11 +315,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1023A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Interventional management and Rehabilitation of complications related to locomotor disability - (Pressure ulcer/infections/contractures) in specially abled persons. (SSG/VAC/Reamputation of infected part /Chemo denervation/skeletal traction/Cast)",
+        "Package Name": "Interventional management and Rehabilitation of complications related to locomotor disability (Pressure ulcer/infections/contractures) in specially abled persons. (SSG/VAC/Reamputation of infected part /Chemo denervation/skeletal traction/Cast)",
         "Rate": 20000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "Admission notes with planned line of treatment",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nclinical photo\ntreatment details"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nclinical photo ,\ntreatment details"
     },
     {
         "SR. NO.": 24,
@@ -329,11 +329,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1024A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Interventional Rehabilitation of Spasticity (More than Grade 3) - in specially abled persons by using Botulinum Toxin with or without cast/Orthosis.",
+        "Package Name": "Interventional Rehabilitation of Spasticity (More than Grade 3) in specially abled persons by using Botulinum Toxin with or without cast/Orthosis.",
         "Rate": 50000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "Admission notes with planned line of treatment",
-        "Mandatory Documents - Claim Processing": "ICPS\nRelavent investigation if done\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nRelavent investigation if done ,\ndischarge summary"
     },
     {
         "SR. NO.": 25,
@@ -343,11 +343,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1025A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Rehabilitation and Management of mild to moderate Respiratory/Cardiac complications - realted to Silicosis/Scoliosis/Neuromuscular disability in specially abled persons - Day care",
+        "Package Name": "Rehabilitation and Management of mild to moderate Respiratory/Cardiac complications realted to Silicosis/Scoliosis/Neuromuscular disability in specially abled persons - Day care",
         "Rate": 500,
         "Procedure Type": "Day care",
         "Mandatory Documents": "Clinical notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nRelavent investigation if done\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nRelavent investigation if done ,\ndischarge summary"
     },
     {
         "SR. NO.": 26,
@@ -357,11 +357,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1026A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Rehabilitation of Speech related disability due to Neuromuscular/Other disability - in specially abled persons. - Day care",
+        "Package Name": "Rehabilitation of Speech related disability due to Neuromuscular/Other disability in specially abled persons. - Day care",
         "Rate": 500,
         "Procedure Type": "Day care",
         "Mandatory Documents": "Clinical notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nRelavent investigation if done\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nRelavent investigation if done ,\ndischarge summary"
     },
     {
         "SR. NO.": 27,
@@ -371,11 +371,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1027A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Occupational Rehabilitation of specially abled persons - with or without assistive aids/Orthosis/Prosthesis. (Maximum 7 days) - Day care",
+        "Package Name": "Occupational Rehabilitation of specially abled persons with or without assistive aids/Orthosis/Prosthesis. (Maximum 7 days) - Day care",
         "Rate": 500,
         "Procedure Type": "Day care",
         "Mandatory Documents": "Clinical notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nRelavent investigation if done\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nRelavent investigation if done ,\ndischarge summary"
     },
     {
         "SR. NO.": 28,
@@ -385,11 +385,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1028A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Rehabilitation after post joint replacement/Orthopaedic intervention - with or without Orthosis/Splint. (Maximum 10 days) - Day care",
+        "Package Name": "Rehabilitation after post joint replacement/Orthopaedic intervention with or without Orthosis/Splint. (Maximum 10 days) - Day care",
         "Rate": 500,
         "Procedure Type": "Day care",
         "Mandatory Documents": "Clinical notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nRelavent investigation if done\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nRelavent investigation if done ,\ndischarge summary"
     },
     {
         "SR. NO.": 29,
@@ -399,11 +399,11 @@
         "SHORT NAME": "PMR",
         "PACKAGE CODE": "2862-PMR1029A",
         "PACKAGE TYPE": "PACKAGE",
-        "Package Name": "Rehabilitation of Specially abled persons with disability related to Blood disorders/Chronic Neurological disorders - other than SCI/TBI/STROKE/CP With or Without Traction/Cast. - Day care",
+        "Package Name": "Rehabilitation of Specially abled persons with disability related to Blood disorders/Chronic Neurological disorders other than SCI/TBI/STROKE/CP With or Without Traction/Cast. - Day care",
         "Rate": 500,
         "Procedure Type": "Day care",
         "Mandatory Documents": "Clinical notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 30,
@@ -416,8 +416,8 @@
         "Package Name": "Reconstruction After Tumor removal with fibula graft in maxillary defect",
         "Rate": 40000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 31,
@@ -427,11 +427,11 @@
         "SHORT NAME": "OMS",
         "PACKAGE CODE": "2852-OMS1030A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Reconstruction After Tumor removal with fibula graft in maxillary defect - IMP: Mini plate (max: 8 plates)-5000",
+        "Package Name": "Reconstruction After Tumor removal with fibula graft in maxillary defect IMP: Mini plate (max: 8 plates)-5000",
         "Rate": 5000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 32,
@@ -444,8 +444,8 @@
         "Package Name": "Reconstruction After Tumor removal with fibula graft in mandibular defect",
         "Rate": 40000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 33,
@@ -455,11 +455,11 @@
         "SHORT NAME": "OMS",
         "PACKAGE CODE": "2852-OMS1031A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Reconstruction After Tumor removal with fibula graft in mandibular defect - IMP: Mini plate (max: 8 plates) - 5000",
+        "Package Name": "Reconstruction After Tumor removal with fibula graft in mandibular defect IMP: Mini plate (max: 8 plates) - 5000",
         "Rate": 5000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 34,
@@ -472,8 +472,8 @@
         "Package Name": "Reconstruction After Tumor removal with Iliac crest graft in maxillary / mandibular",
         "Rate": 20000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 35,
@@ -483,11 +483,11 @@
         "SHORT NAME": "OMS",
         "PACKAGE CODE": "2852-OMS1032A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Reconstruction After Tumor removal with Iliac crest graft in maxillary/ mandibular - IMP: Mini plate (max: 8 plates)-5000",
+        "Package Name": "Reconstruction After Tumor removal with Iliac crest graft in maxillary/ mandibular IMP: Mini plate (max: 8 plates)-5000",
         "Rate": 5000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 36,
@@ -500,8 +500,8 @@
         "Package Name": "Reconstruction of maxilla after Tumor resection with zygomatic implant (Unilateral)",
         "Rate": 20000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 37,
@@ -511,11 +511,11 @@
         "SHORT NAME": "OMS",
         "PACKAGE CODE": "2852-OMS1033A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Reconstruction of maxilla after Tumor resection with zygomatic implant (Unilateral) - IMP: Zygomatic implant (max: 2 Implant plates) - 45000",
+        "Package Name": "Reconstruction of maxilla after Tumor resection with zygomatic implant (Unilateral) IMP: Zygomatic implant (max: 2 Implant plates) - 45000",
         "Rate": 45000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 38,
@@ -528,8 +528,8 @@
         "Package Name": "Reconstruction of maxilla after Tumor resection with zygomatic implant (Bilateral)",
         "Rate": 20000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 39,
@@ -539,11 +539,11 @@
         "SHORT NAME": "OMS",
         "PACKAGE CODE": "2852-OMS1034A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Reconstruction of maxilla after Tumor resection with zygomatic implant (Bilateral) - IMP: Zygomatic implant (max: 4 Implant plates) - 45000",
+        "Package Name": "Reconstruction of maxilla after Tumor resection with zygomatic implant (Bilateral) IMP: Zygomatic implant (max: 4 Implant plates) - 45000",
         "Rate": 45000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 40,
@@ -556,8 +556,8 @@
         "Package Name": "Reconstruction of mandibular after Tumor resection with implant (Unilateral)",
         "Rate": 20000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 41,
@@ -567,11 +567,11 @@
         "SHORT NAME": "OMS",
         "PACKAGE CODE": "2852-OMS1035A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Reconstruction of mandibular after Tumor resection with implant (Unilateral) - IMP: regular implant (max: 4 Implant plates) - 20000",
+        "Package Name": "Reconstruction of mandibular after Tumor resection with implant (Unilateral) IMP: regular implant (max: 4 Implant plates) - 20000",
         "Rate": 20000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 42,
@@ -584,8 +584,8 @@
         "Package Name": "Reconstruction of mandibula after Tumor resection with implant (Bilateral)",
         "Rate": 20000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 43,
@@ -595,11 +595,11 @@
         "SHORT NAME": "OMS",
         "PACKAGE CODE": "2852-OMS1036A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Reconstruction of mandibula after Tumor resection with implant (Bilateral) - IMP: regular implant (max: 8 Implant plates)-20000",
+        "Package Name": "Reconstruction of mandibula after Tumor resection with implant (Bilateral) IMP: regular implant (max: 8 Implant plates)-20000",
         "Rate": 20000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nclinical photo",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nclinical photo",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 44,
@@ -612,8 +612,8 @@
         "Package Name": "Robotic Assisted Cholecystectomy",
         "Rate": 20000,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 45,
@@ -623,11 +623,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1422A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted Cholecystectomy - IMP: Consumables + Implants",
+        "Package Name": "Robotic Assisted Cholecystectomy IMP: Consumables + Implants",
         "Rate": 57157,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 46,
@@ -640,8 +640,8 @@
         "Package Name": "Robotic Assisted Inguinal Hernia B/L",
         "Rate": 18000,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 47,
@@ -651,11 +651,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1423A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted Inguinal Hernia B/L - IMP: 84754+ 5000 mesh = 89754",
+        "Package Name": "Robotic Assisted Inguinal Hernia B/L IMP: 84754+ 5000 mesh = 89754",
         "Rate": 89754,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 48,
@@ -668,8 +668,8 @@
         "Package Name": "Robotic Assisted Inguinal Hernia U/L",
         "Rate": 18000,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 49,
@@ -679,11 +679,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1424A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted Inguinal Hernia U/L - IMP: 84754+2500 Mesh = 87254",
+        "Package Name": "Robotic Assisted Inguinal Hernia U/L IMP: 84754+2500 Mesh = 87254",
         "Rate": 87254,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 50,
@@ -696,8 +696,8 @@
         "Package Name": "Robotic Assisted IPOM",
         "Rate": 22400,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 51,
@@ -707,11 +707,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1425A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted IPOM - IMP: 84754 + 25000 Mesh = 1,09,754",
+        "Package Name": "Robotic Assisted IPOM IMP: 84754 + 25000 Mesh = 1,09,754",
         "Rate": 109754,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 52,
@@ -724,8 +724,8 @@
         "Package Name": "Robotic Assisted Ventral Hernia TAPP",
         "Rate": 20000,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 53,
@@ -735,11 +735,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1426A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted Ventral Hernia TAPP - IMP: 84754 + 10000 Mesh = 94754",
+        "Package Name": "Robotic Assisted Ventral Hernia TAPP IMP: 84754 + 10000 Mesh = 94754",
         "Rate": 94754,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 54,
@@ -752,8 +752,8 @@
         "Package Name": "Robotic Assisted Ventral Hernia Etep/TRAM",
         "Rate": 20000,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 55,
@@ -763,11 +763,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1427A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted Ventral Hernia Etep/TRAM - IMP: 84754 + 10000 Mesh = 94754",
+        "Package Name": "Robotic Assisted Ventral Hernia Etep/TRAM IMP: 84754 + 10000 Mesh = 94754",
         "Rate": 94754,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 56,
@@ -780,8 +780,8 @@
         "Package Name": "Robotic Assisted Fundoplication",
         "Rate": 30400,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 57,
@@ -791,11 +791,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1428A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted Fundoplication - IMP: 104362+50500 vessel sealer = 154862",
+        "Package Name": "Robotic Assisted Fundoplication IMP: 104362+50500 vessel sealer = 154862",
         "Rate": 154862,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 58,
@@ -808,8 +808,8 @@
         "Package Name": "Robotic Assisted Rectopexy",
         "Rate": 25000,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 59,
@@ -819,11 +819,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1429A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted Rectopexy - IMP: Consumables + Implants",
+        "Package Name": "Robotic Assisted Rectopexy IMP: Consumables + Implants",
         "Rate": 104362,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 60,
@@ -836,8 +836,8 @@
         "Package Name": "Robotic Assisted Gastrectomy",
         "Rate": 129001,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 61,
@@ -847,11 +847,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1430A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted Gastrectomy - IMP: 1,04,362+72,501 (3 Stapler) = 1,76,863",
+        "Package Name": "Robotic Assisted Gastrectomy IMP: 1,04,362+72,501 (3 Stapler) = 1,76,863",
         "Rate": 176863,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 62,
@@ -864,8 +864,8 @@
         "Package Name": "Robotic Assisted APR",
         "Rate": 43400,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 63,
@@ -875,11 +875,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1431A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted APR - IMP: 118675+20000 (circular stapler)+24167(1 stapler) = 162842",
+        "Package Name": "Robotic Assisted APR IMP: 118675+20000 (circular stapler)+24167(1 stapler) = 162842",
         "Rate": 162842,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 64,
@@ -892,8 +892,8 @@
         "Package Name": "Robotic Assisted LAR",
         "Rate": 87567,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 65,
@@ -903,11 +903,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1432A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted LAR - IMP: 118675+20000 (circular stapler)+24167(1 stapler) = 162842",
+        "Package Name": "Robotic Assisted LAR IMP: 118675+20000 (circular stapler)+24167(1 stapler) = 162842",
         "Rate": 162842,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 66,
@@ -920,8 +920,8 @@
         "Package Name": "Robotic Assisted Colectomy",
         "Rate": 70000,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 67,
@@ -931,11 +931,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1433A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted Colectomy - IMP: 89175 +20000 (circular stapler)+24167(1 stapler) + 50500 Vessel sealer = 183842",
+        "Package Name": "Robotic Assisted Colectomy IMP: 89175 +20000 (circular stapler)+24167(1 stapler) + 50500 Vessel sealer = 183842",
         "Rate": 183842,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 68,
@@ -948,8 +948,8 @@
         "Package Name": "Robotic Assisted Spleenectomy",
         "Rate": 25000,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 69,
@@ -959,11 +959,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1434A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted Spleenectomy - IMP: 89175+24167 (1 Stapler) = 113342",
+        "Package Name": "Robotic Assisted Spleenectomy IMP: 89175+24167 (1 Stapler) = 113342",
         "Rate": 113342,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 70,
@@ -976,8 +976,8 @@
         "Package Name": "Robotic Assisted Choledhocal Cyst Exploration",
         "Rate": 30400,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 71,
@@ -987,11 +987,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1435A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted Choledhocal Cyst Exploration - IMP: 104362 + 24167 (1 stapler) = 128529",
+        "Package Name": "Robotic Assisted Choledhocal Cyst Exploration IMP: 104362 + 24167 (1 stapler) = 128529",
         "Rate": 128529,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 72,
@@ -1004,8 +1004,8 @@
         "Package Name": "Robotic Assisted Hepaticojejunostomy",
         "Rate": 45000,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 73,
@@ -1015,11 +1015,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1436A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Assisted Hepaticojejunostomy - IMP: Consumables + Implants",
+        "Package Name": "Robotic Assisted Hepaticojejunostomy IMP: Consumables + Implants",
         "Rate": 84695,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 74,
@@ -1032,8 +1032,8 @@
         "Package Name": "Robotic Hysterectomy",
         "Rate": 35000,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 75,
@@ -1043,11 +1043,11 @@
         "SHORT NAME": "GS",
         "PACKAGE CODE": "2835-GS1437A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Robotic Hysterectomy - IMP: Consumables + Implants",
+        "Package Name": "Robotic Hysterectomy IMP: Consumables + Implants",
         "Rate": 84754,
         "Procedure Type": "Stand alone pkg",
-        "Mandatory Documents": "admission notes\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 76,
@@ -1060,8 +1060,8 @@
         "Package Name": "RADICAL CYSTECTOMY WITH NEOBLADDER WITH BPLND",
         "Rate": 120000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 77,
@@ -1071,11 +1071,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1438A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "RADICAL CYSTECTOMY WITH NEOBLADDER WITH BPLND - IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "RADICAL CYSTECTOMY WITH NEOBLADDER WITH BPLND IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 106289,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 78,
@@ -1088,8 +1088,8 @@
         "Package Name": "RADICAL CYSTECTOMY WITH ILEAL CONDUIT AND BPLND",
         "Rate": 216000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 79,
@@ -1099,11 +1099,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1439A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "RADICAL CYSTECTOMY WITH ILEAL CONDUIT AND BPLND - IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "RADICAL CYSTECTOMY WITH ILEAL CONDUIT AND BPLND IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 106289,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 80,
@@ -1116,8 +1116,8 @@
         "Package Name": "RADICAL PROSTATECTOMY",
         "Rate": 160000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 81,
@@ -1127,11 +1127,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1440A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "RADICAL PROSTATECTOMY - IMP: 77456 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "RADICAL PROSTATECTOMY IMP: 77456 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 106956,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 82,
@@ -1144,8 +1144,8 @@
         "Package Name": "RADICAL NEPHRECTOMY",
         "Rate": 140000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 83,
@@ -1155,11 +1155,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1441A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "RADICAL NEPHRECTOMY - IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
+        "Package Name": "RADICAL NEPHRECTOMY IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
         "Rate": 85226,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 84,
@@ -1172,8 +1172,8 @@
         "Package Name": "PARTIAL NEPHRECTOMY",
         "Rate": 150000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 85,
@@ -1183,11 +1183,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1442A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "PARTIAL NEPHRECTOMY - IMP: 77456 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "PARTIAL NEPHRECTOMY IMP: 77456 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 106956,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 86,
@@ -1200,8 +1200,8 @@
         "Package Name": "PYELOPLASTY",
         "Rate": 130000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 87,
@@ -1211,11 +1211,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1443A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "PYELOPLASTY - IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
+        "Package Name": "PYELOPLASTY IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
         "Rate": 85226,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 88,
@@ -1228,8 +1228,8 @@
         "Package Name": "PARTIAL CYSTECTOMY",
         "Rate": 135000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 89,
@@ -1239,11 +1239,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1444A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "PARTIAL CYSTECTOMY - IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "PARTIAL CYSTECTOMY IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 106289,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 90,
@@ -1256,8 +1256,8 @@
         "Package Name": "NEPHROURETERECTOMY",
         "Rate": 135000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 91,
@@ -1267,11 +1267,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1445A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "NEPHROURETERECTOMY - IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
+        "Package Name": "NEPHROURETERECTOMY IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
         "Rate": 85226,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 92,
@@ -1284,8 +1284,8 @@
         "Package Name": "MARSUPIALISATION RENAL CYST",
         "Rate": 110000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 93,
@@ -1295,11 +1295,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1446A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "MARSUPIALISATION RENAL CYST - IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
+        "Package Name": "MARSUPIALISATION RENAL CYST IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
         "Rate": 85226,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 94,
@@ -1312,8 +1312,8 @@
         "Package Name": "URETEROPLASTY WITH ORAL GRAFT",
         "Rate": 135000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 95,
@@ -1323,11 +1323,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1447A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "URETEROPLASTY WITH ORAL GRAFT - IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "URETEROPLASTY WITH ORAL GRAFT IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 106289,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 96,
@@ -1340,8 +1340,8 @@
         "Package Name": "RADICAL RETROPERITONEAL LND",
         "Rate": 160000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 97,
@@ -1351,11 +1351,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1448A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "RADICAL RETROPERITONEAL LND - IMP: 76456 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "RADICAL RETROPERITONEAL LND IMP: 76456 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 105956,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 98,
@@ -1368,8 +1368,8 @@
         "Package Name": "GENITO URINARY FISTULA REPAIR",
         "Rate": 130000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 99,
@@ -1379,11 +1379,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1449A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "GENITO URINARY FISTULA REPAIR - IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "GENITO URINARY FISTULA REPAIR IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 106289,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 100,
@@ -1396,8 +1396,8 @@
         "Package Name": "BOARI FLAP FOR URETERIC STRICTURE",
         "Rate": 140000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 101,
@@ -1407,11 +1407,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1450A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "BOARI FLAP FOR URETERIC STRICTURE - IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "BOARI FLAP FOR URETERIC STRICTURE IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 106289,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 102,
@@ -1424,8 +1424,8 @@
         "Package Name": "URETERIC REIMPLATATION",
         "Rate": 130000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 103,
@@ -1435,11 +1435,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1451A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "URETERIC REIMPLATATION - IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "URETERIC REIMPLATATION IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 106289,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 104,
@@ -1452,8 +1452,8 @@
         "Package Name": "URETEROCALYCOSTOMY",
         "Rate": 135000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 105,
@@ -1463,11 +1463,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1452A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "URETEROCALYCOSTOMY - IMP: 77456 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "URETEROCALYCOSTOMY IMP: 77456 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 106956,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 106,
@@ -1480,8 +1480,8 @@
         "Package Name": "URETERO URETEROSTOMY",
         "Rate": 135000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 107,
@@ -1491,11 +1491,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1453A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "URETERO URETEROSTOMY - IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "URETERO URETEROSTOMY IMP: 76789 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 106289,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 108,
@@ -1508,8 +1508,8 @@
         "Package Name": "ADRENALECTOMY",
         "Rate": 120000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 109,
@@ -1519,11 +1519,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1454A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "ADRENALECTOMY - IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
+        "Package Name": "ADRENALECTOMY IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
         "Rate": 85226,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 110,
@@ -1536,8 +1536,8 @@
         "Package Name": "PYELOLITHOTOMY",
         "Rate": 120000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 111,
@@ -1547,11 +1547,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1455A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "PYELOLITHOTOMY - IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
+        "Package Name": "PYELOLITHOTOMY IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
         "Rate": 85226,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 112,
@@ -1564,8 +1564,8 @@
         "Package Name": "URETEROLITHOTOMY",
         "Rate": 110000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 113,
@@ -1575,11 +1575,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1456A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "URETEROLITHOTOMY - IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
+        "Package Name": "URETEROLITHOTOMY IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
         "Rate": 85226,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 114,
@@ -1592,8 +1592,8 @@
         "Package Name": "SIMPLE NEPHRECTOMY",
         "Rate": 115000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 115,
@@ -1603,11 +1603,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1457A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "SIMPLE NEPHRECTOMY - IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
+        "Package Name": "SIMPLE NEPHRECTOMY IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
         "Rate": 85226,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 116,
@@ -1620,8 +1620,8 @@
         "Package Name": "ROBOTIC RENAL TRANSPLANTATION",
         "Rate": 320000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 117,
@@ -1631,11 +1631,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1458A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "ROBOTIC RENAL TRANSPLANTATION - IMP: 110083 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "ROBOTIC RENAL TRANSPLANTATION IMP: 110083 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 139583,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 118,
@@ -1648,8 +1648,8 @@
         "Package Name": "DONOR NEPHRECTOMY",
         "Rate": 225000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 119,
@@ -1659,11 +1659,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1459A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "DONOR NEPHRECTOMY - IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
+        "Package Name": "DONOR NEPHRECTOMY IMP: 61656 INSTRUMENT COST + CONSUMABLE COST 23570",
         "Rate": 85226,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 120,
@@ -1676,8 +1676,8 @@
         "Package Name": "MAJOR SURGERY",
         "Rate": 135000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 121,
@@ -1687,11 +1687,11 @@
         "SHORT NAME": "UR",
         "PACKAGE CODE": "2846-UR1460A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "MAJOR SURGERY - IMP: 76456 INSTRUMENT COST + CONSUMABLE COST 29500",
+        "Package Name": "MAJOR SURGERY IMP: 76456 INSTRUMENT COST + CONSUMABLE COST 29500",
         "Rate": 105956,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation for procedure\ncommittee letter of recommendation for robotic surgery",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\nprocedure/Operative notes\ndischarge summary\nintra op photo\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation for procedure ,\ncommittee letter of recommendation for robotic surgery",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\nprocedure/Operative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 122,
@@ -1700,7 +1700,7 @@
         "SPECIALITY NAME": "Neurosurgery - Phase 3",
         "SHORT NAME": "NS",
         "PACKAGE CODE": "2837-NS1461A",
-        "PACKAGE TYPE": "ADD On",
+        "PACKAGE TYPE": "PACKAGE",
         "Package Name": "Neuro Navigation ADD ON",
         "Rate": 30000,
         "Procedure Type": "ADD On",
@@ -1714,7 +1714,7 @@
         "SPECIALITY NAME": "Neurosurgery - Phase 3",
         "SHORT NAME": "NS",
         "PACKAGE CODE": "2837-NS1462A",
-        "PACKAGE TYPE": "ADD On",
+        "PACKAGE TYPE": "PACKAGE",
         "Package Name": "Neuro Monitoring ADD ON",
         "Rate": 17595,
         "Procedure Type": "ADD On",
@@ -1732,8 +1732,8 @@
         "Package Name": "Lesional Ablation Surgery/DBS - Active RC Legacy Leads",
         "Rate": 50000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\noperative notes\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\noperative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 125,
@@ -1743,11 +1743,11 @@
         "SHORT NAME": "NS",
         "PACKAGE CODE": "2837-NS1463A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Lesional Ablation Surgery/DBS - Active RC Legacy Leads - IMP: Active RC Legacy Leads",
+        "Package Name": "Lesional Ablation Surgery/DBS - Active RC Legacy Leads IMP: Active RC Legacy Leads",
         "Rate": 1234125,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\noperative notes\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\noperative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 126,
@@ -1760,8 +1760,8 @@
         "Package Name": "Lesional Ablation Surgery/DBS - Active RC Directional Leads",
         "Rate": 50000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\noperative notes\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\noperative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 127,
@@ -1771,11 +1771,11 @@
         "SHORT NAME": "NS",
         "PACKAGE CODE": "2837-NS1464A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Lesional Ablation Surgery/DBS - Active RC Directional Leads - IMP: Active RC Directional Leads",
+        "Package Name": "Lesional Ablation Surgery/DBS - Active RC Directional Leads IMP: Active RC Directional Leads",
         "Rate": 1795000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\noperative notes\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\noperative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 128,
@@ -1788,8 +1788,8 @@
         "Package Name": "Lesional Ablation Surgery/DBS - Percept PC Legacy Leads",
         "Rate": 50000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\noperative notes\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\noperative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 129,
@@ -1799,11 +1799,11 @@
         "SHORT NAME": "NS",
         "PACKAGE CODE": "2837-NS1465A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Lesional Ablation Surgery/DBS - Percept PC Legacy Leads - IMP: Percept PC Legacy Leads",
+        "Package Name": "Lesional Ablation Surgery/DBS - Percept PC Legacy Leads IMP: Percept PC Legacy Leads",
         "Rate": 1039125,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\noperative notes\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\noperative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 130,
@@ -1816,8 +1816,8 @@
         "Package Name": "Lesional Ablation Surgery/DBS - Percept PC Directional Leads",
         "Rate": 50000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\noperative notes\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\noperative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 131,
@@ -1827,11 +1827,11 @@
         "SHORT NAME": "NS",
         "PACKAGE CODE": "2837-NS1466A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Lesional Ablation Surgery/DBS - Percept PC Directional Leads - IMP: Percept PC Directional Leads",
+        "Package Name": "Lesional Ablation Surgery/DBS - Percept PC Directional Leads IMP: Percept PC Directional Leads",
         "Rate": 1600000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\noperative notes\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\noperative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 132,
@@ -1844,8 +1844,8 @@
         "Package Name": "Stereotactic biopsy",
         "Rate": 40000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\nCT/MRI",
-        "Mandatory Documents - Claim Processing": "discharge summary\nprocedure notes\nbar code/invoice of consumable"
+        "Mandatory Documents": "admission notes ,\nCT/MRI",
+        "Mandatory Documents - Claim Processing": "discharge summary ,\nprocedure notes ,\nbar code/invoice of consumable"
     },
     {
         "SR. NO.": 133,
@@ -1855,11 +1855,11 @@
         "SHORT NAME": "NS",
         "PACKAGE CODE": "2837-NS1467A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Stereotactic biopsy - IMP: Consumables items",
+        "Package Name": "Stereotactic biopsy IMP: Consumables items",
         "Rate": 150000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes with planned line of treatment\nsupportive investigation",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\noperative notes\ndischarge summary\nintra op photo\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes with planned line of treatment ,\nsupportive investigation",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\noperative notes ,\ndischarge summary ,\nintra op photo ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 134,
@@ -1915,7 +1915,7 @@
         "Rate": 15000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 138,
@@ -1929,7 +1929,7 @@
         "Rate": 300,
         "Procedure Type": "ADD On",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary"
     },
     {
         "SR. NO.": 139,
@@ -1943,7 +1943,7 @@
         "Rate": 20000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nprocedure notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nprocedure notes"
     },
     {
         "SR. NO.": 140,
@@ -1957,7 +1957,7 @@
         "Rate": 120000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 141,
@@ -1971,7 +1971,7 @@
         "Rate": 80000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 142,
@@ -1985,7 +1985,7 @@
         "Rate": 60000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 143,
@@ -1999,7 +1999,7 @@
         "Rate": 20000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 144,
@@ -2013,7 +2013,7 @@
         "Rate": 150000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\noperative notes\ninvoice/Barcode of pacemaker"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\noperative notes ,\ninvoice/Barcode of pacemaker"
     },
     {
         "SR. NO.": 145,
@@ -2027,7 +2027,7 @@
         "Rate": 255000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\noperative notes\ninvoice/Barcode of pacemaker"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\noperative notes ,\ninvoice/Barcode of pacemaker"
     },
     {
         "SR. NO.": 146,
@@ -2041,7 +2041,7 @@
         "Rate": 4000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 147,
@@ -2055,7 +2055,7 @@
         "Rate": 10000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 148,
@@ -2069,7 +2069,7 @@
         "Rate": 15000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary"
     },
     {
         "SR. NO.": 149,
@@ -2083,7 +2083,7 @@
         "Rate": 30000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 150,
@@ -2097,7 +2097,7 @@
         "Rate": 30000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 151,
@@ -2111,7 +2111,7 @@
         "Rate": 100000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 152,
@@ -2125,7 +2125,7 @@
         "Rate": 480000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nrelavent investigation reports\nclinical photograph\ndischarge summary\nOT notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nrelavent investigation reports ,\nclinical photograph ,\ndischarge summary ,\nOT notes"
     },
     {
         "SR. NO.": 153,
@@ -2139,7 +2139,7 @@
         "Rate": 10000,
         "Procedure Type": "ADD On",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "discharge summary\nclinical photograph\noxygenator and circuit details"
+        "Mandatory Documents - Claim Processing": "discharge summary ,\nclinical photograph ,\noxygenator and circuit details"
     },
     {
         "SR. NO.": 154,
@@ -2153,7 +2153,7 @@
         "Rate": 18000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 155,
@@ -2167,7 +2167,7 @@
         "Rate": 35000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 156,
@@ -2181,7 +2181,7 @@
         "Rate": 100000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 157,
@@ -2195,7 +2195,7 @@
         "Rate": 50000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\noperative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\noperative notes"
     },
     {
         "SR. NO.": 158,
@@ -2209,7 +2209,7 @@
         "Rate": 15000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary"
     },
     {
         "SR. NO.": 159,
@@ -2223,7 +2223,7 @@
         "Rate": 10000,
         "Procedure Type": "Regular pkg",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary"
     },
     {
         "SR. NO.": 160,
@@ -2236,8 +2236,8 @@
         "Package Name": "Re exploration with in 48 hours",
         "Rate": 10000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\ndetails of past procedure",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\noperative notes\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\ndetails of past procedure",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\noperative notes ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 161,
@@ -2247,11 +2247,11 @@
         "SHORT NAME": "CTV",
         "PACKAGE CODE": "2832-CTV1494A-IMP01",
         "PACKAGE TYPE": "IMP",
-        "Package Name": "Re exploration with in 48 hours - IMP: balloon pump",
+        "Package Name": "Re exploration with in 48 hours IMP: balloon pump",
         "Rate": 48000,
         "Procedure Type": "Regular pkg",
-        "Mandatory Documents": "admission notes\ndetails of past procedure",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nintra op photo\noperative notes\nbar code/invoice of implant"
+        "Mandatory Documents": "admission notes ,\ndetails of past procedure",
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nintra op photo ,\noperative notes ,\nbar code/invoice of implant"
     },
     {
         "SR. NO.": 162,
@@ -2265,7 +2265,7 @@
         "Rate": 15000,
         "Procedure Type": "Regular PKG add on",
         "Mandatory Documents": "admission notes",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nclinical photo\nprocedure/operative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nclinical photo ,\nprocedure/operative notes"
     },
     {
         "SR. NO.": 163,
@@ -2279,7 +2279,7 @@
         "Rate": 50000,
         "Procedure Type": "Regular PKG add on",
         "Mandatory Documents": "Admission notes with planned line of treatment",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nclinical photo\nprocedure/operative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nclinical photo ,\nprocedure/operative notes"
     },
     {
         "SR. NO.": 164,
@@ -2293,6 +2293,6 @@
         "Rate": 40000,
         "Procedure Type": "Regular PKG add on",
         "Mandatory Documents": "Admission notes with planned line of treatment",
-        "Mandatory Documents - Claim Processing": "ICPS\nSupportive investigation\ndischarge summary\nclinical photo\nprocedure/operative notes"
+        "Mandatory Documents - Claim Processing": "ICPS ,\nSupportive investigation ,\ndischarge summary ,\nclinical photo ,\nprocedure/operative notes"
     }
 ]

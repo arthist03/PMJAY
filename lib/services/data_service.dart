@@ -379,13 +379,27 @@ class DataService extends ChangeNotifier {
 
       // ALWAYS ensure `_allData` contains the full global catalog
       if (_allData.isEmpty && _currentDataset != 'uploaded') {
-         final String standardJson = await rootBundle.loadString('assets/maa_packages.json');
-         final String roboticJson = await rootBundle.loadString('assets/maa_robotic_surgeries.json');
-         
-         final standardList = await compute(parsePackages, ParseArgs(standardJson, 'Standard'));
-         final roboticList = await compute(parsePackages, ParseArgs(roboticJson, 'Robotic'));
-         
+         List<MedicalPackage> standardList = [];
+         List<MedicalPackage> roboticList = [];
+
+         try {
+           final String standardJson = await rootBundle.loadString('assets/maa_packages.json');
+           standardList = await compute(parsePackages, ParseArgs(standardJson, 'Standard'));
+           debugPrint('✅ Loaded ${standardList.length} Standard packages');
+         } catch (e) {
+           debugPrint('❌ Error loading Standard packages: $e');
+         }
+
+         try {
+           final String roboticJson = await rootBundle.loadString('assets/maa_robotic_surgeries.json');
+           roboticList = await compute(parsePackages, ParseArgs(roboticJson, 'Robotic'));
+           debugPrint('✅ Loaded ${roboticList.length} Robotic packages');
+         } catch (e) {
+           debugPrint('❌ Error loading Robotic packages: $e');
+         }
+
          _allData = [...standardList, ...roboticList];
+         debugPrint('📦 Total packages loaded: ${_allData.length}');
       }
       
       await _processData();

@@ -17,10 +17,13 @@ import 'admin/admin_dashboard.dart';
 import '../widgets/department_category_list.dart'; 
 import '../services/feedback_service.dart';
 import '../services/update_service.dart';
+import '../services/smart_search_service.dart';
 import '../screens/coming_soon_screen.dart';
 import '../widgets/mp_animated_icon.dart';
 import '../widgets/feature_tour_dialog.dart';
 import 'cart_screen.dart';
+import '../models/smart_search_result.dart';
+import '../services/smart_search_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -34,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   final ScrollController _scrollController = ScrollController();
   AnimationController? _pulseController;
   Animation<double>? _pulseAnimation;
+  SearchMode _searchMode = SearchMode.normal;
   
   Animation<double> get pulseAnim {
     if (_pulseController == null) {
@@ -141,10 +145,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     super.dispose();
   }
 
-  void _onSearchChanged(String query, DataService ds) {
+  void _onSearchChanged(String query, DataService ds, SmartSearchService ss) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
     _debounce = Timer(const Duration(milliseconds: 300), () async {
-      await ds.setSearch(query);
+      await ds.setSearch(query); // Track query in UI state
+      ss.setSearchMode(_searchMode); // Sync search mode
+      
+      if (_searchMode == SearchMode.normal || query.isEmpty) {
+        if (query.isEmpty) {
+          ss.clearSearch();
+        }
+      } else {
+        // AI Search
+        await ss.search(query);
+      }
     });
   }
 
@@ -155,8 +169,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      body: Consumer<DataService>(
-        builder: (context, dataService, child) {
+      body: Consumer2<DataService, SmartSearchService>(
+        builder: (context, dataService, smartSearchService, child) {
           return RefreshIndicator(
             onRefresh: () async {
               // Ensure we load both sets whenever requested
@@ -185,7 +199,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildSearchBarRow(context, dataService, theme),
+                        _buildSearchBarRow(context, dataService, smartSearchService, theme),
                         const SizedBox(height: 24),
                         _buildDatasetTabs(context, dataService, theme),
                         const SizedBox(height: 24),
@@ -204,7 +218,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       child: CircularProgressIndicator(color: theme.colorScheme.primary),
                     ),
                   )
-                else if (dataService.filteredData.isEmpty)
+                else if (dataService.filteredData.isEmpty && _searchMode == SearchMode.normal)
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: Center(
@@ -263,22 +277,94 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     ),
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: 20.0),
-                    sliver: SliverList(
-                      delegate: SliverChildBuilderDelegate(
-                        (context, index) {
-                          final pkg = dataService.currentPageData[index];
-                          // Simple fade in for performance
-                          if (index < 6) {
-                             return FadeInUp(
-                               duration: const Duration(milliseconds: 400),
-                               delay: Duration(milliseconds: index * 50),
-                               child: _buildCleanPackageCard(context, pkg, theme, isDark),
-                             );
+                    sliver: Builder(
+                      builder: (context) {
+                        List<MedicalPackage> displayPackages = dataService.filteredData;
+
+                        // In Smart mode, show only AI-selected packages
+                        if (_searchMode == SearchMode.smart && smartSearchService.result != null) {
+                          final result = smartSearchService.result!;
+
+                          // Collect only the AI-selected package codes
+                          final selectedCodes = <String>{};
+                          if (result.mainPackage != null) {
+                            selectedCodes.add(result.mainPackage!.packageCode);
                           }
-                          return _buildCleanPackageCard(context, pkg, theme, isDark);
-                        },
-                        childCount: dataService.currentPageData.length,
-                      ),
+                          if (result.autoImplant != null) {
+                            selectedCodes.add(result.autoImplant!.packageCode);
+                          }
+                          for (var addon in result.suggestedAddons) {
+                            selectedCodes.add(addon.packageCode);
+                          }
+                          // Also include raw_packages (alternatives)
+                          for (var raw in result.rawPackages) {
+                            selectedCodes.add(raw.code);
+                          }
+
+                          // Filter to only selected packages
+                          displayPackages = dataService.allData
+                              .where((p) => selectedCodes.contains(p.packageCode))
+                              .toList();
+                        }
+
+                        if (smartSearchService.isSearching) {
+                          return const SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.all(40.0),
+                              child: Center(
+                                child: Column(
+                                  children: [
+                                    CircularProgressIndicator(),
+                                    SizedBox(height: 16),
+                                    Text('Dr. Arth is analyzing your query...'),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+
+                        if (_searchMode == SearchMode.smart &&
+                            dataService.currentSearchQuery.isNotEmpty &&
+                            smartSearchService.result == null &&
+                            !smartSearchService.isSearching &&
+                            smartSearchService.error.isEmpty) {
+                           return const SliverToBoxAdapter(
+                             child: SizedBox(),
+                           );
+                        }
+
+                        if (smartSearchService.error.isNotEmpty && _searchMode == SearchMode.smart) {
+                          return SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.all(20.0),
+                              child: Text(
+                                smartSearchService.error,
+                                style: TextStyle(color: theme.colorScheme.error),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          );
+                        }
+
+                        return SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) {
+                              final pkg = displayPackages[index];
+                              // Simple fade in for performance
+                              if (index < 6) {
+                                return FadeInUp(
+                                  duration: const Duration(milliseconds: 400),
+                                  delay: Duration(milliseconds: index * 50),
+                                  child: _buildCleanPackageCard(context, pkg, theme, isDark),
+                                );
+                              }
+                              return _buildCleanPackageCard(context, pkg, theme, isDark);
+                            },
+                            childCount: displayPackages.length,
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -472,7 +558,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildSearchBarRow(BuildContext context, DataService dataService, ThemeData theme) {
+  Widget _buildSearchBarRow(BuildContext context, DataService dataService, SmartSearchService smartSearchService, ThemeData theme) {
     return FadeIn(
       duration: const Duration(milliseconds: 800),
       delay: const Duration(milliseconds: 200),
@@ -481,6 +567,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         children: [
           _buildPackageListDropdown(context, dataService, theme),
           const SizedBox(height: 12),
+          // Search Mode Selector
+          _buildSearchModeSelector(theme, dataService, smartSearchService),
+          const SizedBox(height: 12),
+          // Main Search Field
           Container(
             decoration: BoxDecoration(
               color: theme.cardTheme.color,
@@ -495,19 +585,35 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ),
             child: TextField(
               controller: _searchController,
-              onChanged: (val) => _onSearchChanged(val, dataService),
+              onChanged: (val) => _onSearchChanged(val, dataService, smartSearchService),
               style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 16),
               decoration: InputDecoration(
-                hintText: 'Search packages, codes...',
+                hintText: _getSearchHint(),
                 hintStyle: TextStyle(color: theme.hintColor.withOpacity(0.5)),
                 prefixIcon: Icon(Icons.search, color: theme.colorScheme.primary),
-                suffixIcon: dataService.currentSearchQuery.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _searchController.clear();
-                          dataService.setSearch('');
-                        },
+                suffixIcon: dataService.currentSearchQuery.isNotEmpty || smartSearchService.isSearching
+                    ? Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (smartSearchService.isSearching)
+                            const Padding(
+                              padding: EdgeInsets.only(right: 8.0),
+                              child: SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2),
+                              ),
+                            ),
+                          IconButton(
+                            icon: const Icon(Icons.clear),
+                            onPressed: () {
+                              _searchController.clear();
+                              dataService.setSearch('');
+                              smartSearchService.clearSearch();
+                              smartSearchService.clearProcedureAndDisease();
+                            },
+                          ),
+                        ],
                       )
                     : null,
                 border: InputBorder.none,
@@ -515,17 +621,336 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ),
           ),
+          // Show AI Results Card when in Smart mode with results
+          if (_searchMode == SearchMode.smart && smartSearchService.result != null)
+            _buildAIResultsCard(context, smartSearchService, theme),
         ],
       ),
     );
+  }
+
+  Widget _buildAIResultsCard(BuildContext context, SmartSearchService ss, ThemeData theme) {
+    final result = ss.result!;
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isDark
+              ? [const Color(0xFF1A365D), const Color(0xFF2D3748)]
+              : [const Color(0xFFE6F0FF), const Color(0xFFF0F7FF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: theme.colorScheme.primary.withOpacity(0.3),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Row(
+            children: [
+              Icon(Icons.auto_awesome, color: theme.colorScheme.primary, size: 20),
+              const SizedBox(width: 8),
+              Text(
+                "MediPackages' Recommendation",
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Doctor's Reasoning
+          if (result.doctorReasoning.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isDark ? Colors.black26 : Colors.white70,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                result.doctorReasoning,
+                style: TextStyle(
+                  fontSize: 13,
+                  color: theme.colorScheme.onSurface,
+                  height: 1.4,
+                ),
+              ),
+            ),
+
+          // Recommended Package
+          if (result.mainPackage != null) ...[
+            const SizedBox(height: 12),
+            _buildRecommendedPackageChip(
+              context: context,
+              label: 'RECOMMENDED',
+              code: result.mainPackage!.packageCode,
+              name: result.mainPackage!.packageName.split('\n').first,
+              rate: result.mainPackage!.rate,
+              color: Colors.green,
+              theme: theme,
+            ),
+          ],
+
+          // Implant
+          if (result.autoImplant != null) ...[
+            const SizedBox(height: 8),
+            _buildRecommendedPackageChip(
+              context: context,
+              label: 'IMPLANT',
+              code: result.autoImplant!.packageCode,
+              name: result.autoImplant!.packageName.split('\n').first,
+              rate: result.autoImplant!.rate,
+              color: Colors.orange,
+              theme: theme,
+            ),
+          ],
+
+          // Add-ons
+          if (result.suggestedAddons.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ...result.suggestedAddons.map((addon) => Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: _buildRecommendedPackageChip(
+                context: context,
+                label: 'ADD-ON',
+                code: addon.packageCode,
+                name: addon.packageName.split('\n').first,
+                rate: addon.rate,
+                color: Colors.blue,
+                theme: theme,
+              ),
+            )).toList(),
+          ],
+
+          // Blocked Rules (warnings)
+          if (result.blockedRules.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            ...result.blockedRules.map((rule) => Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              margin: const EdgeInsets.only(bottom: 4),
+              decoration: BoxDecoration(
+                color: Colors.red.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.warning_amber_rounded, size: 14, color: Colors.red),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      rule,
+                      style: const TextStyle(fontSize: 11, color: Colors.red),
+                    ),
+                  ),
+                ],
+              ),
+            )).toList(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRecommendedPackageChip({
+    required BuildContext context,
+    required String label,
+    required String code,
+    required String name,
+    required double rate,
+    required Color color,
+    required ThemeData theme,
+  }) {
+    return InkWell(
+      onTap: () {
+        // Find package and navigate to detail
+        final ds = context.read<DataService>();
+        final pkg = ds.allData.firstWhere(
+          (p) => p.packageCode == code,
+          orElse: () => ds.allData.first,
+        );
+        if (pkg.packageCode == code) {
+          ds.incrementViewCount(pkg.packageCode);
+          Navigator.push(context, SlideUpRoute(page: DetailScreen(package: pkg)));
+        }
+      },
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color.withOpacity(0.3)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    code,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12,
+                      color: theme.colorScheme.primary,
+                    ),
+                  ),
+                  Text(
+                    name.length > 50 ? '${name.substring(0, 50)}...' : name,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: theme.colorScheme.onSurface.withOpacity(0.7),
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              '₹${rate.toStringAsFixed(0)}',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: color,
+              ),
+            ),
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right, size: 16, color: color),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchModeSelector(ThemeData theme, DataService ds, SmartSearchService ss) {
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF21262D) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: SearchMode.values.map((mode) {
+          final isSelected = _searchMode == mode;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () {
+                setState(() => _searchMode = mode);
+                _onSearchChanged(_searchController.text, ds, ss); // Retrigger search for new mode
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? theme.colorScheme.primary
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: isSelected
+                      ? [
+                          BoxShadow(
+                            color: theme.colorScheme.primary.withOpacity(0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      _getModeIcon(mode),
+                      size: 16,
+                      color: isSelected
+                          ? Colors.white
+                          : (isDark ? Colors.grey[400] : Colors.grey[600]),
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      _getModeLabel(mode),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                        color: isSelected
+                            ? Colors.white
+                            : (isDark ? Colors.grey[400] : Colors.grey[600]),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
+  IconData _getModeIcon(SearchMode mode) {
+    switch (mode) {
+      case SearchMode.normal:
+        return Icons.search;
+      case SearchMode.smart:
+        return Icons.auto_awesome;
+    }
+  }
+
+  String _getModeLabel(SearchMode mode) {
+    switch (mode) {
+      case SearchMode.normal:
+        return 'Normal Search';
+      case SearchMode.smart:
+        return 'Smart Search';
+    }
+  }
+
+  String _getSearchHint() {
+    switch (_searchMode) {
+      case SearchMode.normal:
+        return 'Search packages, codes...';
+      case SearchMode.smart:
+        return 'Enter procedure, disease, or symptoms...';
+    }
   }
 
   Widget _buildPackageListDropdown(BuildContext context, DataService dataService, ThemeData theme) {
     final activeListFilters = dataService.activeFilters['packageList'];
     final hasSelection = activeListFilters != null && activeListFilters.isNotEmpty;
     // For single selection, we can just grab the first one if it exists
-    final rawSelection = hasSelection ? activeListFilters.first : 'Select Package';
-    final uiSelection = rawSelection == 'Standard' ? 'MAA YOJANA Standard' : (rawSelection == 'Robotic' ? 'MAA YOJANA Robotic' : rawSelection);
+    final rawSelection = hasSelection ? activeListFilters.first : 'All';
+    final uiSelection = rawSelection == 'Standard' 
+        ? 'MAA YOJANA Standard' 
+        : (rawSelection == 'Robotic' ? 'MAA YOJANA Robotic' : 'All Packages');
 
     return AnimatedBuilder(
       animation: pulseAnim,
@@ -533,21 +958,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         return Container(
           width: double.infinity,
           decoration: BoxDecoration(
-            color: hasSelection ? Colors.transparent : theme.cardTheme.color,
+            color: theme.cardTheme.color,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: hasSelection
-                  ? Colors.transparent
-                  : theme.colorScheme.primary.withOpacity(pulseAnim.value),
-              width: hasSelection ? 1 : 2,
+              color: theme.colorScheme.primary.withOpacity(0.3),
+              width: 1,
             ),
-            boxShadow: hasSelection ? [] : [
-              BoxShadow(
-                color: theme.colorScheme.primary.withOpacity(0.15 * pulseAnim.value),
-                blurRadius: 12,
-                spreadRadius: 2,
-              ),
-            ],
           ),
       child: PopupMenuButton<String>(
         tooltip: 'Select Package List',
@@ -559,27 +975,26 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           minWidth: MediaQuery.of(context).size.width - 32,
           maxWidth: MediaQuery.of(context).size.width - 32,
         ),
-        onSelected: (String value) {
-          // If the user selects the same option, toggle it off (which reverts to 'Select Package' meaning all)
-          if (hasSelection && activeListFilters.contains(value)) {
-             dataService.toggleFilter('packageList', value);
-             return;
-          }
-
-          // Otherwise, clear any existing selection and set the new one
-          if (hasSelection) {
+        onSelected: (String value) async {
+          // Clear any existing selection
+          if (activeListFilters != null) {
             final toRemove = activeListFilters.toList();
             for (var old in toRemove) {
-               dataService.toggleFilter('packageList', old);
+               await dataService.toggleFilter('packageList', old);
             }
           }
-          dataService.toggleFilter('packageList', value);
+          
+          if (value != 'All') {
+            await dataService.toggleFilter('packageList', value);
+          }
         },
         itemBuilder: (context) {
-           final lists = ['Standard', 'Robotic'];
+           final lists = ['All', 'Standard', 'Robotic'];
            return lists.map((list) {
               final isSelected = list == rawSelection;
-              final displayList = list == 'Standard' ? 'MAA YOJANA Standard' : 'MAA YOJANA Robotic';
+              final displayList = list == 'Standard' 
+                  ? 'MAA YOJANA Standard' 
+                  : (list == 'Robotic' ? 'MAA YOJANA Robotic' : 'All Packages');
               return PopupMenuItem<String>(
                 value: list,
                 child: Container(
@@ -599,40 +1014,23 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
            }).toList();
         },
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16, vertical: hasSelection ? 8 : 16),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
           child: Row(
-            mainAxisAlignment: hasSelection ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              if (!hasSelection) ...[
-                Text(
-                  uiSelection,
-                  style: TextStyle(
-                    color: theme.colorScheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
+              Text(
+                uiSelection,
+                style: TextStyle(
+                  color: theme.colorScheme.onSurface,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
                 ),
-                Icon(
-                  Icons.keyboard_arrow_down,
-                  color: theme.disabledColor,
-                  size: 20,
-                ),
-              ] else ...[
-                Text(
-                  uiSelection,
-                  style: TextStyle(
-                    color: theme.colorScheme.onBackground,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 26,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Icon(
-                  Icons.arrow_drop_down_circle_outlined,
-                  color: theme.colorScheme.primary,
-                  size: 24,
-                ),
-              ],
+              ),
+              Icon(
+                Icons.arrow_drop_down_circle_outlined,
+                color: theme.colorScheme.primary,
+                size: 24,
+              ),
             ],
           ),
         ),
@@ -1191,81 +1589,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   Widget _buildPaginationBar(BuildContext context, DataService dataService, ThemeData theme) {
     return Container(
-       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
        decoration: BoxDecoration(
          color: theme.scaffoldBackgroundColor,
          border: Border(top: BorderSide(color: theme.dividerColor)),
        ),
        child: Row(
-         mainAxisAlignment: MainAxisAlignment.spaceBetween,
+         mainAxisAlignment: MainAxisAlignment.center,
          children: [
-           // Page Info Text - Flexible to avoid pushing other widgets
-           Flexible(
-             child: Text(
-               dataService.pageInfo,
-               style: TextStyle(fontSize: 12, color: theme.disabledColor, fontWeight: FontWeight.w500),
-               overflow: TextOverflow.ellipsis,
-             ),
-           ),
-           // Controls Row
-           Row(
-             mainAxisSize: MainAxisSize.min,
-             children: [
-               IconButton(
-                 icon: const Icon(Icons.first_page),
-                 tooltip: 'First Page',
-                 onPressed: dataService.currentPage > 1 
-                   ? () => dataService.setPage(1) 
-                   : null,
-                 splashRadius: 20,
-                 padding: EdgeInsets.zero,
-                 constraints: const BoxConstraints(),
-               ),
-               const SizedBox(width: 12),
-               IconButton(
-                 icon: const Icon(Icons.chevron_left),
-                 onPressed: dataService.currentPage > 1 
-                   ? () => dataService.setPage(dataService.currentPage - 1) 
-                   : null,
-                 splashRadius: 20,
-                 padding: EdgeInsets.zero,
-                 constraints: const BoxConstraints(),
-               ),
-               const SizedBox(width: 8),
-               Container(
-                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                 decoration: BoxDecoration(
-                   color: theme.cardTheme.color,
-                   borderRadius: BorderRadius.circular(8),
-                   border: Border.all(color: theme.dividerColor),
-                 ),
-                 child: Text(
-                   '${dataService.currentPage}/${dataService.totalPages}',
-                   style: TextStyle(color: theme.colorScheme.onBackground, fontWeight: FontWeight.bold, fontSize: 13),
-                 ),
-               ),
-               const SizedBox(width: 8),
-               IconButton(
-                 icon: const Icon(Icons.chevron_right),
-                 onPressed: dataService.currentPage < dataService.totalPages
-                   ? () => dataService.setPage(dataService.currentPage + 1)
-                   : null,
-                 splashRadius: 20,
-                 padding: EdgeInsets.zero,
-                 constraints: const BoxConstraints(),
-               ),
-               const SizedBox(width: 12),
-               IconButton(
-                 icon: const Icon(Icons.last_page),
-                 tooltip: 'Last Page',
-                 onPressed: dataService.currentPage < dataService.totalPages
-                   ? () => dataService.setPage(dataService.totalPages)
-                   : null,
-                 splashRadius: 20,
-                 padding: EdgeInsets.zero,
-                 constraints: const BoxConstraints(),
-               ),
-             ],
+           Icon(Icons.inventory_2_outlined, size: 16, color: theme.colorScheme.primary),
+           const SizedBox(width: 8),
+           Text(
+             '${dataService.totalRows} packages',
+             style: TextStyle(fontSize: 13, color: theme.colorScheme.onBackground, fontWeight: FontWeight.w600),
            ),
          ],
        ),
