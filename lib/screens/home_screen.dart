@@ -214,19 +214,53 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           Icon(Icons.search_off, size: 64, color: theme.disabledColor),
                           const SizedBox(height: 16),
                           Text(
-                            'No packages found',
+                            'No packages available',
                             style: theme.textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.bold,
                               color: theme.colorScheme.onBackground.withOpacity(0.6),
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text('Try a different search or filter', style: TextStyle(color: theme.colorScheme.onBackground.withOpacity(0.5))),
+                          Text('Try a different search or check spelling', style: TextStyle(color: theme.colorScheme.onBackground.withOpacity(0.5))),
                         ],
                       ),
                     ),
                   )
-                else
+                else ...[
+                  // Show "Showing results for" when fuzzy search corrected the query
+                  if (dataService.correctedSearchQuery != null)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primaryContainer.withOpacity(0.3),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.info_outline, size: 18, color: theme.colorScheme.primary),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: RichText(
+                                  text: TextSpan(
+                                    style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 14),
+                                    children: [
+                                      const TextSpan(text: 'Showing results for '),
+                                      TextSpan(
+                                        text: '"${dataService.correctedSearchQuery}"',
+                                        style: TextStyle(fontWeight: FontWeight.bold, color: theme.colorScheme.primary),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   SliverPadding(
                     padding: const EdgeInsets.symmetric(horizontal: 20.0),
                     sliver: SliverList(
@@ -247,6 +281,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       ),
                     ),
                   ),
+                ],
                 const SliverToBoxAdapter(child: SizedBox(height: 100)),
               ],
             ),

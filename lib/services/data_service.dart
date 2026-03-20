@@ -54,6 +54,7 @@ class DataService extends ChangeNotifier {
   String _currentDataset = 'packages';
   String _lastActiveDataset = 'packages'; // Track the user's selected tab
   String _searchQuery = '';
+  String? _correctedSearchQuery; // Track if fuzzy matching corrected the query
   final Map<String, Set<String>> _activeFilters = {};
   String? _sortColumn;
   bool _sortAscending = true;
@@ -78,6 +79,7 @@ class DataService extends ChangeNotifier {
   bool get sortAscending => _sortAscending;
   Map<String, Set<String>> get activeFilters => _activeFilters;
   String get currentSearchQuery => _searchQuery;
+  String? get correctedSearchQuery => _correctedSearchQuery; // For showing "Did you mean: X?"
   
   // Public access to files
   List<UploadedFile> get uploadedFiles => _uploadedFiles;
@@ -450,16 +452,18 @@ class DataService extends ChangeNotifier {
 
     if (_searchQuery.isEmpty) {
       filtered = preFiltered;
+      _correctedSearchQuery = null; // Clear correction when no search
     } else {
       final query = _searchQuery.toLowerCase().trim();
-      
+      _correctedSearchQuery = null; // Reset before searching
+
       bool matchesQuery(MedicalPackage pkg, String searchStr) {
          final target = "${pkg.packageName} ${pkg.packageCode} ${pkg.speciality}".toLowerCase();
          final terms = searchStr.split(RegExp(r'\s+'));
          if (terms.isEmpty) return false;
          return terms.every((term) => target.contains(term));
       }
-      
+
       var matchedPackages = preFiltered.where((pkg) => matchesQuery(pkg, query)).toList();
 
       if (matchedPackages.isEmpty && query.length >= 3) {
@@ -471,27 +475,42 @@ class DataService extends ChangeNotifier {
                if (w.length >= 3) vocabulary.add(w);
             }
          }
-         
+
          final queryWords = query.split(RegExp(r'\s+'));
          bool hasCorrected = false;
          List<String> correctedTerms = [];
+
+         // Helper to check if two words are actually similar (share starting chars or significant overlap)
+         bool isTrulySimilar(String queryWord, String matchWord) {
+            // Must share at least first 2 characters for typo correction
+            if (queryWord.length >= 2 && matchWord.length >= 2) {
+               if (queryWord.substring(0, 2) == matchWord.substring(0, 2)) return true;
+            }
+            // Or check if they share at least 60% of characters in common
+            final qChars = queryWord.split('').toSet();
+            final mChars = matchWord.split('').toSet();
+            final common = qChars.intersection(mChars).length;
+            final maxLen = qChars.length > mChars.length ? qChars.length : mChars.length;
+            return (common / maxLen) >= 0.6;
+         }
 
          for (var qWord in queryWords) {
             if (qWord.length < 3) {
                correctedTerms.add(qWord);
                continue;
             }
-            
+
             final results = await FuzzyBolt.searchWithScores<String>(
               vocabulary.toList(),
               qWord,
               selectors: [(String s) => s],
-              strictThreshold: 0.85,
-              typeThreshold: 0.60,
+              strictThreshold: 0.80,
+              typeThreshold: 0.70,
               maxResults: 1,
             );
-            
-            if (results.isNotEmpty && results.first.score > 0.60) {
+
+            // Only use correction if score is high AND words are truly similar
+            if (results.isNotEmpty && results.first.score > 0.70 && isTrulySimilar(qWord, results.first.item)) {
                final bestWord = results.first.item;
                correctedTerms.add(bestWord);
                if (bestWord != qWord) hasCorrected = true;
@@ -499,10 +518,14 @@ class DataService extends ChangeNotifier {
                correctedTerms.add(qWord);
             }
          }
-         
+
          if (hasCorrected) {
              final correctedQuery = correctedTerms.join(' ');
              matchedPackages = preFiltered.where((pkg) => matchesQuery(pkg, correctedQuery)).toList();
+             // Only set corrected query if we found results with the correction
+             if (matchedPackages.isNotEmpty) {
+               _correctedSearchQuery = correctedQuery;
+             }
          }
       }
 
