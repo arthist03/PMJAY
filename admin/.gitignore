@@ -1,22 +1,3 @@
-# Flutter
-.dart_tool/
-.packages
-build/
-.flutter-plugins
-.flutter-plugins-dependencies
-
-# Firebase
-android/app/google-services.json
-
-# Logs
-*.log
-
-# Misc
-analysis.txt
-build_log.txt
-build_log_utf8.txt
-run_log.txt
-
 # Logs
 logs
 *.log
@@ -46,22 +27,3 @@ dist-ssr
 .env.local
 .env.development
 .env.production
-.env.example
-
-# Firebase
-ios/Runner/GoogleService-Info.plist
-
-# Llama
-llama_cpu/
-
-node_modules/
-dist/
-build/
-*.zip
-*.mp4
-*.exe
-.env
-
-*.dll
-server/bin/
-
