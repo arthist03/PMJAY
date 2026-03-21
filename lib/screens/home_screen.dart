@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
 import '../features/ocr/providers/ocr_provider.dart';
 import '../features/ocr/screens/ocr_home_screen.dart';
 import '../features/ocr/widgets/ocr_error_boundary.dart';
@@ -134,19 +136,39 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   void _onSearchChanged(String query, DataService ds, SmartSearchService ss) {
     if (_debounce?.isActive ?? false) _debounce!.cancel();
-    _debounce = Timer(const Duration(milliseconds: 300), () async {
-      await ds.setSearch(query); // Track query in UI state
-      ss.setSearchMode(_searchMode); // Sync search mode
-      
-      if (_searchMode == SearchMode.normal || query.isEmpty) {
+
+    if (_searchMode == SearchMode.normal) {
+      _debounce = Timer(const Duration(milliseconds: 250), () async {
+        await ds.setSearch(query);
         if (query.isEmpty) {
           ss.clearSearch();
         }
-      } else {
-        // AI Search
-        await ss.search(query);
-      }
-    });
+      });
+      return;
+    }
+
+    if (query.isEmpty) {
+      _debounce = Timer(const Duration(milliseconds: 120), () async {
+        await ds.setSearch('');
+        ss.clearSearch();
+      });
+    }
+  }
+
+  Future<void> _executeSearch(DataService ds, SmartSearchService ss) async {
+    final query = _searchController.text.trim();
+
+    await ds.setSearch(query);
+    ss.setSearchMode(_searchMode);
+
+    if (query.isEmpty) {
+      ss.clearSearch();
+      return;
+    }
+
+    if (_searchMode == SearchMode.smart) {
+      await ss.search(query);
+    }
   }
 
   @override
@@ -180,6 +202,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                    SliverToBoxAdapter(
                      child: _buildUpdateBanner(theme),
                    ),
+                SliverToBoxAdapter(
+                  child: _buildAiUsageWarningBanner(context, theme, isDark),
+                ),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -399,6 +424,154 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
+  Widget _buildAiUsageWarningBanner(BuildContext context, ThemeData theme, bool isDark) {
+    final auth = context.read<AuthService>();
+    final user = auth.currentUser;
+    if (user == null) return const SizedBox.shrink();
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
+      builder: (context, snapshot) {
+        final data = snapshot.data?.data() ?? const <String, dynamic>{};
+        final status = _readAiLimitStatus(data);
+        final usedToday = status['usedToday'] ?? 0;
+        final dailyLimit = status['limit'] ?? 20;
+        final warningThreshold = dailyLimit >= 50 ? 40 : 15;
+
+        if (usedToday < warningThreshold || usedToday >= dailyLimit) {
+          return const SizedBox.shrink();
+        }
+
+        final remaining = (dailyLimit - usedToday).clamp(0, 1 << 30);
+        final progress = dailyLimit <= 0 ? 0.0 : (usedToday / dailyLimit).clamp(0.0, 1.0);
+
+        return Container(
+          margin: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? [const Color(0xFF2F2615), const Color(0xFF221C10)]
+                  : [const Color(0xFFFFF8E1), const Color(0xFFFFF2CC)],
+            ),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.65)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFF59E0B).withOpacity(isDark ? 0.16 : 0.10),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF59E0B).withOpacity(0.18),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    child: const Icon(Icons.warning_amber_rounded, color: Color(0xFFF59E0B), size: 18),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'AI usage is nearing today\'s limit',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF7C2D12),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    '$usedToday/$dailyLimit',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF92400E),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'You have $remaining requests remaining for today.',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: isDark ? const Color(0xFFFDE68A).withOpacity(0.92) : const Color(0xFF7C2D12),
+                ),
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 6,
+                  backgroundColor: const Color(0xFFF59E0B).withOpacity(0.18),
+                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFF59E0B)),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Map<String, int> _readAiLimitStatus(Map<String, dynamic> userData) {
+    final usage = (userData['aiUsage'] is Map<String, dynamic>)
+        ? userData['aiUsage'] as Map<String, dynamic>
+        : <String, dynamic>{};
+
+    final role = (userData['role'] ?? 'user').toString();
+    final baseLimit = (role == 'admin' || role == 'super_admin') ? 50 : 20;
+    final bonus = int.tryParse((usage['limitBonusRequests'] ?? userData['aiLimitBonusRequests'] ?? 0).toString()) ?? 0;
+
+    final dayKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final daily = (usage['daily'] is Map<String, dynamic>) ? usage['daily'] as Map<String, dynamic> : <String, dynamic>{};
+    final today = (daily[dayKey] is Map<String, dynamic>) ? daily[dayKey] as Map<String, dynamic> : <String, dynamic>{};
+    int usedToday = int.tryParse((today['requests'] ?? 0).toString()) ?? 0;
+
+    // Backward-compatible fallback for accounts with total counters but missing daily bucket.
+    if (usedToday == 0) {
+      final totalRequests = int.tryParse((
+        usage['totalRequests'] ??
+        userData['aiRequestCount'] ??
+        userData['smartSearchCount'] ??
+        userData['aiSmartSearchCount'] ??
+        userData['aiOcrCount'] ??
+        0
+          ).toString()) ?? 0;
+      final rawLastUsed = usage['lastUsedAt'] ?? userData['aiLastUsedAt'];
+      DateTime? lastUsedAt;
+      if (rawLastUsed is Timestamp) {
+        lastUsedAt = rawLastUsed.toDate();
+      } else if (rawLastUsed is DateTime) {
+        lastUsedAt = rawLastUsed;
+      } else {
+        lastUsedAt = DateTime.tryParse((rawLastUsed ?? '').toString());
+      }
+
+      if (totalRequests > 0 && lastUsedAt != null && DateFormat('yyyy-MM-dd').format(lastUsedAt) == dayKey) {
+        usedToday = totalRequests;
+      }
+    }
+
+    return {
+      'usedToday': usedToday,
+      'limit': baseLimit + bonus,
+    };
+  }
+
   Widget _buildModernAppBar(BuildContext context, ThemeData theme, bool isDark) {
     return SliverAppBar(
       backgroundColor: theme.scaffoldBackgroundColor,
@@ -605,36 +778,46 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             child: TextField(
               controller: _searchController,
               onChanged: (val) => _onSearchChanged(val, dataService, smartSearchService),
+              onSubmitted: (_) => _executeSearch(dataService, smartSearchService),
+              textInputAction: TextInputAction.search,
               style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 16),
               decoration: InputDecoration(
                 hintText: _getSearchHint(),
                 hintStyle: TextStyle(color: theme.hintColor.withOpacity(0.5)),
                 prefixIcon: Icon(Icons.search, color: theme.colorScheme.primary),
-                suffixIcon: dataService.currentSearchQuery.isNotEmpty || smartSearchService.isSearching
-                    ? Row(
+                suffixIcon: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (smartSearchService.isSearching)
-                            const Padding(
-                              padding: EdgeInsets.only(right: 8.0),
-                              child: SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(strokeWidth: 2),
-                              ),
-                            ),
                           IconButton(
-                            icon: const Icon(Icons.clear),
-                            onPressed: () {
-                              _searchController.clear();
-                              dataService.setSearch('');
-                              smartSearchService.clearSearch();
-                              smartSearchService.clearProcedureAndDisease();
-                            },
+                            tooltip: 'Search',
+                            icon: Icon(Icons.search_rounded, color: theme.colorScheme.primary),
+                            onPressed: smartSearchService.isSearching
+                                ? null
+                                : () => _executeSearch(dataService, smartSearchService),
                           ),
+                          if (dataService.currentSearchQuery.isNotEmpty || _searchController.text.isNotEmpty || smartSearchService.isSearching)
+                            ...[
+                              if (smartSearchService.isSearching)
+                                const Padding(
+                                  padding: EdgeInsets.only(right: 8.0),
+                                  child: SizedBox(
+                                    width: 16,
+                                    height: 16,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  ),
+                                ),
+                              IconButton(
+                                icon: const Icon(Icons.clear),
+                                onPressed: () {
+                                  _searchController.clear();
+                                  dataService.setSearch('');
+                                  smartSearchService.clearSearch();
+                                  smartSearchService.clearProcedureAndDisease();
+                                },
+                              ),
+                            ],
                         ],
-                      )
-                    : null,
+                      ),
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               ),
@@ -1166,7 +1349,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             child: GestureDetector(
               onTap: () {
                 setState(() => _searchMode = mode);
-                _onSearchChanged(_searchController.text, ds, ss); // Retrigger search for new mode
+                ss.setSearchMode(mode);
+                if (_searchController.text.trim().isEmpty) {
+                  ss.clearSearch();
+                }
               },
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),

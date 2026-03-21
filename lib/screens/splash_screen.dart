@@ -23,10 +23,12 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   late AnimationController _mainController;
   late AnimationController _pulseController;
   late AnimationController _rotateController;
+  bool _didPrecacheLogo = false;
 
   // Animations
   late Animation<double> _logoScale;
   late Animation<double> _logoOpacity;
+  late Animation<Offset> _logoSlide;
   late Animation<double> _ring1Scale;
   late Animation<double> _ring2Scale;
   late Animation<double> _ring3Scale;
@@ -37,6 +39,16 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   late Animation<double> _taglineOpacity;
   late Animation<double> _dotsOpacity;
   late Animation<double> _glowOpacity;
+
+  final List<_ParticleSpec> _particles = List.generate(12, (i) {
+    final random = math.Random(42 + i);
+    return _ParticleSpec(
+      dx: random.nextDouble(),
+      dy: random.nextDouble(),
+      size: 3.0 + random.nextDouble() * 4,
+      delay: random.nextDouble(),
+    );
+  });
 
   @override
   void initState() {
@@ -66,6 +78,9 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     );
     _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _mainController, curve: const Interval(0.0, 0.1, curve: Curves.easeIn)),
+    );
+    _logoSlide = Tween<Offset>(begin: const Offset(0, 0.08), end: Offset.zero).animate(
+      CurvedAnimation(parent: _mainController, curve: const Interval(0.0, 0.22, curve: Curves.easeOutCubic)),
     );
 
     // Phase 1b: Expanding rings (100-800ms)
@@ -119,10 +134,22 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     _mainController.forward();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_didPrecacheLogo) {
+      _didPrecacheLogo = true;
+      precacheImage(const AssetImage('assets/icon/icon.png'), context);
+    }
+  }
+
   Future<void> _navigate() async {
     // 0. Check for Updates immediately
     try {
-      final updateInfo = await UpdateService.checkForUpdate();
+      final updateInfo = await UpdateService.checkForUpdate().timeout(
+        const Duration(seconds: 4),
+        onTimeout: () => null,
+      );
       if (updateInfo != null && mounted) {
         await Navigator.of(context).push(
           MaterialPageRoute(
@@ -162,7 +189,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
     // 3. Load Profile to check onboarding status
     try {
-      await authService.loadUserProfile();
+      await authService.loadUserProfile().timeout(const Duration(seconds: 6));
     } catch (e) {
       if (mounted) {
         authService.signOut();
@@ -228,6 +255,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
       body: AnimatedBuilder(
         animation: Listenable.merge([_mainController, _pulseController, _rotateController]),
         builder: (context, child) {
+          final size = MediaQuery.of(context).size;
           return Container(
             width: double.infinity,
             height: double.infinity,
@@ -247,7 +275,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
               alignment: Alignment.center,
               children: [
                 // Background floating particles
-                ..._buildParticles(),
+                ..._buildParticles(size),
 
                 // Main content
                 Column(
@@ -327,20 +355,23 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                           // Logo
                           Opacity(
                             opacity: _logoOpacity.value,
-                            child: Transform.scale(
-                              scale: _logoScale.value,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(30),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.2),
-                                      blurRadius: 30,
-                                      offset: const Offset(0, 10),
-                                    ),
-                                  ],
+                            child: SlideTransition(
+                              position: _logoSlide,
+                              child: Transform.scale(
+                                scale: _logoScale.value,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(30),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(0.2),
+                                        blurRadius: 30,
+                                        offset: const Offset(0, 10),
+                                      ),
+                                    ],
+                                  ),
+                                  child: const AppLogo(size: 100),
                                 ),
-                                child: const AppLogo(size: 100),
                               ),
                             ),
                           ),
@@ -483,22 +514,16 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     );
   }
 
-  List<Widget> _buildParticles() {
-    final random = math.Random(42); // Fixed seed for consistency
-    return List.generate(12, (i) {
-      final size = 3.0 + random.nextDouble() * 4;
-      final left = random.nextDouble() * 400;
-      final top = random.nextDouble() * 800;
-      final delay = random.nextDouble();
-
+  List<Widget> _buildParticles(Size screenSize) {
+    return _particles.map((p) {
       return Positioned(
-        left: left,
-        top: top,
+        left: p.dx * screenSize.width,
+        top: p.dy * screenSize.height,
         child: Opacity(
-          opacity: ((_pulseController.value + delay) % 1.0 * 0.4).clamp(0.05, 0.25),
+          opacity: ((_pulseController.value + p.delay) % 1.0 * 0.4).clamp(0.05, 0.25),
           child: Container(
-            width: size,
-            height: size,
+            width: p.size,
+            height: p.size,
             decoration: BoxDecoration(
               color: Colors.white,
               shape: BoxShape.circle,
@@ -512,8 +537,22 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
           ),
         ),
       );
-    });
+    }).toList();
   }
+}
+
+class _ParticleSpec {
+  final double dx;
+  final double dy;
+  final double size;
+  final double delay;
+
+  const _ParticleSpec({
+    required this.dx,
+    required this.dy,
+    required this.size,
+    required this.delay,
+  });
 }
 
 // Dashed circle painter for the outer ring

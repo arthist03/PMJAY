@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import '../models/ocr_result.dart';
+import '../../../services/ai_usage_tracker_service.dart';
 
 class OcrService {
   // Use 10.0.2.2 for Android Emulator → your PC
@@ -15,6 +16,11 @@ class OcrService {
   /// Phase A: OCR → AI Doctor → pending_review
   Future<OcrPageResult> processImage(File imageFile, int pageIndex, {Function(String)? onStepProgress}) async {
     try {
+      final limitStatus = await AiUsageTrackerService.getLimitStatus();
+      if (!limitStatus.allowed) {
+        return OcrPageResult.error(pageIndex, imageFile.path, 'Today\'s AI limit reached (${limitStatus.usedToday}/${limitStatus.limit}). Contact Super Admin.');
+      }
+
       if (!imageFile.existsSync()) {
         throw Exception("Image file not found on device.");
       }
@@ -94,6 +100,15 @@ class OcrService {
 
         debugPrint("🎉 OCR Result! Phase: $status, Session: $sessionId");
 
+        final usage = _extractUsageFromResponse(result);
+        final fileSizeBytes = imageFile.existsSync() ? imageFile.lengthSync() : 0;
+        final estimatedPrompt = usage['promptTokens'] ?? _estimateVisionPromptTokens(fileSizeBytes);
+        final estimatedCompletion = usage['completionTokens'] ?? _estimateTokensFromText(jsonEncode(extracted));
+        await AiUsageTrackerService.recordOcr(
+          promptTokens: estimatedPrompt,
+          completionTokens: estimatedCompletion,
+        );
+
         final List<OcrBlock> blocks = _buildBlocksFromData(extracted);
 
         return OcrPageResult(
@@ -156,6 +171,11 @@ class OcrService {
     Function(String)? onStepProgress,
   }) async {
     try {
+      final limitStatus = await AiUsageTrackerService.getLimitStatus();
+      if (!limitStatus.allowed) {
+        return OcrPageResult.error(pageIndex, imagePath, 'Today\'s AI limit reached (${limitStatus.usedToday}/${limitStatus.limit}). Contact Super Admin.');
+      }
+
       final request = http.Request('POST', Uri.parse(_retryUrl));
       request.headers['Content-Type'] = 'application/json';
       request.headers['X-API-Key'] = _apiKey;
@@ -207,6 +227,15 @@ class OcrService {
       final result = jsonDecode(finalResultJson!);
       if (result['success'] == true) {
         final extracted = result['preview'] ?? {};
+
+        final usage = _extractUsageFromResponse(result);
+        final estimatedPrompt = usage['promptTokens'] ?? _estimateTokensFromText(reason.isNotEmpty ? reason : 'ocr retry');
+        final estimatedCompletion = usage['completionTokens'] ?? _estimateTokensFromText(jsonEncode(extracted));
+        await AiUsageTrackerService.recordOcr(
+          promptTokens: estimatedPrompt,
+          completionTokens: estimatedCompletion,
+        );
+
         return OcrPageResult(
           pageIndex: pageIndex,
           imagePath: imagePath,
@@ -253,6 +282,46 @@ class OcrService {
     }
 
     return blocks;
+  }
+
+  int _estimateTokensFromText(String text) {
+    final normalized = text.trim();
+    if (normalized.isEmpty) return 0;
+    return (normalized.length / 4).ceil();
+  }
+
+  int _estimateVisionPromptTokens(int imageBytes) {
+    if (imageBytes <= 0) return 120;
+    final kb = imageBytes / 1024;
+    final estimate = (kb * 1.5).round();
+    return estimate.clamp(120, 5000).toInt();
+  }
+
+  Map<String, int?> _extractUsageFromResponse(dynamic data) {
+    if (data is! Map<String, dynamic>) {
+      return {'promptTokens': null, 'completionTokens': null};
+    }
+
+    dynamic usage = data['usage'] ?? data['token_usage'];
+    if (usage == null && data['result'] is Map<String, dynamic>) {
+      final resultMap = data['result'] as Map<String, dynamic>;
+      usage = resultMap['usage'] ?? resultMap['token_usage'];
+    }
+
+    if (usage is! Map<String, dynamic>) {
+      return {'promptTokens': null, 'completionTokens': null};
+    }
+
+    int? asInt(dynamic value) {
+      final parsed = int.tryParse(value?.toString() ?? '');
+      if (parsed == null || parsed < 0) return null;
+      return parsed;
+    }
+
+    return {
+      'promptTokens': asInt(usage['prompt_tokens'] ?? usage['promptTokens'] ?? usage['input_tokens'] ?? usage['inputTokens']),
+      'completionTokens': asInt(usage['completion_tokens'] ?? usage['completionTokens'] ?? usage['output_tokens'] ?? usage['outputTokens']),
+    };
   }
 
   Future<List<OcrPageResult>> processMultiple(

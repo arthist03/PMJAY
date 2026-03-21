@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
 import '../services/auth_service.dart';
 import '../services/data_service.dart';
 import 'auth/login_screen.dart';
@@ -10,8 +12,15 @@ import '../services/update_service.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../providers/theme_provider.dart';
 
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
+
+  @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  int _usageRangeDays = 1;
 
   @override
   Widget build(BuildContext context) {
@@ -35,8 +44,13 @@ class SettingsScreen extends StatelessWidget {
               _buildProfileCard(context, auth, theme, isDark),
               const SizedBox(height: 24),
 
-              // 2. Data Management
-              // 2. Feedback Note
+              // 2. AI Usage
+              _buildSectionHeader('AI Usage', theme),
+              _buildAiUsageCard(context, auth, theme, isDark),
+              const SizedBox(height: 24),
+
+              // 3. Data Management
+              // 3. Feedback Note
               _buildSectionHeader('Packages', theme),
               Container(
                 margin: const EdgeInsets.only(bottom: 12),
@@ -66,7 +80,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               const Divider(height: 32),
 
-              // 3. Preferences & Account
+              // 4. Preferences & Account
               _buildSectionHeader('Preferences', theme),
               Consumer<ThemeProvider>(
                 builder: (context, themeProvider, _) {
@@ -107,7 +121,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               const Divider(height: 32),
 
-              // 4. About
+              // 5. About
               _buildSectionHeader('About', theme),
                 FutureBuilder<PackageInfo>(
                   future: PackageInfo.fromPlatform(),
@@ -189,7 +203,7 @@ class SettingsScreen extends StatelessWidget {
               ),
               const SizedBox(height: 32),
 
-              // 5. Sign Out
+              // 6. Sign Out
               SizedBox(
                 width: double.infinity,
                 child: TextButton(
@@ -209,6 +223,377 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildAiUsageCard(BuildContext context, AuthService auth, ThemeData theme, bool isDark) {
+    final user = auth.currentUser;
+    if (user == null) {
+      return const SizedBox.shrink();
+    }
+
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
+      builder: (context, snapshot) {
+        final data = snapshot.data?.data() ?? const <String, dynamic>{};
+        final usage = _extractUsage(data, _usageRangeDays);
+
+        return Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: theme.cardTheme.color,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
+            ),
+            boxShadow: isDark
+                ? []
+                : [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.04),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(Icons.insights_rounded, color: theme.colorScheme.primary, size: 18),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Your AI Usage',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: theme.textTheme.titleMedium?.color,
+                    ),
+                  ),
+                ],
+              ),
+              if (usage.showThresholdWarning) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF4B3A11).withOpacity(0.35) : const Color(0xFFFFF8E1),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.55)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.warning_amber_rounded, color: Color(0xFFF59E0B), size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'You have already used ${usage.todayRequests}/${usage.todayLimit} requests today.',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF7C2D12),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  _buildTodayUsageRing(theme, usage),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'Daily limit: ${usage.todayLimit} requests\nUsed today: ${usage.todayRequests}  •  Remaining: ${usage.todayRemaining}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.45,
+                        color: theme.textTheme.bodySmall?.color,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _buildUsageMetricsGrid(theme, usage),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _usageRangeDays == 1
+                          ? 'Time vs AI Requests (Today)'
+                          : 'Time vs Usage (Last $_usageRangeDays Days)',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                        color: theme.textTheme.bodyMedium?.color,
+                      ),
+                    ),
+                  ),
+                  _buildRangeSwitch(theme),
+                ],
+              ),
+              const SizedBox(height: 10),
+              _UsageLineChart(
+                points: usage.dailyPoints,
+                isTodayMode: _usageRangeDays == 1,
+                isDark: isDark,
+                primaryColor: theme.colorScheme.primary,
+                textColor: theme.textTheme.bodySmall?.color ?? (isDark ? Colors.white70 : Colors.black54),
+                gridColor: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTodayUsageRing(ThemeData theme, _AiUsageView usage) {
+    final progress = usage.todayLimit <= 0 ? 0.0 : (usage.todayRequests / usage.todayLimit).clamp(0.0, 1.0);
+    final color = usage.todayRequests >= usage.todayLimit
+        ? Colors.red
+      : (usage.todayRequests >= usage.warningThreshold ? const Color(0xFFF59E0B) : theme.colorScheme.primary);
+
+    return SizedBox(
+      width: 64,
+      height: 64,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          SizedBox(
+            width: 64,
+            height: 64,
+            child: CircularProgressIndicator(
+              value: progress,
+              strokeWidth: 6,
+              backgroundColor: color.withOpacity(0.15),
+              valueColor: AlwaysStoppedAnimation<Color>(color),
+            ),
+          ),
+          Text(
+            '${usage.todayRequests}',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: color),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRangeSwitch(ThemeData theme) {
+    Widget rangePill(int days) {
+      final selected = _usageRangeDays == days;
+      return GestureDetector(
+        onTap: () => setState(() => _usageRangeDays = days),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: selected ? theme.colorScheme.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? theme.colorScheme.primary : theme.dividerColor,
+            ),
+          ),
+          child: Text(
+            '${days}D',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: selected ? theme.colorScheme.onPrimary : theme.textTheme.bodySmall?.color,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        rangePill(1),
+        const SizedBox(width: 6),
+        rangePill(7),
+        const SizedBox(width: 6),
+        rangePill(14),
+        const SizedBox(width: 6),
+        rangePill(30),
+      ],
+    );
+  }
+
+  Widget _buildUsageMetricsGrid(ThemeData theme, _AiUsageView usage) {
+    Widget metric(String label, String value, IconData icon) {
+      return Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.primary.withOpacity(0.06),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.colorScheme.primary.withOpacity(0.12)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: theme.colorScheme.primary),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: TextStyle(fontSize: 11, color: theme.textTheme.bodySmall?.color, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 2),
+                  Text(value, style: TextStyle(fontSize: 14, color: theme.textTheme.bodyLarge?.color, fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      children: [
+        Row(
+          children: [
+            Expanded(child: metric('Smart Search Requests', usage.smartSearchRequests.toString(), Icons.auto_awesome)),
+            const SizedBox(width: 10),
+            Expanded(child: metric('Total AI Tokens', _fmt(usage.totalTokens), Icons.token_rounded)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: metric('Completion Tokens', _fmt(usage.completionTokens), Icons.text_snippet_outlined)),
+            const SizedBox(width: 10),
+            Expanded(child: metric('Last AI Activity', usage.lastAiActivityLabel, Icons.schedule_rounded)),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: metric('Limit Resets', usage.resetCount.toString(), Icons.restart_alt_rounded)),
+            const SizedBox(width: 10),
+            Expanded(child: metric('Current Daily Limit', usage.todayLimit.toString(), Icons.shield_outlined)),
+          ],
+        ),
+      ],
+    );
+  }
+
+  _AiUsageView _extractUsage(Map<String, dynamic> userData, int rangeDays) {
+    final usage = (userData['aiUsage'] is Map<String, dynamic>)
+        ? userData['aiUsage'] as Map<String, dynamic>
+        : <String, dynamic>{};
+
+    int readInt(List<dynamic> values) {
+      for (final value in values) {
+        final parsed = int.tryParse((value ?? '').toString());
+        if (parsed != null) return parsed;
+      }
+      return 0;
+    }
+
+    DateTime? readDate(List<dynamic> values) {
+      for (final value in values) {
+        if (value == null) continue;
+        if (value is Timestamp) return value.toDate();
+        if (value is DateTime) return value;
+        final parsed = DateTime.tryParse(value.toString());
+        if (parsed != null) return parsed;
+      }
+      return null;
+    }
+
+    final role = (userData['role'] ?? 'user').toString();
+    final baseLimit = (role == 'admin' || role == 'super_admin') ? 50 : 20;
+    final bonusLimit = readInt([usage['limitBonusRequests'], userData['aiLimitBonusRequests']]);
+    final resetCount = readInt([usage['resetCount'], userData['aiResetCount']]);
+
+    final totalTokens = readInt([usage['totalTokens'], usage['total_tokens'], userData['aiTokensTotal'], userData['ai_tokens_total']]);
+    final totalRequests = readInt([
+      usage['totalRequests'],
+      usage['total_requests'],
+      userData['aiRequestCount'],
+      userData['ai_request_count'],
+      userData['smartSearchCount'],
+      userData['smart_search_count'],
+    ]);
+    final completionTokens = readInt([usage['completionTokens'], usage['completion_tokens'], userData['aiCompletionTokens'], userData['ai_completion_tokens']]);
+    final smartSearchRequests = readInt([usage['smartSearchRequests'], usage['smart_search_requests'], userData['aiSmartSearchCount'], userData['ai_smart_search_count']]);
+    final ocrRequests = readInt([usage['ocrRequests'], usage['ocr_requests'], userData['aiOcrCount'], userData['ai_ocr_count']]);
+    final lastAiActivity = readDate([usage['lastUsedAt'], usage['last_used_at'], userData['aiLastUsedAt'], userData['ai_last_used_at']]);
+
+    final dailyMap = (usage['daily'] is Map<String, dynamic>) ? usage['daily'] as Map<String, dynamic> : <String, dynamic>{};
+    final hourlyRoot = (usage['hourly'] is Map<String, dynamic>) ? usage['hourly'] as Map<String, dynamic> : <String, dynamic>{};
+    final now = DateTime.now();
+    final points = <_UsagePoint>[];
+    int todayRequests = 0;
+    if (rangeDays == 1) {
+      final todayKey = DateFormat('yyyy-MM-dd').format(now);
+      final hourlyMap = (hourlyRoot[todayKey] is Map<String, dynamic>) ? hourlyRoot[todayKey] as Map<String, dynamic> : <String, dynamic>{};
+      for (int hour = 0; hour < 24; hour++) {
+        final hourKey = hour.toString().padLeft(2, '0');
+        final hourNode = (hourlyMap[hourKey] is Map<String, dynamic>) ? hourlyMap[hourKey] as Map<String, dynamic> : <String, dynamic>{};
+        final requests = int.tryParse((hourNode['requests'] ?? 0).toString()) ?? 0;
+        points.add(_UsagePoint(
+          day: DateTime(now.year, now.month, now.day, hour),
+          tokens: requests,
+        ));
+        todayRequests += requests;
+      }
+    } else {
+      for (int i = rangeDays - 1; i >= 0; i--) {
+        final day = DateTime(now.year, now.month, now.day).subtract(Duration(days: i));
+        final key = DateFormat('yyyy-MM-dd').format(day);
+        final dayNode = (dailyMap[key] is Map<String, dynamic>) ? dailyMap[key] as Map<String, dynamic> : <String, dynamic>{};
+        final requests = int.tryParse((dayNode['requests'] ?? 0).toString()) ?? 0;
+        if (i == 0) {
+          todayRequests = requests;
+        }
+        points.add(_UsagePoint(day: day, tokens: requests));
+      }
+    }
+
+    // Backward-compatible fallback for users with total counters but no daily bucket yet.
+    final effectiveTotalRequests = totalRequests > 0 ? totalRequests : (smartSearchRequests + ocrRequests);
+    if (todayRequests == 0 && effectiveTotalRequests > 0 && lastAiActivity != null) {
+      final lastDay = DateFormat('yyyy-MM-dd').format(lastAiActivity);
+      final todayKey = DateFormat('yyyy-MM-dd').format(now);
+      if (lastDay == todayKey) {
+        todayRequests = effectiveTotalRequests;
+        if (points.isNotEmpty && rangeDays == 1 && now.hour >= 0 && now.hour < points.length) {
+          points[now.hour] = _UsagePoint(day: points[now.hour].day, tokens: effectiveTotalRequests);
+        } else if (points.isNotEmpty) {
+          points[points.length - 1] = _UsagePoint(day: points.last.day, tokens: effectiveTotalRequests);
+        }
+      }
+    }
+
+    final todayLimit = baseLimit + bonusLimit;
+    final todayRemaining = (todayLimit - todayRequests).clamp(0, 1 << 30);
+
+    return _AiUsageView(
+      smartSearchRequests: smartSearchRequests,
+      totalTokens: totalTokens,
+      completionTokens: completionTokens,
+      lastAiActivity: lastAiActivity,
+      dailyPoints: points,
+      todayRequests: todayRequests,
+      todayLimit: todayLimit,
+      todayRemaining: todayRemaining,
+      resetCount: resetCount,
+    );
+  }
+
+  String _fmt(int value) => NumberFormat.decimalPattern().format(value);
 
   // ... (keep existing methods up to _showDeactivationDialog) 
 
@@ -750,5 +1135,201 @@ class SettingsScreen extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+class _AiUsageView {
+  final int smartSearchRequests;
+  final int totalTokens;
+  final int completionTokens;
+  final DateTime? lastAiActivity;
+  final List<_UsagePoint> dailyPoints;
+  final int todayRequests;
+  final int todayLimit;
+  final int todayRemaining;
+  final int resetCount;
+
+  _AiUsageView({
+    required this.smartSearchRequests,
+    required this.totalTokens,
+    required this.completionTokens,
+    required this.lastAiActivity,
+    required this.dailyPoints,
+    required this.todayRequests,
+    required this.todayLimit,
+    required this.todayRemaining,
+    required this.resetCount,
+  });
+
+  String get lastAiActivityLabel {
+    if (lastAiActivity == null) return 'Never';
+    return DateFormat('dd MMM, hh:mm a').format(lastAiActivity!);
+  }
+
+  int get warningThreshold => todayLimit >= 50 ? 40 : 15;
+
+  bool get showThresholdWarning => todayRequests >= warningThreshold && todayRequests < todayLimit;
+}
+
+class _UsagePoint {
+  final DateTime day;
+  final int tokens;
+
+  _UsagePoint({required this.day, required this.tokens});
+}
+
+class _UsageLineChart extends StatelessWidget {
+  final List<_UsagePoint> points;
+  final bool isTodayMode;
+  final bool isDark;
+  final Color primaryColor;
+  final Color textColor;
+  final Color gridColor;
+
+  const _UsageLineChart({
+    required this.points,
+    required this.isTodayMode,
+    required this.isDark,
+    required this.primaryColor,
+    required this.textColor,
+    required this.gridColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (points.isEmpty) {
+      return Container(
+        height: 180,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: gridColor),
+        ),
+        child: Text('No usage data yet', style: TextStyle(color: textColor)),
+      );
+    }
+
+    final maxY = points.map((e) => e.tokens).fold<int>(0, (a, b) => a > b ? a : b);
+    final chartMax = maxY <= 0 ? 10.0 : (maxY * 1.2).toDouble();
+
+    return Container(
+      height: 190,
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: isDark ? Colors.black.withOpacity(0.15) : Colors.white,
+        border: Border.all(color: gridColor),
+      ),
+      child: Column(
+        children: [
+          Expanded(
+            child: CustomPaint(
+              painter: _UsageChartPainter(
+                points: points,
+                maxY: chartMax,
+                lineColor: primaryColor,
+                gridColor: gridColor,
+              ),
+              child: const SizedBox.expand(),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(isTodayMode ? DateFormat('hh a').format(points.first.day) : DateFormat('dd MMM').format(points.first.day), style: TextStyle(fontSize: 10, color: textColor)),
+              Text(isTodayMode ? 'AI requests by time' : 'Usage trend', style: TextStyle(fontSize: 10, color: textColor.withOpacity(0.85), fontWeight: FontWeight.w600)),
+              Text(isTodayMode ? DateFormat('hh a').format(points.last.day) : 'Today', style: TextStyle(fontSize: 10, color: textColor, fontWeight: FontWeight.w700)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UsageChartPainter extends CustomPainter {
+  final List<_UsagePoint> points;
+  final double maxY;
+  final Color lineColor;
+  final Color gridColor;
+
+  _UsageChartPainter({
+    required this.points,
+    required this.maxY,
+    required this.lineColor,
+    required this.gridColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gridPaint = Paint()
+      ..color = gridColor
+      ..strokeWidth = 1;
+
+    for (int i = 1; i <= 3; i++) {
+      final y = size.height * (i / 4);
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
+    }
+
+    if (points.length < 2) return;
+
+    final path = Path();
+    final fillPath = Path();
+    final stepX = size.width / (points.length - 1);
+
+    Offset toPoint(int idx) {
+      final x = idx * stepX;
+      final y = size.height - ((points[idx].tokens / maxY) * size.height).clamp(0, size.height);
+      return Offset(x, y);
+    }
+
+    final first = toPoint(0);
+    path.moveTo(first.dx, first.dy);
+    fillPath.moveTo(first.dx, size.height);
+    fillPath.lineTo(first.dx, first.dy);
+
+    for (int i = 1; i < points.length; i++) {
+      final p = toPoint(i);
+      path.lineTo(p.dx, p.dy);
+      fillPath.lineTo(p.dx, p.dy);
+    }
+
+    final last = toPoint(points.length - 1);
+    fillPath.lineTo(last.dx, size.height);
+    fillPath.close();
+
+    final fillPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [lineColor.withOpacity(0.35), lineColor.withOpacity(0.02)],
+      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
+      ..style = PaintingStyle.fill;
+
+    canvas.drawPath(fillPath, fillPaint);
+
+    final linePaint = Paint()
+      ..color = lineColor
+      ..strokeWidth = 2.5
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    canvas.drawPath(path, linePaint);
+
+    final pointPaint = Paint()..color = lineColor;
+    for (int i = 0; i < points.length; i++) {
+      final p = toPoint(i);
+      canvas.drawCircle(p, i == points.length - 1 ? 3.2 : 2.2, pointPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _UsageChartPainter oldDelegate) {
+    return oldDelegate.points != points ||
+        oldDelegate.maxY != maxY ||
+        oldDelegate.lineColor != lineColor ||
+        oldDelegate.gridColor != gridColor;
   }
 }

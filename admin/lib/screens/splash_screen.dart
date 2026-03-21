@@ -1,0 +1,611 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:math' as math;
+import '../services/auth_service.dart';
+import '../services/update_service.dart';
+import 'update_screen.dart';
+import 'home_screen.dart';
+import 'auth/onboarding_screen.dart';
+import 'disclaimer_screen.dart';
+import 'auth/login_screen.dart';
+import '../widgets/app_logo.dart';
+
+class SplashScreen extends StatefulWidget {
+  const SplashScreen({super.key});
+
+  @override
+  State<SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMixin {
+  late AnimationController _mainController;
+  late AnimationController _pulseController;
+  late AnimationController _rotateController;
+
+  // Animations
+  late Animation<double> _logoScale;
+  late Animation<double> _logoOpacity;
+  late Animation<double> _ring1Scale;
+  late Animation<double> _ring2Scale;
+  late Animation<double> _ring3Scale;
+  late Animation<double> _titleOpacity;
+  late Animation<Offset> _titleSlide;
+  late Animation<double> _subtitleOpacity;
+  late Animation<double> _lineWidth;
+  late Animation<double> _taglineOpacity;
+  late Animation<double> _dotsOpacity;
+  late Animation<double> _glowOpacity;
+
+  @override
+  void initState() {
+    super.initState();
+
+    // Main sequencer – 3 seconds
+    _mainController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3000),
+    );
+
+    // Infinite pulse for glow ring
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    )..repeat(reverse: true);
+
+    // Slow rotate for decorative ring
+    _rotateController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 8),
+    )..repeat();
+
+    // Phase 1: Logo pops (0-600ms)
+    _logoScale = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _mainController, curve: const Interval(0.0, 0.2, curve: Curves.elasticOut)),
+    );
+    _logoOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _mainController, curve: const Interval(0.0, 0.1, curve: Curves.easeIn)),
+    );
+
+    // Phase 1b: Expanding rings (100-800ms)
+    _ring1Scale = Tween<double>(begin: 0.5, end: 1.0).animate(
+      CurvedAnimation(parent: _mainController, curve: const Interval(0.03, 0.2, curve: Curves.easeOut)),
+    );
+    _ring2Scale = Tween<double>(begin: 0.3, end: 1.0).animate(
+      CurvedAnimation(parent: _mainController, curve: const Interval(0.06, 0.25, curve: Curves.easeOut)),
+    );
+    _ring3Scale = Tween<double>(begin: 0.2, end: 1.0).animate(
+      CurvedAnimation(parent: _mainController, curve: const Interval(0.1, 0.3, curve: Curves.easeOut)),
+    );
+
+    // Phase 1c: Glow behind logo
+    _glowOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _mainController, curve: const Interval(0.15, 0.35, curve: Curves.easeIn)),
+    );
+
+    // Phase 2: Title (500-1000ms)
+    _titleOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _mainController, curve: const Interval(0.2, 0.37, curve: Curves.easeIn)),
+    );
+    _titleSlide = Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero).animate(
+      CurvedAnimation(parent: _mainController, curve: const Interval(0.2, 0.37, curve: Curves.easeOut)),
+    );
+
+    // Phase 3: Subtitle + line (800-1400ms)
+    _subtitleOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _mainController, curve: const Interval(0.3, 0.47, curve: Curves.easeIn)),
+    );
+    _lineWidth = Tween<double>(begin: 0.0, end: 120.0).animate(
+      CurvedAnimation(parent: _mainController, curve: const Interval(0.33, 0.5, curve: Curves.easeOut)),
+    );
+
+    // Phase 4: Tagline (1200-1800ms)
+    _taglineOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _mainController, curve: const Interval(0.43, 0.6, curve: Curves.easeIn)),
+    );
+
+    // Phase 5: Loading dots (1800-2400ms)
+    _dotsOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _mainController, curve: const Interval(0.6, 0.8, curve: Curves.easeIn)),
+    );
+
+    _mainController.addStatusListener((status) {
+      if (status == AnimationStatus.completed) {
+        _navigate();
+      }
+    });
+
+    _mainController.forward();
+  }
+
+  Future<void> _navigate() async {
+    // 0. Check for Updates immediately
+    try {
+      final updateInfo = await UpdateService.checkForUpdate();
+      if (updateInfo != null && mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => UpdateScreen(
+              latestVersion: updateInfo['latestVersion'],
+              releaseNotes: updateInfo['releaseNotes'],
+              apkUrl: updateInfo['apkUrl'],
+              forceUpdate: updateInfo['forceUpdate'],
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint('Splash Update Check Error: $e');
+    }
+
+    if (!mounted) return;
+
+    final authService = Provider.of<AuthService>(context, listen: false);
+    final prefs = await SharedPreferences.getInstance();
+
+    // 2. Check if user is logged in
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          PageRouteBuilder(
+            pageBuilder: (_, __, ___) => const LoginScreen(),
+            transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+            transitionDuration: const Duration(milliseconds: 800),
+          ),
+        );
+      }
+      return;
+    }
+
+    // 3. Load Profile to check onboarding status
+    try {
+      await authService.loadUserProfile();
+    } catch (e) {
+      if (mounted) {
+        authService.signOut();
+        Navigator.of(context).pushReplacement(
+             PageRouteBuilder(
+            pageBuilder: (_, __, ___) => const LoginScreen(),
+            transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+            transitionDuration: const Duration(milliseconds: 800),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (!mounted) return;
+
+    // 4. Check Onboarding
+    if (!authService.isOnboarded) {
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder(
+          pageBuilder: (_, __, ___) => const OnboardingScreen(),
+          transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+          transitionDuration: const Duration(milliseconds: 800),
+        ),
+      );
+      return;
+    }
+
+    // 5. Check Disclaimer
+    final disclaimerAccepted = prefs.getBool('disclaimer_accepted') ?? false;
+    if (!disclaimerAccepted) {
+      Navigator.of(context).pushReplacement(
+        PageRouteBuilder(
+          pageBuilder: (_, __, ___) => const DisclaimerScreen(),
+          transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+          transitionDuration: const Duration(milliseconds: 800),
+        ),
+      );
+      return;
+    }
+
+    // 6. All clear -> Home
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder(
+        pageBuilder: (_, __, ___) => const HomeScreen(),
+        transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+        transitionDuration: const Duration(milliseconds: 800),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _mainController.dispose();
+    _pulseController.dispose();
+    _rotateController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: AnimatedBuilder(
+        animation: Listenable.merge([_mainController, _pulseController, _rotateController]),
+        builder: (context, child) {
+          return Container(
+            width: double.infinity,
+            height: double.infinity,
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color(0xFF0052D4),
+                  Color(0xFF0080FF),
+                  Color(0xFF4FC3F7),
+                ],
+                stops: [0.0, 0.5, 1.0],
+              ),
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Background floating particles
+                ..._buildParticles(),
+
+                // Main content
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Spacer(flex: 3),
+
+                    // Logo zone with rings
+                    SizedBox(
+                      width: 220,
+                      height: 220,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          // Outer rotating ring
+                          Transform.rotate(
+                            angle: _rotateController.value * 2 * math.pi,
+                            child: Opacity(
+                              opacity: _ring3Scale.value.clamp(0.0, 0.15),
+                              child: Transform.scale(
+                                scale: _ring3Scale.value,
+                                child: Container(
+                                  width: 220,
+                                  height: 220,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 1,
+                                      strokeAlign: BorderSide.strokeAlignOutside,
+                                    ),
+                                  ),
+                                  child: CustomPaint(painter: _DashedCirclePainter()),
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          // Middle ring
+                          Opacity(
+                            opacity: (_ring2Scale.value * 0.3).clamp(0.0, 0.2),
+                            child: Transform.scale(
+                              scale: _ring2Scale.value,
+                              child: Container(
+                                width: 170,
+                                height: 170,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Colors.white, width: 1.5),
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          // Inner glow ring (pulses)
+                          Opacity(
+                            opacity: (_glowOpacity.value * (0.2 + _pulseController.value * 0.15)).clamp(0.0, 0.35),
+                            child: Transform.scale(
+                              scale: _ring1Scale.value * (1.0 + _pulseController.value * 0.05),
+                              child: Container(
+                                width: 140,
+                                height: 140,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.white.withOpacity(0.3),
+                                      blurRadius: 30,
+                                      spreadRadius: 10,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+
+                          // Logo
+                          Opacity(
+                            opacity: _logoOpacity.value,
+                            child: Transform.scale(
+                              scale: _logoScale.value,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(30),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withOpacity(0.2),
+                                      blurRadius: 30,
+                                      offset: const Offset(0, 10),
+                                    ),
+                                  ],
+                                ),
+                                child: const AppLogo(size: 100),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 32),
+
+                    // App name
+                    SlideTransition(
+                      position: _titleSlide,
+                      child: Opacity(
+                        opacity: _titleOpacity.value,
+                        child: ShaderMask(
+                          shaderCallback: (bounds) => const LinearGradient(
+                            colors: [Colors.white, Color(0xFFE0F7FA)],
+                          ).createShader(bounds),
+                          child: const Text(
+                            'MediPackages',
+                            style: TextStyle(
+                              fontSize: 34,
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white,
+                              letterSpacing: 1.5,
+                              height: 1.1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // Animated line
+                    Opacity(
+                      opacity: _subtitleOpacity.value,
+                      child: Container(
+                        height: 2.5,
+                        width: _lineWidth.value,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(2),
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.white.withOpacity(0),
+                              Colors.white.withOpacity(0.8),
+                              Colors.white.withOpacity(0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // Subtitle
+                    Opacity(
+                      opacity: _subtitleOpacity.value,
+                      child: Text(
+                        'Your Healthcare Package Companion',
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white.withOpacity(0.85),
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+
+                    const SizedBox(height: 8),
+
+                    // Tagline
+                    Opacity(
+                      opacity: _taglineOpacity.value,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: Colors.white.withOpacity(0.15)),
+                        ),
+                        child: Text(
+                          '✦ Search · Select · Verify ✦',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withOpacity(0.9),
+                            letterSpacing: 1.5,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    const Spacer(flex: 2),
+
+                    // Loading dots
+                    Opacity(
+                      opacity: _dotsOpacity.value,
+                      child: const _PulsingDots(),
+                    ),
+
+                    const SizedBox(height: 40),
+
+                    // Bottom branding
+                    Opacity(
+                      opacity: _taglineOpacity.value,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 30),
+                        child: Column(
+                          children: [
+                            Text(
+                              'Powered by',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: Colors.white.withOpacity(0.4),
+                                letterSpacing: 1,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'MediPackages',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white.withOpacity(0.6),
+                                letterSpacing: 1.2,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  List<Widget> _buildParticles() {
+    final random = math.Random(42); // Fixed seed for consistency
+    return List.generate(12, (i) {
+      final size = 3.0 + random.nextDouble() * 4;
+      final left = random.nextDouble() * 400;
+      final top = random.nextDouble() * 800;
+      final delay = random.nextDouble();
+
+      return Positioned(
+        left: left,
+        top: top,
+        child: Opacity(
+          opacity: ((_pulseController.value + delay) % 1.0 * 0.4).clamp(0.05, 0.25),
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.white.withOpacity(0.3),
+                  blurRadius: 6,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+// Dashed circle painter for the outer ring
+class _DashedCirclePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = Colors.white.withOpacity(0.15)
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = size.width / 2 - 2;
+
+    const dashCount = 40;
+    const dashAngle = (2 * math.pi) / dashCount;
+    const gapRatio = 0.4;
+
+    for (int i = 0; i < dashCount; i++) {
+      final startAngle = i * dashAngle;
+      final sweepAngle = dashAngle * (1 - gapRatio);
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        startAngle,
+        sweepAngle,
+        false,
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _PulsingDots extends StatefulWidget {
+  const _PulsingDots();
+
+  @override
+  State<_PulsingDots> createState() => _PulsingDotsState();
+}
+
+class _PulsingDotsState extends State<_PulsingDots> with SingleTickerProviderStateMixin {
+  late AnimationController _pulseController;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _pulseController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _pulseController,
+      builder: (context, child) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (index) {
+            final progress = (_pulseController.value + index * 0.2) % 1.0;
+            final scale = 0.5 + 0.5 * math.sin(progress * math.pi);
+            return Transform.scale(
+              scale: scale,
+              child: Container(
+                margin: const EdgeInsets.symmetric(horizontal: 5),
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.7 + 0.3 * scale),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.white.withOpacity(0.3 * scale),
+                      blurRadius: 8,
+                      spreadRadius: 2,
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
+}

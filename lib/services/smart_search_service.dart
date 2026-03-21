@@ -3,11 +3,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import '../models/smart_search_result.dart';
+import 'ai_usage_tracker_service.dart';
 import '../utils/dev_http_client.dart';
 
 class SmartSearchService extends ChangeNotifier {
   // Server URL for AI-powered search
-  static const String _defaultBaseUrl = 'https://peoples-met-depend-operates.trycloudflare.com';
+  static const String _defaultBaseUrl = 'https://futures-indicate-pvc-antibodies.trycloudflare.com';
   static const Set<String> _genericMedicalTerms = {
     'surgery',
     'surgeries',
@@ -174,6 +175,21 @@ class SmartSearchService extends ChangeNotifier {
   /// AI-powered search via server (for Smart mode)
   Future<SmartSearchResult?> _searchWithAI(String query) async {
     try {
+      final limitStatus = await AiUsageTrackerService.getLimitStatus();
+      if (!limitStatus.allowed) {
+        _error = 'Today\'s AI limit reached (${limitStatus.usedToday}/${limitStatus.limit}). Please contact Super Admin.';
+        return null;
+      }
+
+      final requestPayload = {
+        'query': query,
+        'mode': _getModeString(),
+        'procedure': _procedure,
+        'disease': _disease,
+        'symptoms': _symptoms,
+        'limit': 10,
+      };
+
       final response = await _httpClient.post(
         Uri.parse('$_baseUrl/smart-search'),
         headers: {
@@ -182,18 +198,24 @@ class SmartSearchService extends ChangeNotifier {
           'ngrok-skip-browser-warning': 'true', // Skip ngrok browser warning
           'User-Agent': 'MaaYojanaApp/1.0', // Required for ngrok
         },
-        body: jsonEncode({
-          'query': query,
-          'mode': _getModeString(),
-          'procedure': _procedure,
-          'disease': _disease,
-          'symptoms': _symptoms,
-          'limit': 10,
-        }),
+        body: jsonEncode(requestPayload),
       ).timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
+
+        final usage = _extractUsageFromResponse(data);
+        final fallbackPromptText = '${requestPayload['query']} | ${requestPayload['procedure']} | ${requestPayload['disease']} | ${(_symptoms).join(' ')}';
+        final fallbackCompletionText = '${data['doctor_reasoning'] ?? ''} ${response.body}';
+
+        final promptTokens = usage['promptTokens'] ?? _estimateTokensFromText(fallbackPromptText);
+        final completionTokens = usage['completionTokens'] ?? _estimateTokensFromText(fallbackCompletionText);
+
+        await AiUsageTrackerService.recordSmartSearch(
+          promptTokens: promptTokens,
+          completionTokens: completionTokens,
+        );
+
         return SmartSearchResult.fromJson(data);
       } else {
         _error = 'Server error: ${response.statusCode}';
@@ -204,6 +226,38 @@ class SmartSearchService extends ChangeNotifier {
       _error = 'AI server unavailable. Try Normal mode for offline search.';
       return null;
     }
+  }
+
+  int _estimateTokensFromText(String text) {
+    final normalized = text.trim();
+    if (normalized.isEmpty) return 0;
+    return (normalized.length / 4).ceil();
+  }
+
+  Map<String, int?> _extractUsageFromResponse(dynamic data) {
+    if (data is! Map<String, dynamic>) {
+      return {'promptTokens': null, 'completionTokens': null};
+    }
+
+    dynamic usage = data['usage'] ?? data['token_usage'];
+    if (usage == null && data['meta'] is Map<String, dynamic>) {
+      usage = (data['meta'] as Map<String, dynamic>)['usage'];
+    }
+
+    if (usage is! Map<String, dynamic>) {
+      return {'promptTokens': null, 'completionTokens': null};
+    }
+
+    int? asInt(dynamic value) {
+      final parsed = int.tryParse(value?.toString() ?? '');
+      if (parsed == null || parsed < 0) return null;
+      return parsed;
+    }
+
+    return {
+      'promptTokens': asInt(usage['prompt_tokens'] ?? usage['promptTokens'] ?? usage['input_tokens'] ?? usage['inputTokens']),
+      'completionTokens': asInt(usage['completion_tokens'] ?? usage['completionTokens'] ?? usage['output_tokens'] ?? usage['outputTokens']),
+    };
   }
 
   /// Local search from JSON files (for Normal mode)
