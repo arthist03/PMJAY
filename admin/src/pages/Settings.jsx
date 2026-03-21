@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { Mail, Shield, UserPlus, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Layout from '../components/Layout';
-import { useAuth } from '../hooks/useAuth';
+import { useAuth } from '../hooks/authContext';
 import { useCollection, useFirestore } from '../hooks/useFirestore';
 import { collection, query, where, getDocs, updateDoc, doc } from 'firebase/firestore';
 import { db } from '../firebase'; // Need direct db access for "Add Admin" query
@@ -13,7 +13,7 @@ const Settings = () => {
     const { user: currentUser } = useAuth();
 
     // Fetch all admins
-    const { data: users, loading } = useCollection('users');
+    const { data: users } = useCollection('users');
     const { updateDocument } = useFirestore('users');
     const { data: feedback } = useCollection('feedback');
 
@@ -60,7 +60,7 @@ const Settings = () => {
         try {
             await updateDocument(adminId, { role: 'user' });
             toast.success("Admin access removed.");
-        } catch (error) {
+        } catch {
             toast.error("Failed to remove admin.");
         }
     };

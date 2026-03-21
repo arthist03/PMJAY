@@ -1,54 +1,71 @@
+import { lazy, Suspense } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider } from './hooks/useAuth';
 import ProtectedRoute from './components/ProtectedRoute';
-import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import Users from './pages/Users';
-import Feedback from './pages/Feedback';
-import Settings from './pages/Settings';
-import AppUpdates from './pages/AppUpdates';
+
+const Login = lazy(() => import('./pages/Login'));
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Users = lazy(() => import('./pages/Users'));
+const AIUsage = lazy(() => import('./pages/AIUsage'));
+const Feedback = lazy(() => import('./pages/Feedback'));
+const Settings = lazy(() => import('./pages/Settings'));
+const AppUpdates = lazy(() => import('./pages/AppUpdates'));
+
+const RouteLoader = () => (
+  <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: '#334155' }}>
+    Loading...
+  </div>
+);
 
 function App() {
   return (
     <AuthProvider>
       <Router>
-        <Routes>
-          <Route path="/login" element={<Login />} />
+        <Suspense fallback={<RouteLoader />}>
+          <Routes>
+            <Route path="/login" element={<Login />} />
 
-          <Route path="/dashboard" element={
-            <ProtectedRoute>
-              <Dashboard />
-            </ProtectedRoute>
-          } />
+            <Route path="/dashboard" element={
+              <ProtectedRoute>
+                <Dashboard />
+              </ProtectedRoute>
+            } />
 
-          <Route path="/users" element={
-            <ProtectedRoute>
-              <Users />
-            </ProtectedRoute>
-          } />
+            <Route path="/users" element={
+              <ProtectedRoute>
+                <Users />
+              </ProtectedRoute>
+            } />
 
-          <Route path="/feedback" element={
-            <ProtectedRoute>
-              <Feedback />
-            </ProtectedRoute>
-          } />
+            <Route path="/ai-usage" element={
+              <ProtectedRoute>
+                <AIUsage />
+              </ProtectedRoute>
+            } />
 
-          <Route path="/settings" element={
-            <ProtectedRoute>
-              <Settings />
-            </ProtectedRoute>
-          } />
+            <Route path="/feedback" element={
+              <ProtectedRoute>
+                <Feedback />
+              </ProtectedRoute>
+            } />
 
-          <Route path="/app-updates" element={
-            <ProtectedRoute>
-              <AppUpdates />
-            </ProtectedRoute>
-          } />
+            <Route path="/settings" element={
+              <ProtectedRoute>
+                <Settings />
+              </ProtectedRoute>
+            } />
 
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
+            <Route path="/app-updates" element={
+              <ProtectedRoute>
+                <AppUpdates />
+              </ProtectedRoute>
+            } />
+
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          </Routes>
+        </Suspense>
       </Router>
       <Toaster position="top-right" />
     </AuthProvider>

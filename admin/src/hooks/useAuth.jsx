@@ -1,12 +1,9 @@
-import { useEffect, useState, createContext, useContext } from 'react';
+import { useEffect, useState } from 'react';
 import { auth, db, googleProvider } from '../firebase';
 import { onAuthStateChanged, signInWithEmailAndPassword, signInWithPopup, signOut, deleteUser } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import toast from 'react-hot-toast';
-
-const AuthContext = createContext();
-
-export const useAuth = () => useContext(AuthContext);
+import { AuthContext } from './authContext';
 
 export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
@@ -14,48 +11,72 @@ export const AuthProvider = ({ children }) => {
     const [isAdmin, setIsAdmin] = useState(false);
 
     useEffect(() => {
-        const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-            setLoading(true);
-            if (currentUser) {
-                try {
-                    const userDoc = await getDoc(doc(db, 'users', currentUser.uid));
-                    if (userDoc.exists()) {
-                        const userData = userDoc.data();
-                        // Allow if role is admin OR super_admin
-                        if (userData.role === 'admin' || userData.role === 'super_admin') {
-                            setUser({ ...currentUser, ...userData }); // Include Firestore data in user object
-                            setIsAdmin(true);
-                        } else {
-                            await signOut(auth);
+        if (!auth || !db) {
+            console.error('Firebase is not configured. Add VITE_FIREBASE_* values to admin/.env');
+            setLoading(false);
+            return () => {};
+        }
+
+        let unsubscribe = () => {};
+
+        try {
+            unsubscribe = onAuthStateChanged(
+                auth,
+                async (currentUser) => {
+                    setLoading(true);
+                    if (currentUser) {
+                        try {
+                            const userDoc = await getDoc(doc(db, 'users', currentUser.uid));
+                            if (userDoc.exists()) {
+                                const userData = userDoc.data();
+                                if (userData.role === 'admin' || userData.role === 'super_admin') {
+                                    setUser({ ...currentUser, ...userData });
+                                    setIsAdmin(true);
+                                } else {
+                                    await signOut(auth);
+                                    setUser(null);
+                                    setIsAdmin(false);
+                                    toast.error('Access Denied: Admin privileges required.');
+                                }
+                            } else {
+                                await signOut(auth);
+                                setUser(null);
+                                setIsAdmin(false);
+                                toast.error('Access Denied: User profile not found.');
+                            }
+                        } catch (error) {
+                            console.error('Error verifying admin status:', error);
                             setUser(null);
                             setIsAdmin(false);
-                            toast.error('Access Denied: Admin privileges required.');
                         }
                     } else {
-                        // User authenticated but no Firestore doc? 
-                        // For safety, sign out or handle as error.
-                        // Assuming valid users must have a doc.
-                        await signOut(auth);
                         setUser(null);
                         setIsAdmin(false);
-                        toast.error('Access Denied: User profile not found.');
                     }
-                } catch (error) {
-                    console.error("Error verifying admin status:", error);
+                    setLoading(false);
+                },
+                (error) => {
+                    console.error('Auth state listener error:', error);
                     setUser(null);
                     setIsAdmin(false);
+                    setLoading(false);
                 }
-            } else {
-                setUser(null);
-                setIsAdmin(false);
-            }
+            );
+        } catch (error) {
+            console.error('Failed to initialize auth listener:', error);
+            setUser(null);
+            setIsAdmin(false);
             setLoading(false);
-        });
+        }
 
         return () => unsubscribe();
     }, []);
 
     const login = async (email, password) => {
+        if (!auth) {
+            throw new Error('firebase-not-configured');
+        }
+
         try {
             await signInWithEmailAndPassword(auth, email, password);
             // The onAuthStateChanged listener will handle the rest
@@ -67,6 +88,10 @@ export const AuthProvider = ({ children }) => {
     };
 
     const loginWithGoogle = async () => {
+        if (!auth || !db) {
+            throw new Error('firebase-not-configured');
+        }
+
         try {
             const result = await signInWithPopup(auth, googleProvider);
             const user = result.user;
@@ -117,7 +142,7 @@ export const AuthProvider = ({ children }) => {
 
     return (
         <AuthContext.Provider value={value}>
-            {!loading && children}
+            {children}
         </AuthContext.Provider>
     );
 };

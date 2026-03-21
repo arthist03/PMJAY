@@ -779,12 +779,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               controller: _searchController,
               onChanged: (val) => _onSearchChanged(val, dataService, smartSearchService),
               onSubmitted: (_) => _executeSearch(dataService, smartSearchService),
+              onEditingComplete: () {
+                _executeSearch(dataService, smartSearchService);
+                FocusScope.of(context).unfocus();
+              },
               textInputAction: TextInputAction.search,
               style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 16),
               decoration: InputDecoration(
                 hintText: _getSearchHint(),
                 hintStyle: TextStyle(color: theme.hintColor.withOpacity(0.5)),
-                prefixIcon: Icon(Icons.search, color: theme.colorScheme.primary),
                 suffixIcon: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [

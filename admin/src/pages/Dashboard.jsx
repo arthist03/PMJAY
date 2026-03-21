@@ -1,10 +1,11 @@
 import { useMemo } from 'react';
-import { Users, UserCheck, UserX, Star, MessageSquare } from 'lucide-react';
+import { Users, UserCheck, UserX, Star, MessageSquare, Bot, Gauge } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import Layout from '../components/Layout';
 import StatCard from '../components/StatCard';
 import SkeletonLoader from '../components/SkeletonLoader';
 import { useCollection } from '../hooks/useFirestore';
+import { getAiUsageSummary } from '../utils/aiUsage';
 import { format } from 'date-fns';
 import '../styles/global.css';
 
@@ -21,12 +22,15 @@ const Dashboard = () => {
         const activeUsers = users.filter(u => u.isActive !== false).length;
         const deactivatedUsers = users.filter(u => u.isActive === false).length;
         const totalFeedback = feedback.length;
+        const aiSummaries = users.map(getAiUsageSummary);
+        const totalAiRequestsToday = aiSummaries.reduce((acc, item) => acc + item.todayUsed, 0);
+        const usersAtAiLimit = aiSummaries.filter((item) => item.remaining === 0).length;
 
         const avgRating = totalFeedback > 0
             ? (feedback.reduce((acc, curr) => acc + (Number(curr.rating) || 0), 0) / totalFeedback).toFixed(1)
             : 0;
 
-        return { totalUsers, activeUsers, deactivatedUsers, totalFeedback, avgRating };
+        return { totalUsers, activeUsers, deactivatedUsers, totalFeedback, avgRating, totalAiRequestsToday, usersAtAiLimit };
     }, [users, feedback, usersLoading, feedbackLoading]);
 
     // Prepare Chart Data
@@ -89,7 +93,7 @@ const Dashboard = () => {
 
                 {isLoading ? (
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
-                        <SkeletonLoader height="120px" count={5} />
+                        <SkeletonLoader height="120px" count={7} />
                     </div>
                 ) : (
                     <div className="stats-grid">
@@ -98,6 +102,8 @@ const Dashboard = () => {
                         <StatCard icon={UserX} title="Deactivated" value={stats.deactivatedUsers} color="#D90000" delay={200} />
                         <StatCard icon={Star} title="Avg Rating" value={stats.avgRating} color="#FFA600" delay={300} />
                         <StatCard icon={MessageSquare} title="Total Feedback" value={stats.totalFeedback} color="#0080FF" delay={400} />
+                        <StatCard icon={Bot} title="AI Requests Today" value={stats.totalAiRequestsToday} color="#2563EB" delay={500} />
+                        <StatCard icon={Gauge} title="Users At AI Limit" value={stats.usersAtAiLimit} color="#9333EA" delay={600} />
                     </div>
                 )}
 

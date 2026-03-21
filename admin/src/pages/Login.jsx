@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../hooks/useAuth';
+import { Eye, EyeOff } from 'lucide-react';
+import { useAuth } from '../hooks/authContext';
 import toast from 'react-hot-toast';
 import '../styles/global.css';
 import appIcon from '../assets/icon.png';
@@ -34,6 +35,8 @@ const Login = () => {
         msg = 'Invalid email or password.';
       } else if (error.code === 'auth/too-many-requests') {
         msg = 'Too many failed attempts. Please try again later.';
+      } else if (error.message === 'firebase-not-configured') {
+        msg = 'Admin Firebase config missing. Please set VITE_FIREBASE_* in admin/.env.';
       }
       toast.error(msg);
     } finally {
@@ -51,6 +54,8 @@ const Login = () => {
         toast.error('Access Denied: Admin privileges required.');
       } else if (error.message === 'profile-not-found') {
         toast.error('Access Denied: User profile not found.');
+      } else if (error.message === 'firebase-not-configured') {
+        toast.error('Admin Firebase config missing. Please set VITE_FIREBASE_* in admin/.env.');
       } else if (error.code !== 'auth/popup-closed-by-user') {
         toast.error('Failed to sign in with Google.');
       }

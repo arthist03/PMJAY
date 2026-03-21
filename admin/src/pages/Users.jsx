@@ -9,7 +9,7 @@ import Badge from '../components/Badge';
 import Modal from '../components/Modal';
 import { useCollection, useFirestore } from '../hooks/useFirestore';
 import { useExport } from '../hooks/useExport';
-import { useAuth } from '../hooks/useAuth';
+import { useAuth } from '../hooks/authContext';
 import '../styles/global.css';
 
 const Users = () => {
