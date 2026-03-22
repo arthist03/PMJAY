@@ -8,7 +8,7 @@ import '../utils/dev_http_client.dart';
 
 class SmartSearchService extends ChangeNotifier {
   // Server URL for AI-powered search
-  static const String _defaultBaseUrl = 'https://kim-leasing-thin-unwrap.trycloudflare.com';
+  static const String _defaultBaseUrl = 'https://medi-packages-server--claimsureadmin.replit.app';
   static const Set<String> _genericMedicalTerms = {
     'surgery',
     'surgeries',

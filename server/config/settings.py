@@ -10,6 +10,20 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).parents[1] / ".env", override=True)
 
+
+def _parse_bool(value: str | None, default: bool = False) -> bool:
+    if value is None:
+        return default
+    return value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _parse_csv(value: str | None, default: list[str]) -> list[str]:
+    if not value:
+        return default
+    items = [item.strip() for item in value.split(",") if item.strip()]
+    return items or default
+
+
 # ── Paths ─────────────────────────────────────────────────────────────
 BASE_DIR = Path(__file__).parents[1].resolve()
 PACKAGES_JSON = Path(os.getenv("PACKAGES_JSON", str(
@@ -47,8 +61,16 @@ TOP_K_PACKAGES = int(os.getenv("TOP_K_PACKAGES", "5"))
 # ── Server ────────────────────────────────────────────────────────────
 SERVER_HOST = os.getenv("SERVER_HOST", "0.0.0.0")
 SERVER_PORT = int(os.getenv("SERVER_PORT", "8000"))
+SERVER_WORKERS = int(os.getenv("SERVER_WORKERS", "1"))
 LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO").upper()
 MAX_UPLOAD_MB = int(os.getenv("MAX_UPLOAD_MB", "20"))
+CORS_ORIGINS = _parse_csv(os.getenv("CORS_ORIGINS"), ["*"])
+CORS_ALLOW_CREDENTIALS = _parse_bool(
+    os.getenv("CORS_ALLOW_CREDENTIALS"), default=False)
+TRUSTED_HOSTS = _parse_csv(
+    os.getenv("TRUSTED_HOSTS"), ["*"])
+ENABLE_DOCS = _parse_bool(os.getenv("ENABLE_DOCS"), default=False)
+APP_ENV = os.getenv("APP_ENV", "production").strip().lower()
 # ── Ensure dirs exist ─────────────────────────────────────────────────
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 MEMORY_DB.parent.mkdir(parents=True, exist_ok=True)

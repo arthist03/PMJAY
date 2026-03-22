@@ -56,8 +56,16 @@ const Login = () => {
         toast.error('Access Denied: User profile not found.');
       } else if (error.message === 'firebase-not-configured') {
         toast.error('Admin Firebase config missing. Please set VITE_FIREBASE_* in admin/.env.');
+      } else if (error.code === 'auth/unauthorized-domain') {
+        toast.error('This domain is not authorized in Firebase Auth. Add your admin URL to Authorized domains.');
+      } else if (error.code === 'auth/operation-not-allowed') {
+        toast.error('Google sign-in is not enabled in Firebase Authentication for this project.');
+      } else if (error.code === 'auth/popup-blocked') {
+        toast.error('Popup was blocked by browser. Allow popups and try again.');
+      } else if (error.code === 'auth/network-request-failed') {
+        toast.error('Network error while signing in with Google. Check internet and retry.');
       } else if (error.code !== 'auth/popup-closed-by-user') {
-        toast.error('Failed to sign in with Google.');
+        toast.error(`Failed to sign in with Google (${error.code || 'unknown-error'}).`);
       }
     } finally {
       setLoading(false);

@@ -16,26 +16,36 @@ import base64
 import gc
 import json
 import logging
-import os
+import secrets
 import time
 import uuid
 from contextlib import asynccontextmanager
 from typing import Optional
 
-from fastapi import FastAPI, File, HTTPException, UploadFile, Depends, Security
+from fastapi import FastAPI, File, HTTPException, UploadFile, Depends, Security, Request
 from fastapi.security.api_key import APIKeyHeader
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.gzip import GZipMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 import uvicorn
 
 from config.settings import (
     MAX_UPLOAD_MB,
     SERVER_HOST,
     SERVER_PORT,
+    SERVER_WORKERS,
     LOG_LEVEL,
     GROQ_API_KEY,
     API_AUTH_TOKEN,
+    CORS_ORIGINS,
+    CORS_ALLOW_CREDENTIALS,
+    TRUSTED_HOSTS,
+    ENABLE_DOCS,
+    APP_ENV,
 )
 
 # ── Logging ────────────────────────────────────────────────────────────
@@ -102,22 +112,84 @@ app = FastAPI(
     version="4.0.0",
     description="Groq-powered medical OCR: Image → Extraction → Validation → Package Matching",
     lifespan=lifespan,
+    docs_url="/docs" if ENABLE_DOCS else None,
+    redoc_url="/redoc" if ENABLE_DOCS else None,
+    openapi_url="/openapi.json" if ENABLE_DOCS else None,
 )
 
+
+class RequestContextMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+        request.state.request_id = request_id
+        start = time.perf_counter()
+
+        response = await call_next(request)
+
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        response.headers["X-Request-ID"] = request_id
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["X-Response-Time-Ms"] = f"{elapsed_ms:.2f}"
+        logger.info(
+            "%s %s -> %s %.2fms (%s)",
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+            request_id,
+        )
+        return response
+
+
+app.add_middleware(RequestContextMiddleware)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=TRUSTED_HOSTS)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv("CORS_ORIGINS", "*").split(","),
+    allow_origins=CORS_ORIGINS,
+    allow_credentials=CORS_ALLOW_CREDENTIALS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(request: Request, exc: RequestValidationError):
+    request_id = getattr(request.state, "request_id", "unknown")
+    logger.warning("Validation error (%s): %s", request_id, exc.errors())
+    return JSONResponse(
+        status_code=422,
+        content={
+            "success": False,
+            "error": "Validation error",
+            "details": exc.errors(),
+            "request_id": request_id,
+        },
+    )
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, exc: Exception):
+    request_id = getattr(request.state, "request_id", "unknown")
+    logger.error("Unhandled exception (%s): %s", request_id, exc, exc_info=exc)
+    return JSONResponse(
+        status_code=500,
+        content={
+            "success": False,
+            "error": "Internal server error",
+            "request_id": request_id,
+        },
+    )
+
 # ── Security ───────────────────────────────────────────────────────────
-api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
+api_key_scheme = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
-def get_api_key(api_key_header: str = Security(api_key_header)):
-    if api_key_header == API_AUTH_TOKEN:
-        return api_key_header
+def get_api_key(api_key_value: str = Security(api_key_scheme)):
+    if api_key_value and secrets.compare_digest(api_key_value, API_AUTH_TOKEN):
+        return api_key_value
     logger.warning(
         "Unauthorized access attempt with invalid or missing API Key")
     raise HTTPException(
@@ -324,7 +396,15 @@ async def extract_ocr(image: UploadFile = File(...), api_key: str = Depends(get_
             logger.exception("Pipeline streaming error")
             yield f"data: {json.dumps({'success': False, 'status': 'error', 'error': str(e)})}\n\n"
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.post("/feedback")
@@ -522,7 +602,15 @@ async def retry_extraction(req: FeedbackRequest, api_key: str = Depends(get_api_
             logger.exception("Retry pipeline error")
             yield f"data: {json.dumps({'success': False, 'status': 'error', 'error': str(e)})}\n\n"
 
-    return StreamingResponse(event_generator(), media_type="text/event-stream")
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.get("/health")
@@ -540,6 +628,7 @@ async def health():
 
     return JSONResponse(status_code=code, content={
         "status": status,
+        "environment": APP_ENV,
         "mode": "Groq Vision OCR v4",
         "pipeline_ready": _pipeline is not None,
         "groq_reachable": llm_ok,
@@ -558,7 +647,8 @@ async def stats(api_key: str = Depends(get_api_key)):
             "recent_approvals_count": len(mem.get_recent_approvals(limit=50)),
         }
     except Exception as e:
-        raise HTTPException(500, str(e))
+        logger.exception("Stats endpoint failed")
+        raise HTTPException(500, "Failed to fetch statistics")
 
 
 # ── Smart Package Search ──────────────────────────────────────────────
@@ -906,7 +996,8 @@ async def smart_search(request: SmartSearchRequest):
         logger.warning(f"Could not get clinical pathway: {e}")
 
     # Search for main packages with higher limit
-    relevant_packages = _search_packages_basic(main_search_term, limit=request.limit)
+    relevant_packages = _search_packages_basic(
+        main_search_term, limit=request.limit)
 
     # Also search for add-on packages if specified
     addon_packages = []
@@ -1158,4 +1249,10 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
 
 # ── Dev entry point ────────────────────────────────────────────────────
 if __name__ == "__main__":
-    uvicorn.run("main:app", host=SERVER_HOST, port=SERVER_PORT, reload=False)
+    uvicorn.run(
+        "main:app",
+        host=SERVER_HOST,
+        port=SERVER_PORT,
+        workers=max(1, SERVER_WORKERS),
+        reload=False,
+    )

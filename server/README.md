@@ -39,6 +39,30 @@ FastAPI Response → Flutter App
 
 ## Setup
 
+## Production Deployment
+
+Use these defaults for production hosting (including PythonAnywhere):
+
+- `APP_ENV=production`
+- `ENABLE_DOCS=false`
+- `CORS_ORIGINS=https://your-app-domain.com`
+- `TRUSTED_HOSTS=your-api-domain.com`
+- `API_AUTH_TOKEN=<long-random-secret>`
+- At least one LLM key: `GEMINI_API_KEY` or `GROQ_API_KEY`
+
+Recommended process command:
+
+```bash
+gunicorn -k uvicorn.workers.UvicornWorker -w 2 -b 0.0.0.0:8000 main:app
+```
+
+Notes:
+
+- Keep `/docs` and `/openapi.json` disabled in production unless needed temporarily.
+- Restrict CORS to trusted frontends; avoid `*` in production.
+- Set `TRUSTED_HOSTS` to real domains to block host-header abuse.
+- Keep `SERVER_WORKERS` aligned with available CPU/RAM on your host.
+
 ### 1. Get Gemini API Key (FREE)
 
 1. Go to https://aistudio.google.com/apikey
