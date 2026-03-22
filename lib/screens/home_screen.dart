@@ -21,9 +21,9 @@ import '../services/update_service.dart';
 import '../services/smart_search_service.dart';
 import '../screens/coming_soon_screen.dart';
 import '../widgets/mp_animated_icon.dart';
-import '../widgets/feature_tour_dialog.dart';
 import 'cart_screen.dart';
 import '../models/smart_search_result.dart';
+import 'interactive_search_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -76,11 +76,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
       if (auth.currentUser != null && mounted) {
         feedbackService.checkAndShowFeedback(context);
-      }
-
-      // Show feature tour for new Cart/Checklist feature
-      if (mounted) {
-        FeatureTourDialog.showIfNeeded(context);
       }
     });
   }
@@ -167,7 +162,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     }
 
     if (_searchMode == SearchMode.smart) {
-      await ss.search(query);
+      // Navigate to InteractiveSearchScreen for step-by-step guided flow
+      if (!mounted) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => InteractiveSearchScreen(initialQuery: query),
+        ),
+      );
     }
   }
 

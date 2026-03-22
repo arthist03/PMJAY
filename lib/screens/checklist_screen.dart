@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:animate_do/animate_do.dart';
 import '../services/cart_service.dart';
+import '../services/data_service.dart';
 import '../models/cart_item_model.dart';
 
 class ChecklistScreen extends StatelessWidget {
@@ -21,6 +22,34 @@ class ChecklistScreen extends StatelessWidget {
         .toList();
   }
 
+  String _resolveDocFromMaster({
+    required dynamic pkg,
+    required DataService dataService,
+    required bool preAuth,
+  }) {
+    final current = (preAuth ? pkg.preAuthDocument : pkg.claimDocument).toString();
+    if (current.trim().isNotEmpty) return current;
+
+    for (final master in dataService.allData) {
+      if (master.packageCode == pkg.packageCode) {
+        final candidate = (preAuth ? master.preAuthDocument : master.claimDocument).toString();
+        if (candidate.trim().isNotEmpty) {
+          return candidate;
+        }
+      }
+    }
+    return '';
+  }
+
+  List<String> _effectiveDocLines({
+    required dynamic pkg,
+    required DataService dataService,
+    required bool preAuth,
+  }) {
+    final raw = _resolveDocFromMaster(pkg: pkg, dataService: dataService, preAuth: preAuth);
+    return _getDocLines(raw);
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -34,8 +63,8 @@ class ChecklistScreen extends StatelessWidget {
         elevation: 0,
         iconTheme: IconThemeData(color: theme.colorScheme.onSurface),
       ),
-      body: Consumer<CartService>(
-        builder: (context, cartService, _) {
+      body: Consumer2<CartService, DataService>(
+        builder: (context, cartService, dataService, _) {
           CartModel? cart;
           try {
             cart = cartService.carts.firstWhere((c) => c.id == cartId);
@@ -51,8 +80,8 @@ class ChecklistScreen extends StatelessWidget {
 
           // Pre-calculate counts
           for (final pkg in packages) {
-            final preAuth = _getDocLines(pkg.preAuthDocument);
-            final claim = _getDocLines(pkg.claimDocument);
+            final preAuth = _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: true);
+            final claim = _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: false);
             final pkgTotal = preAuth.length + claim.length;
             int pkgChecked = 0;
             for (final d in preAuth) {
@@ -72,8 +101,8 @@ class ChecklistScreen extends StatelessWidget {
           int firstIncompleteIdx = -1;
           for (int i = 0; i < packages.length; i++) {
             final pkg = packages[i];
-            final preAuth = _getDocLines(pkg.preAuthDocument);
-            final claim = _getDocLines(pkg.claimDocument);
+            final preAuth = _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: true);
+            final claim = _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: false);
             final pkgTotal = preAuth.length + claim.length;
             if (pkgTotal == 0) continue;
             int pkgChecked = 0;
@@ -142,8 +171,8 @@ class ChecklistScreen extends StatelessWidget {
                 ...packages.asMap().entries.map((pkgEntry) {
                   final pkgIndex = pkgEntry.key;
                   final pkg = pkgEntry.value;
-                  final preAuthDocs = _getDocLines(pkg.preAuthDocument);
-                  final claimDocs = _getDocLines(pkg.claimDocument);
+                  final preAuthDocs = _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: true);
+                  final claimDocs = _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: false);
                   final pkgTotal = preAuthDocs.length + claimDocs.length;
 
                   if (pkgTotal == 0) return const SizedBox.shrink();
@@ -386,8 +415,8 @@ class ChecklistScreen extends StatelessWidget {
                 }),
 
                 if (packages.every((pkg) =>
-                    _getDocLines(pkg.preAuthDocument).isEmpty &&
-                    _getDocLines(pkg.claimDocument).isEmpty))
+                  _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: true).isEmpty &&
+                  _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: false).isEmpty))
                   Center(
                     child: Padding(
                       padding: const EdgeInsets.all(40),
@@ -409,8 +438,8 @@ class ChecklistScreen extends StatelessWidget {
           );
         },
       ),
-      bottomNavigationBar: Consumer<CartService>(
-        builder: (context, cartService, _) {
+      bottomNavigationBar: Consumer2<CartService, DataService>(
+        builder: (context, cartService, dataService, _) {
           CartModel? cart;
           try {
             cart = cartService.carts.firstWhere((c) => c.id == cartId);
@@ -453,8 +482,8 @@ class ChecklistScreen extends StatelessWidget {
           int totalDocs = 0;
           int checkedDocs = 0;
           for (final pkg in cart.packages) {
-            final preAuth = _getDocLines(pkg.preAuthDocument);
-            final claim = _getDocLines(pkg.claimDocument);
+            final preAuth = _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: true);
+            final claim = _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: false);
             totalDocs += preAuth.length + claim.length;
             for (final d in preAuth) {
               if (cart.completedPreAuthDocs.contains(_docKey(pkg.packageCode, d))) checkedDocs++;

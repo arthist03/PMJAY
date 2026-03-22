@@ -1,0 +1,464 @@
+import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'ai_usage_tracker_service.dart';
+
+/// Models for interactive search flow
+class SearchOption {
+  final String id;
+  final String label;
+  final String description;
+  final String? specialty;
+  final String? code;
+  final double? rate;
+  final String? reasoning;
+
+  SearchOption({
+    required this.id,
+    required this.label,
+    required this.description,
+    this.specialty,
+    this.code,
+    this.rate,
+    this.reasoning,
+  });
+
+  factory SearchOption.fromJson(Map<String, dynamic> json) {
+    return SearchOption(
+      id: json['id'] ?? '',
+      label: json['label'] ?? '',
+      description: json['description'] ?? '',
+      specialty: json['specialty'],
+      code: json['code'],
+      rate: json['rate']?.toDouble(),
+      reasoning: json['reasoning'] ?? json['reason'],
+    );
+  }
+}
+
+class SearchStep {
+  final int stepNumber;
+  final String stepName;
+  final String description;
+  final List<SearchOption> options;
+  final bool requiresUserSelection;
+  final Map<String, dynamic>? context;
+
+  SearchStep({
+    required this.stepNumber,
+    required this.stepName,
+    required this.description,
+    required this.options,
+    required this.requiresUserSelection,
+    this.context,
+  });
+
+  factory SearchStep.fromJson(Map<String, dynamic> json) {
+    return SearchStep(
+      stepNumber: json['step_number'] ?? 0,
+      stepName: json['step_name'] ?? '',
+      description: json['description'] ?? '',
+      options: (json['options'] as List<dynamic>?)
+              ?.map((o) => SearchOption.fromJson(o as Map<String, dynamic>))
+              .toList() ??
+          [],
+      requiresUserSelection: json['requires_user_selection'] ?? true,
+      context: json['context'],
+    );
+  }
+}
+
+class InteractiveSearchStartResponse {
+  final String sessionId;
+  final String query;
+  final List<String> parsedTerms;
+  final SearchStep currentStep;
+  final String message;
+
+  InteractiveSearchStartResponse({
+    required this.sessionId,
+    required this.query,
+    required this.parsedTerms,
+    required this.currentStep,
+    required this.message,
+  });
+
+  factory InteractiveSearchStartResponse.fromJson(Map<String, dynamic> json) {
+    return InteractiveSearchStartResponse(
+      sessionId: json['session_id'] ?? '',
+      query: json['query'] ?? '',
+      parsedTerms: List<String>.from(json['parsed_terms'] ?? []),
+      currentStep: SearchStep.fromJson(json['current_step']),
+      message: json['message'] ?? '',
+    );
+  }
+}
+
+class FinalPackageRecommendation {
+  final Map<String, dynamic>? mainPackage;
+  final Map<String, dynamic>? implantPackage;
+  final List<Map<String, dynamic>> addonPackages;
+  final List<String> blockedRules;
+  final String approvalLikelihood;
+  final String doctorReasoning;
+
+  FinalPackageRecommendation({
+    this.mainPackage,
+    this.implantPackage,
+    this.addonPackages = const [],
+    this.blockedRules = const [],
+    this.approvalLikelihood = 'MEDIUM',
+    this.doctorReasoning = '',
+  });
+
+  factory FinalPackageRecommendation.fromJson(Map<String, dynamic> json) {
+    return FinalPackageRecommendation(
+      mainPackage: json['main_package'],
+      implantPackage: json['implant_package'],
+      addonPackages: List<Map<String, dynamic>>.from(json['addon_packages'] ?? []),
+      blockedRules: List<String>.from(json['blocked_rules'] ?? []),
+      approvalLikelihood: json['approval_likelihood'] ?? 'MEDIUM',
+      doctorReasoning: json['doctor_reasoning'] ?? '',
+    );
+  }
+
+  double get totalCost {
+    double asRate(Map<String, dynamic>? pkg) {
+      if (pkg == null) return 0;
+      final dynamic raw = pkg['rate'] ?? pkg['RATE'] ?? pkg['Rate'];
+      if (raw is num) return raw.toDouble();
+      if (raw is String) {
+        return double.tryParse(raw.replaceAll(',', '').trim()) ?? 0;
+      }
+      return 0;
+    }
+
+    double total = asRate(mainPackage);
+    total += asRate(implantPackage);
+    for (var addon in addonPackages) {
+      total += asRate(addon);
+    }
+    return total;
+  }
+}
+
+class SelectionResponse {
+  final bool success;
+  final String message;
+  final SearchStep? nextStep;
+  final bool flowComplete;
+  final FinalPackageRecommendation? finalRecommendation;
+
+  SelectionResponse({
+    required this.success,
+    required this.message,
+    this.nextStep,
+    required this.flowComplete,
+    this.finalRecommendation,
+  });
+
+  factory SelectionResponse.fromJson(Map<String, dynamic> json) {
+    return SelectionResponse(
+      success: json['success'] ?? false,
+      message: json['message'] ?? '',
+      nextStep: json['next_step'] != null
+          ? SearchStep.fromJson(json['next_step'])
+          : null,
+      flowComplete: json['flow_complete'] ?? false,
+      finalRecommendation: json['final_recommendation'] != null
+          ? FinalPackageRecommendation.fromJson(json['final_recommendation'])
+          : null,
+    );
+  }
+}
+
+class FlowStatusResponse {
+  final String sessionId;
+  final String query;
+  final int currentStepNumber;
+  final int totalSteps;
+  final Map<String, dynamic> selectionsMade;
+  final List<String> violations;
+  final bool flowComplete;
+
+  FlowStatusResponse({
+    required this.sessionId,
+    required this.query,
+    required this.currentStepNumber,
+    required this.totalSteps,
+    required this.selectionsMade,
+    this.violations = const [],
+    required this.flowComplete,
+  });
+
+  factory FlowStatusResponse.fromJson(Map<String, dynamic> json) {
+    return FlowStatusResponse(
+      sessionId: json['session_id'] ?? '',
+      query: json['query'] ?? '',
+      currentStepNumber: json['current_step_number'] ?? 0,
+      totalSteps: json['total_steps'] ?? 0,
+      selectionsMade: json['selections_made'] ?? {},
+      violations: List<String>.from(json['violations'] ?? []),
+      flowComplete: json['flow_complete'] ?? false,
+    );
+  }
+
+  double get progressPercentage {
+    if (totalSteps == 0) return 0;
+    return (currentStepNumber + 1) / totalSteps;
+  }
+}
+
+/// Service for interactive search API calls
+class InteractiveSearchService extends ChangeNotifier {
+  final String? apiBaseUrl;
+  late http.Client _httpClient;
+
+  String? _currentSessionId;
+  SearchStep? _currentStep;
+  List<SearchOption> _currentOptions = [];
+  List<String> _parsedTerms = [];
+  Map<String, dynamic> _selections = {};
+  bool _isLoading = false;
+  String? _error;
+  FinalPackageRecommendation? _finalRecommendation;
+
+  // Getters
+  String? get currentSessionId => _currentSessionId;
+  SearchStep? get currentStep => _currentStep;
+  List<SearchOption> get currentOptions => _currentOptions;
+  List<String> get parsedTerms => _parsedTerms;
+  Map<String, dynamic> get selections => _selections;
+  bool get isLoading => _isLoading;
+  String? get error => _error;
+  FinalPackageRecommendation? get finalRecommendation => _finalRecommendation;
+
+  InteractiveSearchService({this.apiBaseUrl}) {
+    _httpClient = http.Client();
+  }
+
+  /// Start a new interactive search flow
+  Future<bool> startSearch({
+    required String query,
+    String? procedure,
+    String? disease,
+    List<String> symptoms = const [],
+    int patientAge = 0,
+    String? patientGender,
+  }) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final limitStatus = await AiUsageTrackerService.getLimitStatus();
+      if (!limitStatus.allowed) {
+        _error = 'Today\'s AI limit reached (${limitStatus.usedToday}/${limitStatus.limit}). Please contact Super Admin.';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+
+      final url = Uri.parse('${apiBaseUrl ?? 'https://linked-stages-revision-demonstrate.trycloudflare.com'}/interactive-search/start');
+      
+      final body = {
+        'query': query,
+        'procedure': procedure ?? '',
+        'disease': disease ?? '',
+        'symptoms': symptoms,
+        'patient_age': patientAge,
+        'patient_gender': patientGender ?? '',
+      };
+
+      final response = await _httpClient.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode(body),
+      ).timeout(const Duration(seconds: 30));
+
+      if (response.statusCode == 200) {
+        final jsonBody = jsonDecode(response.body);
+        final responseData = InteractiveSearchStartResponse.fromJson(jsonBody);
+
+        _currentSessionId = responseData.sessionId;
+        _currentStep = responseData.currentStep;
+        _currentOptions = responseData.currentStep.options;
+        _parsedTerms = responseData.parsedTerms;
+        _selections = {};
+
+        // Track interactive smart search usage similarly to standard smart search.
+        final promptTokens = (query.length / 4).ceil();
+        final completionTokens = (response.body.length / 4).ceil();
+        await AiUsageTrackerService.recordSmartSearch(
+          promptTokens: promptTokens,
+          completionTokens: completionTokens,
+        );
+
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      } else {
+        _error = 'Failed to start search: ${response.statusCode}';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+    } catch (e) {
+      _error = 'Error: ${e.toString()}';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Get the current step
+  Future<bool> getCurrentStep() async {
+    if (_currentSessionId == null) return false;
+
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final url = Uri.parse(
+        '${apiBaseUrl ?? 'https://linked-stages-revision-demonstrate.trycloudflare.com'}/interactive-search/$_currentSessionId/step',
+      );
+
+      final response = await _httpClient.get(url).timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        
+        if (data['status'] == 'complete') {
+          _finalRecommendation = FinalPackageRecommendation.fromJson(
+            data['final_recommendation'] ?? {},
+          );
+          _isLoading = false;
+          notifyListeners();
+          return true;
+        }
+
+        _currentStep = SearchStep.fromJson(data);
+        _currentOptions = _currentStep?.options ?? [];
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      } else {
+        _error = 'Failed to get step: ${response.statusCode}';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+    } catch (e) {
+      _error = 'Error: ${e.toString()}';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Submit a selection for the current step
+  Future<bool> submitSelection(String optionId, {String? notes}) async {
+    if (_currentSessionId == null) return false;
+
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final url = Uri.parse(
+        '${apiBaseUrl ?? 'https://linked-stages-revision-demonstrate.trycloudflare.com'}/interactive-search/$_currentSessionId/select',
+      );
+
+      final body = {
+        'option_id': optionId,
+        'notes': notes,
+      };
+
+      final response = await _httpClient.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode(body),
+      ).timeout(const Duration(seconds: 30));
+
+      if (response.statusCode == 200) {
+        final selectionResponse = SelectionResponse.fromJson(
+          jsonDecode(response.body),
+        );
+
+        if (!selectionResponse.success) {
+          _error = selectionResponse.message;
+          _isLoading = false;
+          notifyListeners();
+          return false;
+        }
+
+        // Store selection
+        final stepNum = _currentStep?.stepNumber ?? 0;
+        _selections['step_$stepNum'] = optionId;
+
+        if (selectionResponse.flowComplete) {
+          _finalRecommendation = selectionResponse.finalRecommendation;
+          _isLoading = false;
+          notifyListeners();
+          return true;
+        }
+
+        if (selectionResponse.nextStep != null) {
+          _currentStep = selectionResponse.nextStep;
+          _currentOptions = selectionResponse.nextStep!.options;
+        }
+
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      } else {
+        _error = 'Failed to submit selection: ${response.statusCode}';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+    } catch (e) {
+      _error = 'Error: ${e.toString()}';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
+  /// Get flow status
+  Future<FlowStatusResponse?> getFlowStatus() async {
+    if (_currentSessionId == null) return null;
+
+    try {
+      final url = Uri.parse(
+        '${apiBaseUrl ?? 'https://linked-stages-revision-demonstrate.trycloudflare.com'}/interactive-search/$_currentSessionId/status',
+      );
+
+      final response = await _httpClient.get(url).timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        return FlowStatusResponse.fromJson(jsonDecode(response.body));
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /// Reset the flow
+  void reset() {
+    _currentSessionId = null;
+    _currentStep = null;
+    _currentOptions = [];
+    _parsedTerms = [];
+    _selections = {};
+    _error = null;
+    _finalRecommendation = null;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _httpClient.close();
+    super.dispose();
+  }
+}

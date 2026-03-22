@@ -8,7 +8,7 @@ import '../utils/dev_http_client.dart';
 
 class SmartSearchService extends ChangeNotifier {
   // Server URL for AI-powered search
-  static const String _defaultBaseUrl = 'https://medi-packages-server--claimsureadmin.replit.app';
+  static const String _defaultBaseUrl = 'https://linked-stages-revision-demonstrate.trycloudflare.com';
   static const Set<String> _genericMedicalTerms = {
     'surgery',
     'surgeries',
@@ -187,7 +187,7 @@ class SmartSearchService extends ChangeNotifier {
         'procedure': _procedure,
         'disease': _disease,
         'symptoms': _symptoms,
-        'limit': 50,
+        'limit': 10,
       };
 
       final response = await _httpClient.post(
@@ -498,17 +498,14 @@ class SmartSearchService extends ChangeNotifier {
       return aiResult;
     }
 
-    final mergedRaw = _mergeRawPackages(aiResult.rawPackages, localResult.rawPackages, maxItems: 18);
-
-    final mergedAddons = _mergePackageResults(
-      aiResult.suggestedAddons,
-      localResult.suggestedAddons,
-    );
+    final mergedRaw = _mergeRawPackages(aiResult.rawPackages, localResult.rawPackages);
 
     return SmartSearchResult(
       mainPackage: aiResult.mainPackage ?? localResult.mainPackage,
       autoImplant: aiResult.autoImplant ?? localResult.autoImplant,
-      suggestedAddons: mergedAddons,
+      suggestedAddons: aiResult.suggestedAddons.isNotEmpty
+          ? aiResult.suggestedAddons
+          : localResult.suggestedAddons,
       blockedRules: aiResult.blockedRules,
       doctorReasoning: aiResult.doctorReasoning.isNotEmpty
           ? aiResult.doctorReasoning
@@ -520,7 +517,7 @@ class SmartSearchService extends ChangeNotifier {
     );
   }
 
-  List<RawPackage> _mergeRawPackages(List<RawPackage> primary, List<RawPackage> secondary, {int maxItems = 18}) {
+  List<RawPackage> _mergeRawPackages(List<RawPackage> primary, List<RawPackage> secondary) {
     final byCode = <String, RawPackage>{};
 
     for (final item in primary) {
@@ -529,22 +526,6 @@ class SmartSearchService extends ChangeNotifier {
 
     for (final item in secondary) {
       byCode.putIfAbsent(item.code, () => item);
-    }
-
-    final merged = byCode.values.toList();
-    if (merged.length <= maxItems) return merged;
-    return merged.take(maxItems).toList();
-  }
-
-  List<PackageResult> _mergePackageResults(List<PackageResult> primary, List<PackageResult> secondary) {
-    final byCode = <String, PackageResult>{};
-
-    for (final item in primary) {
-      byCode[item.packageCode] = item;
-    }
-
-    for (final item in secondary) {
-      byCode.putIfAbsent(item.packageCode, () => item);
     }
 
     return byCode.values.toList();
