@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Dict, List, Optional, Tuple
 
 logger = logging.getLogger("smart_search_flow")
@@ -192,6 +193,15 @@ def generate_procedure_options(main_term: str, packages: List[Dict]) -> List[Dic
             step_spec = step.get("specialty", "")
             if not _is_relevant_specialty(step_spec):
                 continue
+
+            # Keep only pathway options that are textually related to the user query.
+            step_text = f"{step.get('procedure', '')} {step.get('clinical_reason', '')}".lower(
+            )
+            filtered_tokens = [
+                t for t in query_tokens if t not in generic_terms]
+            if filtered_tokens and not any(tok in step_text for tok in filtered_tokens):
+                continue
+
             options.append({
                 "id": f"procedure_{i+1}",
                 "label": step.get("procedure", ""),
@@ -204,7 +214,9 @@ def generate_procedure_options(main_term: str, packages: List[Dict]) -> List[Dic
     specialties = set()
     specialty_packages: Dict[str, List[str]] = {}
     for pkg in packages[:40]:
-        spec = pkg.get("SPECIALITY", "").split(" - ")[0]  # Get main specialty
+        spec = str(pkg.get("SPECIALITY", "") or "").strip()
+        if not spec:
+            continue
         if not _is_relevant_specialty(spec):
             continue
         specialties.add(spec)
@@ -241,6 +253,20 @@ def generate_procedure_options(main_term: str, packages: List[Dict]) -> List[Dic
                 "reasoning": "Mapped from clinical term",
             })
 
+    # Normalize generic pathway labels (e.g., "Phase 3") into query-focused labels.
+    normalized_main = (main_term or "").strip().title()
+    non_generic_query_tokens = [
+        t for t in query_tokens if t not in generic_terms]
+    for option in options:
+        label = str(option.get("label", "") or "")
+        label_lower = label.lower()
+        if "phase" in label_lower and not any(tok in label_lower for tok in non_generic_query_tokens):
+            specialty = str(option.get("specialty", "") or "").strip()
+            if specialty:
+                option["label"] = f"{specialty} ({normalized_main})"
+            else:
+                option["label"] = f"{normalized_main} focused approach"
+
     if not options:
         options = [
             {
@@ -257,7 +283,7 @@ def generate_procedure_options(main_term: str, packages: List[Dict]) -> List[Dic
 def generate_package_options(
     selected_procedure: str,
     matching_packages: List[Dict],
-    exclude_types: List[str] = None
+    exclude_types: Optional[List[str]] = None
 ) -> List[Dict]:
     """
     Generate package options for a selected procedure/specialty.
@@ -265,6 +291,7 @@ def generate_package_options(
     """
     exclude_types = exclude_types or []
     options = []
+    seen_codes = set()
 
     selected_lower = (selected_procedure or "").lower()
 
@@ -275,13 +302,56 @@ def generate_package_options(
         category = str(pkg.get("PACKAGE CATEGORY", "")).lower()
         score = 0
 
-        for token in [t for t in selected_lower.replace("/", " ").split() if len(t) > 2]:
-            if token in name:
+        name_tokens = re.findall(r"[a-z0-9]+", name)
+        spec_tokens = re.findall(r"[a-z0-9]+", spec)
+        code_tokens = re.findall(r"[a-z0-9]+", code)
+
+        def has_token_match(term: str, tokens: List[str], text: str) -> bool:
+            if not term:
+                return False
+            if " " in term:
+                return term in text
+            return any(tok == term or tok.startswith(term) for tok in tokens)
+
+        ranking_tokens = [t for t in selected_lower.replace(
+            "/", " ").split() if len(t) > 2]
+        if "angioplasty" in selected_lower:
+            ranking_tokens.extend(["ptca", "coronary", "stent", "pci"])
+
+        normalized_selected = " ".join(ranking_tokens).strip()
+        if normalized_selected:
+            if normalized_selected in code:
+                score += 70
+            if normalized_selected in name:
+                score += 60
+            if normalized_selected in spec:
+                score += 24
+
+        hits_name = 0
+        hits_code = 0
+        hits_spec = 0
+
+        for token in ranking_tokens:
+            if has_token_match(token, name_tokens, name):
                 score += 5
-            if token in spec:
+                hits_name += 1
+            if has_token_match(token, spec_tokens, spec):
                 score += 4
-            if token in code:
+                hits_spec += 1
+            if has_token_match(token, code_tokens, code):
                 score += 3
+                hits_code += 1
+
+        if ranking_tokens:
+            total = len(ranking_tokens)
+            if hits_name == total:
+                score += 30
+            if hits_code == total:
+                score += 35
+            if len(ranking_tokens) == 1 and has_token_match(ranking_tokens[0], name_tokens, name):
+                score += 18
+            if (hits_name + hits_code + hits_spec) == 0:
+                score -= 8
 
         if "regular" in name:
             score += 2
@@ -289,51 +359,52 @@ def generate_package_options(
             score += 1
         if "add - on" in name or "add-on" in name:
             score -= 1
+
+        if "angioplasty" in selected_lower and "peripheral" not in selected_lower:
+            if has_token_match("ptca", name_tokens, name) or has_token_match("coronary", name_tokens, name):
+                score += 10
+            if has_token_match("peripheral", name_tokens, name) or has_token_match("vascular", spec_tokens, spec):
+                score -= 6
         return score
 
     ranked_packages = sorted(
-        matching_packages[:60], key=relevance_score, reverse=True)
+        matching_packages[:350], key=relevance_score, reverse=True)
 
-    # Group by category
-    categories: Dict[str, List[Dict]] = {}
-    for pkg in ranked_packages[:30]:  # Limit display
-        cat = pkg.get("PACKAGE CATEGORY", "Standard")
-        if cat not in categories:
-            categories[cat] = []
-        categories[cat].append(pkg)
+    for pkg in ranked_packages:
+        code = str(pkg.get("PACKAGE CODE", "")).strip()
+        if not code or code in seen_codes:
+            continue
 
-    # Create options prioritizing surgical/primary over add-ons
-    priority_order = ["Tertiary", "Secondary", "Primary"]
+        name = str(pkg.get("PACKAGE NAME", ""))[:100]
+        rate = pkg.get("RATE", 0)
+        implant = str(pkg.get("IMPLANT PACKAGE", "NO IMPLANT"))
+        category = str(pkg.get("PACKAGE CATEGORY", "Standard"))
+        is_addon = "ADD-ON" in category.upper() or "ADD ON" in category.upper()
 
-    for category in priority_order:
-        if category in categories:
-            # Max 3 per category
-            for i, pkg in enumerate(categories[category][:3]):
-                code = pkg.get("PACKAGE CODE", "")
-                name = pkg.get("PACKAGE NAME", "")[:100]
-                rate = pkg.get("RATE", 0)
-                implant = pkg.get("IMPLANT PACKAGE", "NO IMPLANT")
-                is_addon = "ADD-ON" in str(
-                    pkg.get("PACKAGE CATEGORY", "")).upper()
+        if exclude_types and is_addon and "ADDON_EXCLUDE" in exclude_types:
+            continue
 
-                if exclude_types and is_addon and "ADDON_EXCLUDE" in exclude_types:
-                    continue
+        seen_codes.add(code)
+        rank = len(options) + 1
+        options.append({
+            "id": f"package_{code}",
+            "code": code,
+            "label": f"[{code}] {name}",
+            "description": name,
+            "specialty": pkg.get("SPECIALITY", ""),
+            "category": category,
+            "rate": rate,
+            "rank": rank,
+            "reasoning": f"Top-ranked match #{rank} for selected approach",
+            "implant_available": "IMPLANT" in implant.upper() and "NO IMPLANT" not in implant.upper(),
+            "implant_type": implant if "IMPLANT" in implant.upper() else None,
+            "is_standalone": "STAND-ALONE" in str(pkg.get("PACKAGE NAME", "")).upper(),
+        })
 
-                options.append({
-                    "id": f"package_{code}",
-                    "code": code,
-                    "label": f"[{code}] {name}",
-                    "description": name,
-                    "specialty": pkg.get("SPECIALITY", ""),
-                    "category": category,
-                    "rate": rate,
-                    "reasoning": f"Prioritized for selected approach: {selected_procedure}",
-                    "implant_available": "IMPLANT" in implant.upper() and "NO IMPLANT" not in implant.upper(),
-                    "implant_type": implant if "IMPLANT" in implant.upper() else None,
-                    "is_standalone": "STAND-ALONE" in str(pkg.get("PACKAGE NAME", "")).upper(),
-                })
+        if len(options) >= 15:
+            return options[:15]
 
-    return options[:10]  # Max 10 options
+    return options[:15]
 
 
 def generate_implant_options(
@@ -729,17 +800,63 @@ def process_step_selection(
 
     # If procedure/specialty is selected in step 1, refine step 2 package options.
     if current_step.step_number == 1 and flow.current_step + 1 < len(flow.steps):
-        procedure_hint = selected_option.get(
-            "label") or selected_option.get("specialty") or flow.query
-        hint_tokens = [t for t in str(procedure_hint).lower().replace(
-            "/", " ").split() if len(t) > 2]
+        from tools.medical_knowledge import get_specialties_for_term
 
-        refined_candidates = []
+        generic_tokens = {
+            "surgery", "surgical", "procedure", "management", "operation",
+            "approach", "general", "specialty", "select", "main", "package",
+            "phase", "stage", "level", "type",
+        }
+
+        def _tokenize(text: str) -> List[str]:
+            return [
+                t for t in re.findall(r"[a-z0-9]+", (text or "").lower())
+                if len(t) > 2 and t not in generic_tokens
+            ]
+
+        def _token_hit(token: str, text_tokens: List[str], raw_text: str) -> bool:
+            if not token:
+                return False
+            return any(tok == token or tok.startswith(token) for tok in text_tokens) or token in raw_text
+
+        selected_hint = selected_option.get(
+            "label") or selected_option.get("specialty") or ""
+        query_tokens = _tokenize(flow.query)
+        hint_tokens = _tokenize(selected_hint)
+        mapped_specs = {s.lower().strip()
+                        for s in get_specialties_for_term(flow.query)}
+
+        # Keep diagnosis anchors first, then selected non-generic hints.
+        combined_tokens: List[str] = []
+        for token in query_tokens + hint_tokens:
+            if token not in combined_tokens:
+                combined_tokens.append(token)
+
+        procedure_hint = " ".join(
+            combined_tokens) if combined_tokens else flow.query
+
+        scored_candidates: List[Tuple[int, Dict]] = []
         for pkg in all_packages:
             name = str(pkg.get("PACKAGE NAME", "")).lower()
             spec = str(pkg.get("SPECIALITY", "")).lower()
-            if any(tok in name or tok in spec for tok in hint_tokens):
-                refined_candidates.append(pkg)
+            raw_text = f"{name} {spec}"
+            text_tokens = re.findall(r"[a-z0-9]+", raw_text)
+            query_hits = sum(1 for tok in query_tokens if _token_hit(
+                tok, text_tokens, raw_text))
+            hint_hits = sum(1 for tok in hint_tokens if _token_hit(
+                tok, text_tokens, raw_text))
+            spec_hit = 1 if any(ms in spec for ms in mapped_specs) else 0
+
+            # Anchor on diagnosis for all searches, not only specific terms.
+            if query_tokens and query_hits == 0:
+                continue
+
+            score = (query_hits * 8) + (hint_hits * 4) + (spec_hit * 6)
+            if score > 0:
+                scored_candidates.append((score, pkg))
+
+        scored_candidates.sort(key=lambda item: item[0], reverse=True)
+        refined_candidates = [pkg for _, pkg in scored_candidates[:500]]
 
         next_step = flow.steps[flow.current_step + 1]
         if refined_candidates:

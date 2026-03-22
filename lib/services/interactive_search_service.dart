@@ -12,6 +12,7 @@ class SearchOption {
   final String? code;
   final double? rate;
   final String? reasoning;
+  final int? rank;
 
   SearchOption({
     required this.id,
@@ -21,9 +22,18 @@ class SearchOption {
     this.code,
     this.rate,
     this.reasoning,
+    this.rank,
   });
 
   factory SearchOption.fromJson(Map<String, dynamic> json) {
+    int? parsedRank;
+    final dynamic rawRank = json['rank'];
+    if (rawRank is int) {
+      parsedRank = rawRank;
+    } else if (rawRank is String) {
+      parsedRank = int.tryParse(rawRank);
+    }
+
     return SearchOption(
       id: json['id'] ?? '',
       label: json['label'] ?? '',
@@ -32,6 +42,7 @@ class SearchOption {
       code: json['code'],
       rate: json['rate']?.toDouble(),
       reasoning: json['reasoning'] ?? json['reason'],
+      rank: parsedRank,
     );
   }
 }
@@ -237,6 +248,17 @@ class InteractiveSearchService extends ChangeNotifier {
     _httpClient = http.Client();
   }
 
+  List<SearchOption> _sortedOptions(List<SearchOption> input) {
+    final options = List<SearchOption>.from(input);
+    options.sort((a, b) {
+      final ra = a.rank ?? 1 << 30;
+      final rb = b.rank ?? 1 << 30;
+      if (ra != rb) return ra.compareTo(rb);
+      return a.label.toLowerCase().compareTo(b.label.toLowerCase());
+    });
+    return options;
+  }
+
   /// Start a new interactive search flow
   Future<bool> startSearch({
     required String query,
@@ -282,7 +304,7 @@ class InteractiveSearchService extends ChangeNotifier {
 
         _currentSessionId = responseData.sessionId;
         _currentStep = responseData.currentStep;
-        _currentOptions = responseData.currentStep.options;
+        _currentOptions = _sortedOptions(responseData.currentStep.options);
         _parsedTerms = responseData.parsedTerms;
         _selections = {};
 
@@ -338,7 +360,7 @@ class InteractiveSearchService extends ChangeNotifier {
         }
 
         _currentStep = SearchStep.fromJson(data);
-        _currentOptions = _currentStep?.options ?? [];
+        _currentOptions = _sortedOptions(_currentStep?.options ?? []);
         _isLoading = false;
         notifyListeners();
         return true;
@@ -404,7 +426,7 @@ class InteractiveSearchService extends ChangeNotifier {
 
         if (selectionResponse.nextStep != null) {
           _currentStep = selectionResponse.nextStep;
-          _currentOptions = selectionResponse.nextStep!.options;
+          _currentOptions = _sortedOptions(selectionResponse.nextStep!.options);
         }
 
         _isLoading = false;

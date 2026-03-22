@@ -16,6 +16,7 @@ import base64
 import gc
 import json
 import logging
+import re
 import secrets
 import time
 import uuid
@@ -747,17 +748,53 @@ def _load_packages_cache():
         _robotic_cache = []
 
 
+def _normalize_search_text(value: str) -> str:
+    """Normalize free-text terms for stable package matching."""
+    text = (value or "").lower()
+    text = text.replace("appendectomy", "appendicectomy")
+    text = text.replace("gall bladder", "gallbladder")
+    text = text.replace("lap chole", "laparoscopic cholecystectomy")
+    text = text.replace("kidney transplant", "renal transplant")
+    text = text.replace("liver tx", "liver transplant")
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def _search_packages_basic(query: str, limit: int = 50) -> list[dict]:
     """Basic keyword search to pre-filter packages with medical synonym expansion."""
     _load_packages_cache()
-    query_lower = query.lower()
-    terms = query_lower.split()
+    query_lower = _normalize_search_text(query)
+    terms = re.findall(r"[a-z0-9]+", query_lower)
+    generic_terms = {
+        "surgery", "surgical", "procedure", "management", "treatment", "operation", "package"
+    }
+    filtered_terms = [t for t in terms if t not in generic_terms]
+    if not filtered_terms:
+        filtered_terms = terms
+    normalized_query = " ".join(filtered_terms).strip()
+
+    def _tokens(value: str) -> list[str]:
+        return re.findall(r"[a-z0-9]+", value)
+
+    def _has_term(term: str, text: str, tokens: list[str]) -> bool:
+        if not term:
+            return False
+        if " " in term:
+            return term in text
+        return any(tok == term or tok.startswith(term) for tok in tokens)
+
+    def _has_keyword(keyword: str, text: str, tokens: list[str]) -> bool:
+        if not keyword:
+            return False
+        if " " in keyword:
+            return keyword in text
+        return any(tok == keyword or tok.startswith(keyword) for tok in tokens)
 
     # Expand search terms with medical synonyms and related terms
-    expanded_terms = set(terms)
+    expanded_terms = set(filtered_terms)
     SYMPTOM_EXPANSIONS = {
         "chest pain": ["coronary", "angiography", "cardiac", "heart", "ptca", "cabg", "thrombolysis", "mi"],
         "heart attack": ["mi", "myocardial", "thrombolysis", "ptca", "coronary", "stemi", "nstemi", "cabg"],
+        "angioplasty": ["ptca", "coronary", "stent", "cardiology", "pci"],
         "breathlessness": ["heart failure", "cardiac", "pulmonary", "respiratory", "chf"],
         "stomach pain": ["appendix", "gallbladder", "cholecyst", "pancreat", "intestin"],
         "abdominal pain": ["appendix", "gallbladder", "cholecyst", "pancreat", "intestin", "hernia"],
@@ -769,39 +806,124 @@ def _search_packages_basic(query: str, limit: int = 50) -> list[dict]:
         "burn": ["burns", "graft", "debridement", "dressing", "skin", "eschar", "tbsa"],
         "gastric": ["gastric", "gastrectomy", "gastrojejunostomy", "ulcer", "stomach"],
         "blood": ["transfusion", "blood", "component", "packed", "ffp", "platelet"],
+        "appendix": ["appendicitis", "appendicectomy", "appendicular"],
+        "appendicitis": ["appendix", "appendicectomy", "appendicular"],
+        "hernia": ["inguinal", "ventral", "umbilical", "hernia repair"],
+        "cholecystectomy": ["gallbladder", "cholecystitis", "laparoscopic"],
+        "thyroid": ["thyroidectomy", "endocrine", "ent"],
+        "thyroid surgery": ["thyroidectomy", "endocrine", "ent"],
+        "renal transplant": ["kidney transplant", "transplant", "nephrology", "urology"],
+        "kidney transplant": ["renal transplant", "transplant", "nephrology", "urology"],
+        "liver transplant": ["hepatic transplant", "transplant", "surgical gastroenterology", "gastroenterology"],
+        "blood transfusion": ["transfusion", "platelet", "packed", "whole blood", "component"],
     }
 
     for symptom, related in SYMPTOM_EXPANSIONS.items():
-        if symptom in query_lower or any(t in symptom for t in terms):
+        if symptom in query_lower or any(t in symptom for t in filtered_terms):
             expanded_terms.update(related)
+
+    PHRASE_PRIORITY = {
+        "angioplasty": ["ptca", "coronary angioplasty", "coronary", "angioplasty", "pci"],
+        "appendix": ["appendicectomy", "appendicitis", "appendicular", "appendix"],
+        "cholecystectomy": ["cholecystectomy", "gallbladder", "cholecyst"],
+        "hernia": ["hernia", "inguinal", "umbilical", "ventral"],
+        "thyroid": ["thyroid", "thyroidectomy"],
+        "renal transplant": ["renal transplant", "kidney transplant", "transplant"],
+        "liver transplant": ["liver transplant", "hepatic transplant", "transplant"],
+        "blood transfusion": ["blood transfusion", "platelet transfusion", "whole blood", "component"],
+    }
+
+    CONDITION_SPECIALTY_HINTS = {
+        "angioplasty": ["cardiology", "interventional cardiology", "cath lab"],
+        "appendix": ["general surgery", "surgical gastroenterology", "laparoscopic"],
+    }
 
     all_packages = _packages_cache + _robotic_cache
     scored = []
 
     for pkg in all_packages:
-        name = str(pkg.get("PACKAGE NAME", pkg.get("Package Name", ""))).lower()
-        code = str(pkg.get("PACKAGE CODE", "")).lower()
-        spec = str(pkg.get("SPECIALITY", pkg.get("Speciality", ""))).lower()
+        name = _normalize_search_text(
+            str(pkg.get("PACKAGE NAME", pkg.get("Package Name", ""))))
+        code = _normalize_search_text(str(pkg.get("PACKAGE CODE", "")))
+        spec = _normalize_search_text(
+            str(pkg.get("SPECIALITY", pkg.get("Speciality", ""))))
+        name_tokens = _tokens(name)
+        code_tokens = _tokens(code)
+        spec_tokens = _tokens(spec)
 
         score = 0
+        term_hits_name = 0
+        term_hits_code = 0
+        term_hits_spec = 0
+
         # Score original terms higher
-        for term in terms:
-            if term in code:
+        for term in filtered_terms:
+            if _has_term(term, code, code_tokens):
                 score += 15
-            if term in name:
+                term_hits_code += 1
+            if _has_term(term, name, name_tokens):
                 score += 10
-            if term in spec:
+                term_hits_name += 1
+            if _has_term(term, spec, spec_tokens):
                 score += 5
+                term_hits_spec += 1
+
+        # Generic direct-match priority: most exact textual matches should always rank first.
+        if normalized_query:
+            if normalized_query in code:
+                score += 90
+            if normalized_query in name:
+                score += 75
+            if normalized_query in spec:
+                score += 30
+
+        total_terms = len(filtered_terms)
+        if total_terms > 0:
+            if term_hits_name == total_terms:
+                score += 40
+            elif term_hits_name > 0:
+                score += term_hits_name * 8
+
+            if term_hits_code == total_terms:
+                score += 45
+            elif term_hits_code > 0:
+                score += term_hits_code * 10
+
+            # For one-word searches, elevate exact name matches more aggressively.
+            if total_terms == 1 and _has_term(filtered_terms[0], name, name_tokens):
+                score += 25
+
+            # Reduce expansion-only matches so direct textual matches stay above them.
+            if (term_hits_name + term_hits_code + term_hits_spec) == 0:
+                score -= 12
 
         # Score expanded terms
         for term in expanded_terms:
-            if term not in terms:  # Don't double count
-                if term in code:
+            if term not in filtered_terms:  # Don't double count
+                if _has_term(term, code, code_tokens):
                     score += 8
-                if term in name:
+                if _has_term(term, name, name_tokens):
                     score += 5
-                if term in spec:
+                if _has_term(term, spec, spec_tokens):
                     score += 3
+
+        # Strong phrase-level boosts for high-precision terms.
+        for trigger, keywords in PHRASE_PRIORITY.items():
+            if trigger in query_lower:
+                if any(_has_keyword(k, name, name_tokens) for k in keywords):
+                    score += 40
+
+        # Mild penalty for clearly off-specialty matches on high-precision triggers.
+        for trigger, spec_hints in CONDITION_SPECIALTY_HINTS.items():
+            if trigger in query_lower and not any(_has_keyword(h, spec, spec_tokens) for h in spec_hints):
+                score -= 8
+
+        # Keep angioplasty refinement as secondary to generic direct-match ordering.
+        if "angioplasty" in query_lower and "peripheral" not in query_lower:
+            if _has_keyword("ptca", name, name_tokens) or _has_keyword("coronary", name, name_tokens):
+                score += 16
+            if _has_keyword("peripheral", name, name_tokens) or _has_keyword("peripheral", spec, spec_tokens):
+                score -= 10
 
         if score > 0:
             scored.append((score, pkg))
@@ -1509,6 +1631,7 @@ async def start_interactive_search(request: InteractiveSearchStartRequest):
         _split_query_terms,
         advance_past_empty_optional_steps,
     )
+    from tools.medical_knowledge import get_specialties_for_term
 
     # Parse query terms
     query_terms = _split_query_terms(request.query)
@@ -1525,14 +1648,33 @@ async def start_interactive_search(request: InteractiveSearchStartRequest):
     addon_terms = query_terms[1:]
 
     # Search for matching packages
-    matching_packages = _search_packages_basic(main_term, limit=50)
+    matching_packages = _search_packages_basic(main_term, limit=200)
     if request.disease:
-        disease_packages = _search_packages_basic(request.disease, limit=30)
+        disease_packages = _search_packages_basic(request.disease, limit=120)
         # Merge without duplicates
         seen = {p.get("PACKAGE CODE", "") for p in matching_packages}
         for pkg in disease_packages:
             if pkg.get("PACKAGE CODE", "") not in seen:
                 matching_packages.append(pkg)
+
+    # Specialty fallback to avoid false 404 for terms like appendix/transplant where keyword recall is sparse.
+    if not matching_packages:
+        _load_packages_cache()
+        all_pkgs = _packages_cache + _robotic_cache
+        mapped_specs = get_specialties_for_term(main_term)
+        if mapped_specs:
+            spec_matches = []
+            seen_codes = set()
+            for pkg in all_pkgs:
+                spec = str(
+                    pkg.get("SPECIALITY", pkg.get("Speciality", ""))).lower()
+                code = pkg.get("PACKAGE CODE", "")
+                if not code or code in seen_codes:
+                    continue
+                if any(ms.lower() in spec for ms in mapped_specs):
+                    spec_matches.append(pkg)
+                    seen_codes.add(code)
+            matching_packages = spec_matches[:250]
 
     if not matching_packages:
         raise HTTPException(404, f"No packages found for: {main_term}")

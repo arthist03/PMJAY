@@ -333,41 +333,22 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             width: double.infinity,
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: recommendation.approvalLikelihood == 'HIGH'
-                    ? [Colors.green[700]!, Colors.green[500]!]
-                    : recommendation.approvalLikelihood == 'LOW'
-                        ? [Colors.red[700]!, Colors.red[500]!]
-                        : [Colors.amber[700]!, Colors.amber[500]!],
+                colors: [Colors.green[700]!, Colors.green[500]!],
               ),
             ),
             padding: const EdgeInsets.all(20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                const Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text(
+                    Text(
                       '✓ Recommendations Ready',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.3),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        recommendation.approvalLikelihood,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12,
-                        ),
                       ),
                     ),
                   ],
