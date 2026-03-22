@@ -30,6 +30,21 @@ class AiLimitStatus {
 class AiUsageTrackerService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static final FirebaseAuth _auth = FirebaseAuth.instance;
+  static const int _defaultDailyLimit = 100;
+  static const Duration _istOffset = Duration(hours: 5, minutes: 30);
+
+  static DateTime _toIst(DateTime value) {
+    if (value.isUtc) return value.add(_istOffset);
+    return value.toUtc().add(_istOffset);
+  }
+
+  static String getUsageDayKey([DateTime? now]) {
+    return DateFormat('yyyy-MM-dd').format(_toIst(now ?? DateTime.now()));
+  }
+
+  static String getUsageHourKey([DateTime? now]) {
+    return DateFormat('HH').format(_toIst(now ?? DateTime.now()));
+  }
 
   static Future<AiLimitStatus> getLimitStatus() async {
     final currentUser = _auth.currentUser;
@@ -37,9 +52,9 @@ class AiUsageTrackerService {
       return const AiLimitStatus(
         allowed: false,
         usedToday: 0,
-        baseLimit: 20,
+        baseLimit: _defaultDailyLimit,
         bonusLimit: 0,
-        limit: 20,
+        limit: _defaultDailyLimit,
         remaining: 0,
         resetCount: 0,
         role: 'user',
@@ -52,14 +67,14 @@ class AiUsageTrackerService {
       final usage = (data['aiUsage'] is Map<String, dynamic>) ? data['aiUsage'] as Map<String, dynamic> : const <String, dynamic>{};
 
       final role = (data['role'] ?? 'user').toString();
-      final baseLimit = (role == 'admin' || role == 'super_admin') ? 50 : 20;
-      final bonusLimit = _asInt(usage['limitBonusRequests']) ?? _asInt(data['aiLimitBonusRequests']) ?? 0;
+      final baseLimit = _defaultDailyLimit;
       final resetCount = _asInt(usage['resetCount']) ?? _asInt(data['aiResetCount']) ?? 0;
 
-      final dayKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+      final dayKey = getUsageDayKey();
       final dailyMap = (usage['daily'] is Map<String, dynamic>) ? usage['daily'] as Map<String, dynamic> : const <String, dynamic>{};
       final todayNode = (dailyMap[dayKey] is Map<String, dynamic>) ? dailyMap[dayKey] as Map<String, dynamic> : const <String, dynamic>{};
       int usedToday = _asInt(todayNode['requests']) ?? 0;
+      final bonusLimit = _asInt(todayNode['bonusRequests']) ?? 0;
 
       // Backward-compatible fallback for users who have total counters but no daily buckets yet.
       if (usedToday == 0) {
@@ -71,7 +86,7 @@ class AiUsageTrackerService {
             _asInt(data['aiOcrCount']) ??
             0;
         final lastUsedAt = _asDate(usage['lastUsedAt']) ?? _asDate(data['aiLastUsedAt']);
-        if (totalRequests > 0 && lastUsedAt != null && DateFormat('yyyy-MM-dd').format(lastUsedAt) == dayKey) {
+        if (totalRequests > 0 && lastUsedAt != null && getUsageDayKey(lastUsedAt) == dayKey) {
           usedToday = totalRequests;
         }
       }
@@ -93,10 +108,10 @@ class AiUsageTrackerService {
       return const AiLimitStatus(
         allowed: true,
         usedToday: 0,
-        baseLimit: 20,
+        baseLimit: _defaultDailyLimit,
         bonusLimit: 0,
-        limit: 20,
-        remaining: 20,
+        limit: _defaultDailyLimit,
+        remaining: _defaultDailyLimit,
         resetCount: 0,
         role: 'user',
       );
@@ -171,8 +186,8 @@ class AiUsageTrackerService {
         'aiLastUsedAt': FieldValue.serverTimestamp(),
       };
 
-      final dayKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
-      final hourKey = DateFormat('HH').format(DateTime.now());
+      final dayKey = getUsageDayKey();
+      final hourKey = getUsageHourKey();
       updatePayload['aiUsage.daily.$dayKey.requests'] = FieldValue.increment(1);
       updatePayload['aiUsage.daily.$dayKey.tokens'] = FieldValue.increment(totalTokens);
       updatePayload['aiUsage.daily.$dayKey.completionTokens'] = FieldValue.increment(safeCompletion);

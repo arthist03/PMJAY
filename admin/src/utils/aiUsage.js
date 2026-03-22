@@ -1,9 +1,18 @@
-import { format } from "date-fns";
+const USER_DAILY_LIMIT = 100;
+const ADMIN_DAILY_LIMIT = 100;
+const USAGE_TIMEZONE = "Asia/Kolkata";
 
-const USER_DAILY_LIMIT = 20;
-const ADMIN_DAILY_LIMIT = 50;
+export const getTodayKey = () => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: USAGE_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date());
 
-export const getTodayKey = () => format(new Date(), "yyyy-MM-dd");
+  const read = (type) => parts.find((p) => p.type === type)?.value ?? "00";
+  return `${read("year")}-${read("month")}-${read("day")}`;
+};
 
 const asSafeNumber = (...values) => {
   for (const value of values) {
@@ -61,9 +70,10 @@ export const getAiDailyLimit = (user) => {
     role === "admin" || role === "super_admin"
       ? ADMIN_DAILY_LIMIT
       : USER_DAILY_LIMIT;
+  const todayKey = getTodayKey();
   const bonus = asSafeNumber(
-    getPathValue(user, "aiUsage.limitBonusRequests"),
-    user?.aiLimitBonusRequests,
+    getPathValue(user, `aiUsage.daily.${todayKey}.bonusRequests`),
+    user?.[`aiUsage.daily.${todayKey}.bonusRequests`],
   );
   return base + bonus;
 };

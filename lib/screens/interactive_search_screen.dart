@@ -1,8 +1,12 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../services/interactive_search_service.dart';
 import '../services/cart_service.dart';
 import '../models/medical_package.dart';
+
+enum _ManualSelectionMode { main, addon }
 
 class InteractiveSearchScreen extends StatefulWidget {
   final String initialQuery;
@@ -25,6 +29,8 @@ class InteractiveSearchScreen extends StatefulWidget {
 class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   late InteractiveSearchService _service;
   bool _initialized = false;
+  List<MedicalPackage> _manualSearchPool = [];
+  bool _manualSearchLoaded = false;
 
   @override
   void initState() {
@@ -601,13 +607,313 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     InteractiveSearchService service,
     String optionId,
   ) async {
-    final success = await service.submitSelection(optionId);
+    Map<String, dynamic>? manualPackagePayload;
+    if (optionId.startsWith('manual_add')) {
+      final manualMode = optionId.contains('addon')
+          ? _ManualSelectionMode.addon
+          : _ManualSelectionMode.main;
+      final selected = await _pickPackageManually(context, mode: manualMode);
+      if (selected == null) {
+        return;
+      }
+      if (!_isValidManualPackage(selected)) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Please select a valid package with code and name.'),
+            ),
+          );
+        }
+        return;
+      }
+      manualPackagePayload = {
+        'code': selected.packageCode,
+        'name': selected.packageName,
+        'rate': selected.rate,
+        'specialty': selected.speciality,
+      };
+    }
+
+    final success = await service.submitSelection(
+      optionId,
+      manualPackage: manualPackagePayload,
+    );
 
     if (!success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: ${service.error}')),
       );
     }
+  }
+
+  bool _isAddonPackage(MedicalPackage pkg) {
+    final category = pkg.packageCategory.toLowerCase();
+    final name = pkg.packageName.toLowerCase();
+    return category.contains('add-on') ||
+        category.contains('add on') ||
+        name.contains('add-on') ||
+        name.contains('add - on');
+  }
+
+  bool _isValidManualPackage(MedicalPackage pkg) {
+    return pkg.packageCode.trim().isNotEmpty && pkg.packageName.trim().isNotEmpty;
+  }
+
+  List<MedicalPackage> _manualCandidatesForMode(_ManualSelectionMode mode) {
+    final valid = _manualSearchPool.where(_isValidManualPackage).toList();
+    final scoped = mode == _ManualSelectionMode.addon
+        ? valid.where(_isAddonPackage).toList()
+        : valid.where((pkg) => !_isAddonPackage(pkg)).toList();
+    return scoped.isNotEmpty ? scoped : valid;
+  }
+
+  Future<void> _ensureManualSearchPoolLoaded() async {
+    if (_manualSearchLoaded) return;
+
+    Future<List<MedicalPackage>> parseAsset(String path) async {
+      final raw = await rootBundle.loadString(path);
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return [];
+      final out = <MedicalPackage>[];
+      for (final row in decoded) {
+        if (row is Map<String, dynamic>) {
+          try {
+            out.add(MedicalPackage.fromJson(row));
+          } catch (_) {
+            // Ignore malformed rows.
+          }
+        }
+      }
+      return out;
+    }
+
+    final combined = <MedicalPackage>[];
+    combined.addAll(await parseAsset('assets/maa_packages.json'));
+    combined.addAll(await parseAsset('assets/maa_robotic_surgeries.json'));
+
+    final dedup = <String, MedicalPackage>{};
+    for (final pkg in combined) {
+      final code = pkg.packageCode.trim();
+      if (code.isNotEmpty) {
+        dedup[code] = pkg;
+      }
+    }
+
+    _manualSearchPool = dedup.values.toList();
+    _manualSearchLoaded = true;
+  }
+
+  Future<MedicalPackage?> _pickPackageManually(
+    BuildContext context, {
+    required _ManualSelectionMode mode,
+  }) async {
+    await _ensureManualSearchPoolLoaded();
+    if (!mounted) return null;
+
+    final controller = TextEditingController();
+    final allCandidates = _manualSearchPool.where(_isValidManualPackage).toList();
+    final scopedCandidates = _manualCandidatesForMode(mode);
+    bool showAll = false;
+    List<MedicalPackage> filtered = scopedCandidates.take(80).toList();
+
+    return showModalBottomSheet<MedicalPackage>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (dialogContext, setDialogState) {
+            void applyFilter(String query) {
+              final q = query.trim().toLowerCase();
+              final source = showAll ? allCandidates : scopedCandidates;
+              if (q.isEmpty) {
+                filtered = source.take(80).toList();
+              } else {
+                filtered = source.where((pkg) {
+                  final hay = '${pkg.packageCode} ${pkg.packageName} ${pkg.speciality}'.toLowerCase();
+                  return hay.contains(q);
+                }).take(80).toList();
+              }
+              setDialogState(() {});
+            }
+
+            final title = mode == _ManualSelectionMode.addon
+                ? 'Select Add-on Manually'
+                : 'Select Main Package Manually';
+
+            return SafeArea(
+              child: Container(
+                height: MediaQuery.of(dialogContext).size.height * 0.88,
+                decoration: BoxDecoration(
+                  color: Theme.of(dialogContext).scaffoldBackgroundColor,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+                ),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  style: Theme.of(dialogContext).textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Showing relevant results first. Use "Show all" if needed.',
+                                  style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                                    color: Colors.grey[600],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => Navigator.of(dialogContext).pop(),
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: TextField(
+                        controller: controller,
+                        decoration: const InputDecoration(
+                          hintText: 'Search code, name, specialty',
+                          prefixIcon: Icon(Icons.search),
+                          border: OutlineInputBorder(),
+                        ),
+                        onChanged: applyFilter,
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                      child: Row(
+                        children: [
+                          ChoiceChip(
+                            label: const Text('Relevant only'),
+                            selected: !showAll,
+                            onSelected: (_) {
+                              showAll = false;
+                              applyFilter(controller.text);
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          ChoiceChip(
+                            label: const Text('Show all'),
+                            selected: showAll,
+                            onSelected: (_) {
+                              showAll = true;
+                              applyFilter(controller.text);
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: filtered.isEmpty
+                          ? const Center(child: Text('No matching packages found'))
+                          : ListView.separated(
+                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                              itemCount: filtered.length,
+                              separatorBuilder: (_, __) => const SizedBox(height: 8),
+                              itemBuilder: (context, index) {
+                                final pkg = filtered[index];
+                                final isAddon = _isAddonPackage(pkg);
+                                return Material(
+                                  color: Theme.of(dialogContext).cardColor,
+                                  borderRadius: BorderRadius.circular(12),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () => Navigator.of(dialogContext).pop(pkg),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(12),
+                                      child: Row(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  '[${pkg.packageCode}]',
+                                                  style: Theme.of(dialogContext).textTheme.labelMedium?.copyWith(
+                                                    color: Colors.blue,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  pkg.packageName,
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 4),
+                                                Text(
+                                                  pkg.speciality,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                                                    color: Colors.grey[600],
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Column(
+                                            crossAxisAlignment: CrossAxisAlignment.end,
+                                            children: [
+                                              Text(
+                                                '₹${pkg.rate.toStringAsFixed(0)}',
+                                                style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                                                  color: Colors.green,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                decoration: BoxDecoration(
+                                                  color: (isAddon ? Colors.orange : Colors.blue).withOpacity(0.12),
+                                                  borderRadius: BorderRadius.circular(10),
+                                                ),
+                                                child: Text(
+                                                  isAddon ? 'ADD-ON' : 'MAIN',
+                                                  style: Theme.of(dialogContext).textTheme.labelSmall?.copyWith(
+                                                    color: isAddon ? Colors.orange[800] : Colors.blue[800],
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _useSelection(

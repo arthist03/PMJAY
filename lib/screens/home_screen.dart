@@ -19,6 +19,7 @@ import 'admin/admin_dashboard.dart';
 import '../services/feedback_service.dart';
 import '../services/update_service.dart';
 import '../services/smart_search_service.dart';
+import '../services/ai_usage_tracker_service.dart';
 import '../screens/coming_soon_screen.dart';
 import '../widgets/mp_animated_icon.dart';
 import 'cart_screen.dart';
@@ -545,13 +546,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         ? userData['aiUsage'] as Map<String, dynamic>
         : <String, dynamic>{};
 
-    final role = (userData['role'] ?? 'user').toString();
-    final baseLimit = (role == 'admin' || role == 'super_admin') ? 50 : 20;
-    final bonus = int.tryParse((usage['limitBonusRequests'] ?? userData['aiLimitBonusRequests'] ?? 0).toString()) ?? 0;
+    final baseLimit = 100;
 
-    final dayKey = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final dayKey = AiUsageTrackerService.getUsageDayKey();
     final daily = (usage['daily'] is Map<String, dynamic>) ? usage['daily'] as Map<String, dynamic> : <String, dynamic>{};
     final today = (daily[dayKey] is Map<String, dynamic>) ? daily[dayKey] as Map<String, dynamic> : <String, dynamic>{};
+    final bonus = int.tryParse((today['bonusRequests'] ?? 0).toString()) ?? 0;
     int usedToday = int.tryParse((today['requests'] ?? 0).toString()) ?? 0;
 
     // Backward-compatible fallback for accounts with total counters but missing daily bucket.
@@ -574,7 +574,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         lastUsedAt = DateTime.tryParse((rawLastUsed ?? '').toString());
       }
 
-      if (totalRequests > 0 && lastUsedAt != null && DateFormat('yyyy-MM-dd').format(lastUsedAt) == dayKey) {
+      if (totalRequests > 0 && lastUsedAt != null && AiUsageTrackerService.getUsageDayKey(lastUsedAt) == dayKey) {
         usedToday = totalRequests;
       }
     }

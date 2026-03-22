@@ -379,7 +379,11 @@ class InteractiveSearchService extends ChangeNotifier {
   }
 
   /// Submit a selection for the current step
-  Future<bool> submitSelection(String optionId, {String? notes}) async {
+  Future<bool> submitSelection(
+    String optionId, {
+    String? notes,
+    Map<String, dynamic>? manualPackage,
+  }) async {
     if (_currentSessionId == null) return false;
 
     _isLoading = true;
@@ -393,6 +397,7 @@ class InteractiveSearchService extends ChangeNotifier {
       final body = {
         'option_id': optionId,
         'notes': notes,
+        if (manualPackage != null) 'manual_package': manualPackage,
       };
 
       final response = await _httpClient.post(

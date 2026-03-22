@@ -11,6 +11,7 @@ import '../widgets/custom_snackbar.dart';
 import '../services/update_service.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../providers/theme_provider.dart';
+import '../services/ai_usage_tracker_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -512,9 +513,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return null;
     }
 
-    final role = (userData['role'] ?? 'user').toString();
-    final baseLimit = (role == 'admin' || role == 'super_admin') ? 50 : 20;
-    final bonusLimit = readInt([usage['limitBonusRequests'], userData['aiLimitBonusRequests']]);
+    final baseLimit = 100;
     final resetCount = readInt([usage['resetCount'], userData['aiResetCount']]);
 
     final totalTokens = readInt([usage['totalTokens'], usage['total_tokens'], userData['aiTokensTotal'], userData['ai_tokens_total']]);
@@ -534,10 +533,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final dailyMap = (usage['daily'] is Map<String, dynamic>) ? usage['daily'] as Map<String, dynamic> : <String, dynamic>{};
     final hourlyRoot = (usage['hourly'] is Map<String, dynamic>) ? usage['hourly'] as Map<String, dynamic> : <String, dynamic>{};
     final now = DateTime.now();
+    final todayKey = AiUsageTrackerService.getUsageDayKey(now);
+    final todayNode = (dailyMap[todayKey] is Map<String, dynamic>) ? dailyMap[todayKey] as Map<String, dynamic> : <String, dynamic>{};
+    final bonusLimit = readInt([todayNode['bonusRequests']]);
     final points = <_UsagePoint>[];
     int todayRequests = 0;
     if (rangeDays == 1) {
-      final todayKey = DateFormat('yyyy-MM-dd').format(now);
       final hourlyMap = (hourlyRoot[todayKey] is Map<String, dynamic>) ? hourlyRoot[todayKey] as Map<String, dynamic> : <String, dynamic>{};
       for (int hour = 0; hour < 24; hour++) {
         final hourKey = hour.toString().padLeft(2, '0');
@@ -552,7 +553,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } else {
       for (int i = rangeDays - 1; i >= 0; i--) {
         final day = DateTime(now.year, now.month, now.day).subtract(Duration(days: i));
-        final key = DateFormat('yyyy-MM-dd').format(day);
+        final key = AiUsageTrackerService.getUsageDayKey(day);
         final dayNode = (dailyMap[key] is Map<String, dynamic>) ? dailyMap[key] as Map<String, dynamic> : <String, dynamic>{};
         final requests = int.tryParse((dayNode['requests'] ?? 0).toString()) ?? 0;
         if (i == 0) {
@@ -565,8 +566,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // Backward-compatible fallback for users with total counters but no daily bucket yet.
     final effectiveTotalRequests = totalRequests > 0 ? totalRequests : (smartSearchRequests + ocrRequests);
     if (todayRequests == 0 && effectiveTotalRequests > 0 && lastAiActivity != null) {
-      final lastDay = DateFormat('yyyy-MM-dd').format(lastAiActivity);
-      final todayKey = DateFormat('yyyy-MM-dd').format(now);
+      final lastDay = AiUsageTrackerService.getUsageDayKey(lastAiActivity);
+      final todayKey = AiUsageTrackerService.getUsageDayKey(now);
       if (lastDay == todayKey) {
         todayRequests = effectiveTotalRequests;
         if (points.isNotEmpty && rangeDays == 1 && now.hour >= 0 && now.hour < points.length) {

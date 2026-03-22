@@ -9,7 +9,7 @@ import Modal from '../components/Modal';
 import { useCollection } from '../hooks/useFirestore';
 import { useExport } from '../hooks/useExport';
 import { useAuth } from '../hooks/authContext';
-import { getAiUsageSummary } from '../utils/aiUsage';
+import { getAiUsageSummary, getTodayKey } from '../utils/aiUsage';
 import { db } from '../firebase';
 
 const AIUsage = () => {
@@ -50,7 +50,7 @@ const AIUsage = () => {
       return;
     }
 
-    const bonus = targetUser.role === 'admin' ? 25 : 20;
+    const bonus = 20;
     const targetLabel = targetUser.fullName || targetUser.email || 'this user';
 
     if (!window.confirm(`Reset tokens for ${targetLabel}? This will add +${bonus} bonus tokens.`)) {
@@ -58,10 +58,10 @@ const AIUsage = () => {
     }
 
     try {
+      const dayKey = getTodayKey();
       await updateDoc(doc(db, 'users', targetUser.id), {
-        'aiUsage.limitBonusRequests': increment(bonus),
+        [`aiUsage.daily.${dayKey}.bonusRequests`]: increment(bonus),
         'aiUsage.resetCount': increment(1),
-        aiLimitBonusRequests: increment(bonus),
         aiResetCount: increment(1),
       });
       toast.success(`Token reset applied (+${bonus})`);
