@@ -36,7 +36,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   void initState() {
     super.initState();
     _service = InteractiveSearchService(
-      apiBaseUrl: 'https://linked-stages-revision-demonstrate.trycloudflare.com',
+      apiBaseUrl: 'https://medi-packages-server--claimsureadmin.replit.app',
     );
     _startSearch();
   }

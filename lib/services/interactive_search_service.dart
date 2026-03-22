@@ -281,7 +281,7 @@ class InteractiveSearchService extends ChangeNotifier {
         return false;
       }
 
-      final url = Uri.parse('${apiBaseUrl ?? 'https://linked-stages-revision-demonstrate.trycloudflare.com'}/interactive-search/start');
+      final url = Uri.parse('${apiBaseUrl ?? 'https://medi-packages-server--claimsureadmin.replit.app'}/interactive-search/start');
       
       final body = {
         'query': query,
@@ -320,7 +320,18 @@ class InteractiveSearchService extends ChangeNotifier {
         notifyListeners();
         return true;
       } else {
-        _error = 'Failed to start search: ${response.statusCode}';
+        String? detail;
+        try {
+          final parsed = jsonDecode(response.body);
+          if (parsed is Map<String, dynamic>) {
+            detail = parsed['detail']?.toString();
+          }
+        } catch (_) {
+          // Ignore parse errors and fallback to status-only message.
+        }
+        _error = detail != null && detail.isNotEmpty
+            ? detail
+            : 'Failed to start search: ${response.statusCode}';
         _isLoading = false;
         notifyListeners();
         return false;
@@ -342,7 +353,7 @@ class InteractiveSearchService extends ChangeNotifier {
 
     try {
       final url = Uri.parse(
-        '${apiBaseUrl ?? 'https://linked-stages-revision-demonstrate.trycloudflare.com'}/interactive-search/$_currentSessionId/step',
+        '${apiBaseUrl ?? 'https://medi-packages-server--claimsureadmin.replit.app'}/interactive-search/$_currentSessionId/step',
       );
 
       final response = await _httpClient.get(url).timeout(const Duration(seconds: 15));
@@ -391,7 +402,7 @@ class InteractiveSearchService extends ChangeNotifier {
 
     try {
       final url = Uri.parse(
-        '${apiBaseUrl ?? 'https://linked-stages-revision-demonstrate.trycloudflare.com'}/interactive-search/$_currentSessionId/select',
+        '${apiBaseUrl ?? 'https://medi-packages-server--claimsureadmin.replit.app'}/interactive-search/$_currentSessionId/select',
       );
 
       final body = {
@@ -457,7 +468,7 @@ class InteractiveSearchService extends ChangeNotifier {
 
     try {
       final url = Uri.parse(
-        '${apiBaseUrl ?? 'https://linked-stages-revision-demonstrate.trycloudflare.com'}/interactive-search/$_currentSessionId/status',
+        '${apiBaseUrl ?? 'https://medi-packages-server--claimsureadmin.replit.app'}/interactive-search/$_currentSessionId/status',
       );
 
       final response = await _httpClient.get(url).timeout(const Duration(seconds: 15));
