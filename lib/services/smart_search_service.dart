@@ -187,7 +187,7 @@ class SmartSearchService extends ChangeNotifier {
         'procedure': _procedure,
         'disease': _disease,
         'symptoms': _symptoms,
-        'limit': 10,
+        'limit': 50,
       };
 
       final response = await _httpClient.post(
@@ -498,14 +498,17 @@ class SmartSearchService extends ChangeNotifier {
       return aiResult;
     }
 
-    final mergedRaw = _mergeRawPackages(aiResult.rawPackages, localResult.rawPackages);
+    final mergedRaw = _mergeRawPackages(aiResult.rawPackages, localResult.rawPackages, maxItems: 18);
+
+    final mergedAddons = _mergePackageResults(
+      aiResult.suggestedAddons,
+      localResult.suggestedAddons,
+    );
 
     return SmartSearchResult(
       mainPackage: aiResult.mainPackage ?? localResult.mainPackage,
       autoImplant: aiResult.autoImplant ?? localResult.autoImplant,
-      suggestedAddons: aiResult.suggestedAddons.isNotEmpty
-          ? aiResult.suggestedAddons
-          : localResult.suggestedAddons,
+      suggestedAddons: mergedAddons,
       blockedRules: aiResult.blockedRules,
       doctorReasoning: aiResult.doctorReasoning.isNotEmpty
           ? aiResult.doctorReasoning
@@ -517,7 +520,7 @@ class SmartSearchService extends ChangeNotifier {
     );
   }
 
-  List<RawPackage> _mergeRawPackages(List<RawPackage> primary, List<RawPackage> secondary) {
+  List<RawPackage> _mergeRawPackages(List<RawPackage> primary, List<RawPackage> secondary, {int maxItems = 18}) {
     final byCode = <String, RawPackage>{};
 
     for (final item in primary) {
@@ -526,6 +529,22 @@ class SmartSearchService extends ChangeNotifier {
 
     for (final item in secondary) {
       byCode.putIfAbsent(item.code, () => item);
+    }
+
+    final merged = byCode.values.toList();
+    if (merged.length <= maxItems) return merged;
+    return merged.take(maxItems).toList();
+  }
+
+  List<PackageResult> _mergePackageResults(List<PackageResult> primary, List<PackageResult> secondary) {
+    final byCode = <String, PackageResult>{};
+
+    for (final item in primary) {
+      byCode[item.packageCode] = item;
+    }
+
+    for (final item in secondary) {
+      byCode.putIfAbsent(item.packageCode, () => item);
     }
 
     return byCode.values.toList();

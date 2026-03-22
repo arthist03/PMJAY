@@ -377,22 +377,33 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                           );
                         }
 
+                        final showSmartSummaryCard =
+                            _searchMode == SearchMode.smart && smartSearchService.result != null;
+
                         return SliverList(
                           delegate: SliverChildBuilderDelegate(
                             (context, index) {
-                              final pkg = displayPackages[index];
+                              if (showSmartSummaryCard && index == 0) {
+                                return FadeInUp(
+                                  duration: const Duration(milliseconds: 380),
+                                  child: _buildAIResultsCard(context, smartSearchService, theme),
+                                );
+                              }
+
+                              final pkgIndex = showSmartSummaryCard ? index - 1 : index;
+                              final pkg = displayPackages[pkgIndex];
                               // Simple fade in for performance
-                              if (index < 6) {
+                              if (pkgIndex < 6) {
                                 return FadeInUp(
                                   duration: const Duration(milliseconds: 400),
-                                  delay: Duration(milliseconds: index * 50),
+                                  delay: Duration(milliseconds: pkgIndex * 50),
                                   child: _buildCleanPackageCard(
                                     context,
                                     pkg,
                                     theme,
                                     isDark,
                                     smartMode: _searchMode == SearchMode.smart,
-                                    smartRank: _searchMode == SearchMode.smart ? index + 1 : null,
+                                    smartRank: _searchMode == SearchMode.smart ? pkgIndex + 1 : null,
                                   ),
                                 );
                               }
@@ -402,10 +413,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                                 theme,
                                 isDark,
                                 smartMode: _searchMode == SearchMode.smart,
-                                smartRank: _searchMode == SearchMode.smart ? index + 1 : null,
+                                smartRank: _searchMode == SearchMode.smart ? pkgIndex + 1 : null,
                               );
                             },
-                            childCount: displayPackages.length,
+                            childCount: displayPackages.length + (showSmartSummaryCard ? 1 : 0),
                           ),
                         );
                       },
@@ -1106,76 +1117,184 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Widget _buildAIResultsCard(BuildContext context, SmartSearchService ss, ThemeData theme) {
     final result = ss.result!;
     final isDark = theme.brightness == Brightness.dark;
+    final addonCount = result.suggestedAddons.length;
+    final totalVisible = result.rawPackages.length;
+    final warningCount = result.blockedRules.length;
+    final approval = result.approvalLikelihood.isNotEmpty
+        ? result.approvalLikelihood
+        : 'REVIEW';
 
     return Container(
       margin: const EdgeInsets.only(top: 16),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: isDark
-              ? [const Color(0xFF1A365D), const Color(0xFF2D3748)]
-              : [const Color(0xFFE6F0FF), const Color(0xFFF0F7FF)],
+              ? [const Color(0xFF0F2038), const Color(0xFF102A4A), const Color(0xFF15365D)]
+              : [const Color(0xFFEAF3FF), const Color(0xFFF5FAFF), const Color(0xFFFFFFFF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: theme.colorScheme.primary.withOpacity(0.3),
+          color: theme.colorScheme.primary.withOpacity(0.28),
+          width: 1.2,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: theme.colorScheme.primary.withOpacity(isDark ? 0.20 : 0.12),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
           Row(
             children: [
-              Icon(Icons.auto_awesome, color: theme.colorScheme.primary, size: 20),
-              const SizedBox(width: 8),
-              Text(
-                "MediPackages' Recommendation",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
-                  color: theme.colorScheme.primary,
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withOpacity(0.16),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.psychology_alt_rounded, color: theme.colorScheme.primary, size: 19),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Smart Search Doctor Board',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        color: theme.colorScheme.primary,
+                        letterSpacing: 0.2,
+                      ),
+                    ),
+                    Text(
+                      'Clinically ranked recommendations',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: theme.colorScheme.onSurface.withOpacity(0.72),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: approval == 'HIGH'
+                      ? Colors.green.withOpacity(0.15)
+                      : approval == 'LOW' || approval == 'REJECTED'
+                          ? Colors.orange.withOpacity(0.16)
+                          : theme.colorScheme.primary.withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  approval,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: approval == 'HIGH'
+                        ? Colors.green.shade700
+                        : approval == 'LOW' || approval == 'REJECTED'
+                            ? Colors.orange.shade700
+                            : theme.colorScheme.primary,
+                  ),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-
-          // Doctor's Reasoning
-          if (result.doctorReasoning.isNotEmpty)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: isDark ? Colors.black26 : Colors.white70,
-                borderRadius: BorderRadius.circular(8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _buildSmartTag(
+                icon: Icons.stars_rounded,
+                label: '${result.mainPackage != null ? 1 : 0} Primary',
+                color: theme.colorScheme.primary,
               ),
-              child: Text(
-                result.doctorReasoning,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: theme.colorScheme.onSurface,
-                  height: 1.4,
+              _buildSmartTag(
+                icon: Icons.add_circle_outline_rounded,
+                label: '$addonCount Add-ons',
+                color: const Color(0xFF0EA5E9),
+              ),
+              _buildSmartTag(
+                icon: Icons.grid_view_rounded,
+                label: '$totalVisible Matches',
+                color: const Color(0xFF7C3AED),
+              ),
+              _buildSmartTag(
+                icon: Icons.gpp_maybe_rounded,
+                label: '$warningCount Alerts',
+                color: warningCount > 0 ? Colors.orange : const Color(0xFF16A34A),
+              ),
+            ],
+          ),
+
+          if (result.doctorReasoning.isNotEmpty)
+            ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.black.withOpacity(0.20) : Colors.white.withOpacity(0.72),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: theme.colorScheme.primary.withOpacity(0.14)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.medical_information_rounded, size: 16, color: theme.colorScheme.primary),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Doctor Reasoning',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: theme.colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      result.doctorReasoning,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: theme.colorScheme.onSurface,
+                        height: 1.42,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ),
+            ],
 
-          // Recommended Package
           if (result.mainPackage != null) ...[
             const SizedBox(height: 12),
             _buildRecommendedPackageChip(
               context: context,
-              label: 'RECOMMENDED',
+              label: 'PRIMARY',
               code: result.mainPackage!.packageCode,
               name: result.mainPackage!.packageName.split('\n').first,
               rate: result.mainPackage!.rate,
-              color: Colors.green,
+              color: const Color(0xFF16A34A),
               theme: theme,
             ),
           ],
 
-          // Implant
           if (result.autoImplant != null) ...[
             const SizedBox(height: 8),
             _buildRecommendedPackageChip(
@@ -1184,12 +1303,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               code: result.autoImplant!.packageCode,
               name: result.autoImplant!.packageName.split('\n').first,
               rate: result.autoImplant!.rate,
-              color: Colors.orange,
+              color: const Color(0xFFF97316),
               theme: theme,
             ),
           ],
 
-          // Add-ons
           if (result.suggestedAddons.isNotEmpty) ...[
             const SizedBox(height: 8),
             ...result.suggestedAddons.map((addon) => Padding(
@@ -1200,30 +1318,30 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 code: addon.packageCode,
                 name: addon.packageName.split('\n').first,
                 rate: addon.rate,
-                color: Colors.blue,
+                color: const Color(0xFF0EA5E9),
                 theme: theme,
               ),
             )).toList(),
           ],
 
-          // Blocked Rules (warnings)
           if (result.blockedRules.isNotEmpty) ...[
             const SizedBox(height: 12),
             ...result.blockedRules.map((rule) => Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               margin: const EdgeInsets.only(bottom: 4),
               decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(4),
+                color: Colors.red.withOpacity(0.10),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.red.withOpacity(0.20)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.warning_amber_rounded, size: 14, color: Colors.red),
+                  const Icon(Icons.warning_amber_rounded, size: 15, color: Colors.red),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       rule,
-                      style: const TextStyle(fontSize: 11, color: Colors.red),
+                      style: const TextStyle(fontSize: 11.5, color: Colors.red, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
