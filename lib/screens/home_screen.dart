@@ -1508,15 +1508,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     required Color color,
     required ThemeData theme,
   }) {
+    bool isStandaloneText(String value) {
+      final text = value.toLowerCase();
+      return text.contains('stand-alone') || text.contains('stand alone') || text.contains('standalone');
+    }
+
     return InkWell(
       onTap: () {
         // Find package and navigate to detail
         final ds = context.read<DataService>();
-        final pkg = ds.allData.firstWhere(
-          (p) => p.packageCode == code,
-          orElse: () => ds.allData.first,
-        );
-        if (pkg.packageCode == code) {
+        final matches = ds.allData.where((p) => p.packageCode == code).toList();
+        if (matches.isNotEmpty) {
+          final pkg = matches.first;
           ds.incrementViewCount(pkg.packageCode);
           Navigator.push(context, SlideUpRoute(page: DetailScreen(package: pkg)));
         }
@@ -1529,8 +1532,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: color.withOpacity(0.3)),
         ),
-        child: Row(
-          children: [
+        child: Builder(
+          builder: (context) {
+            final ds = context.read<DataService>();
+            final matches = ds.allData.where((p) => p.packageCode == code).toList();
+            final pkg = matches.isNotEmpty ? matches.first : null;
+            final showStandaloneTag = isStandaloneText(name) ||
+                (pkg != null &&
+                    (isStandaloneText(pkg.packageName) ||
+                        isStandaloneText(pkg.packageCategory) ||
+                        isStandaloneText(pkg.packageStratification)));
+
+            return Row(
+              children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
@@ -1568,6 +1582,25 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (showStandaloneTag) ...[
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: Colors.orange.withOpacity(0.35)),
+                      ),
+                      child: const Text(
+                        'Stand Alone',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.orange,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -1581,7 +1614,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             ),
             const SizedBox(width: 4),
             Icon(Icons.chevron_right, size: 16, color: color),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -2242,6 +2277,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             ? pkg.packageCategory
                             : '';
 
+                    bool isStandaloneTag(String value) {
+                      final text = value.toLowerCase();
+                      return text.contains('stand-alone') || text.contains('stand alone') || text.contains('standalone');
+                    }
+
+                    final procedureIsStandalone = isStandaloneTag(procedureTag);
+                    final categoryIsStandalone = isStandaloneTag(categoryTag);
+                    final showStandaloneTag = procedureIsStandalone || categoryIsStandalone;
+                    final normalizedProcedureTag = procedureIsStandalone ? '' : procedureTag;
+                    final normalizedCategoryTag = categoryIsStandalone ? '' : categoryTag;
+
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -2275,13 +2321,30 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             }).toList(),
                           ),
                         ],
-                        if (procedureTag.isNotEmpty || categoryTag.isNotEmpty || pkg.packageList == 'Robotic') ...[
+                        if (normalizedProcedureTag.isNotEmpty || normalizedCategoryTag.isNotEmpty || showStandaloneTag || pkg.packageList == 'Robotic') ...[
                           const SizedBox(height: 8),
                           Wrap(
                             spacing: 6,
                             runSpacing: 6,
                             children: [
-                              if (procedureTag.isNotEmpty)
+                              if (showStandaloneTag)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: Colors.orange.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: Colors.orange.withOpacity(0.35)),
+                                  ),
+                                  child: const Text(
+                                    'Stand Alone',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: Colors.orange,
+                                    ),
+                                  ),
+                                ),
+                              if (normalizedProcedureTag.isNotEmpty)
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
@@ -2289,7 +2352,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
-                                    procedureTag,
+                                    normalizedProcedureTag,
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w700,
@@ -2297,7 +2360,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                                     ),
                                   ),
                                 ),
-                              if (categoryTag.isNotEmpty)
+                              if (normalizedCategoryTag.isNotEmpty)
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
@@ -2305,7 +2368,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
-                                    categoryTag,
+                                    normalizedCategoryTag,
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
