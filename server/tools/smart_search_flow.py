@@ -442,28 +442,79 @@ def generate_implant_options(
     """
     options = []
 
-    implant_field = main_package.get("IMPLANT PACKAGE", "NO IMPLANT")
-    if "NO IMPLANT" in implant_field.upper() or "IMPLANT" not in implant_field.upper():
+    def _implant_value(pkg: Dict) -> str:
+        return str(pkg.get("IMPLANT PACKAGE", pkg.get("IMPLANT", "NO IMPLANT")) or "NO IMPLANT")
+
+    implant_field = _implant_value(main_package)
+    implant_upper = implant_field.upper().strip()
+    requires_implant = (
+        ("IMPLANT" in implant_upper and "NO IMPLANT" not in implant_upper)
+        or implant_upper in {"YES", "Y", "TRUE", "1"}
+    )
+    explicitly_no_implant = implant_upper in {
+        "NO", "N", "FALSE", "0", "NO IMPLANT"}
+    if explicitly_no_implant or not requires_implant:
         return []  # No implants for this package
 
-    # Find implant packages related to this procedure
-    for pkg in all_packages:
-        if "IMPLANT" in pkg.get("PACKAGE CATEGORY", "").upper():
-            implant_name = pkg.get("PACKAGE NAME", "")
-            implant_code = pkg.get("PACKAGE CODE", "")
-            rate = pkg.get("RATE", 0)
+    main_name = str(main_package.get("PACKAGE NAME", "")).lower()
+    main_spec = str(main_package.get("SPECIALITY", "")).lower().strip()
 
-            # Check if implant matches main package specialty
-            if main_package.get("SPECIALITY", "") in pkg.get("SPECIALITY", ""):
-                options.append({
-                    "id": f"implant_{implant_code}",
-                    "code": implant_code,
-                    "label": implant_name[:80],
-                    "description": implant_name,
-                    "rate": rate,
-                    "base_package_code": main_package.get("PACKAGE CODE", ""),
-                    "type": "mandatory_with_procedure" if rate > 50000 else "optional",
-                })
+    def _is_implant_candidate(pkg: Dict) -> bool:
+        cat = str(pkg.get("PACKAGE CATEGORY", pkg.get(
+            "PACKAGE TYPE", ""))).upper().strip()
+        name = str(pkg.get("PACKAGE NAME", "")).upper()
+        if "IMPLANT" in cat or cat == "IMP":
+            return True
+        implant_keywords = ["IMPLANT", "STENT", "VALVE",
+                            "PACEMAKER", "PROSTHESIS", "RING", "DEVICE"]
+        return any(k in name for k in implant_keywords)
+
+    # Find implant packages related to this procedure
+    ranked_candidates = []
+    for pkg in all_packages:
+        if not _is_implant_candidate(pkg):
+            continue
+
+        implant_name = str(pkg.get("PACKAGE NAME", ""))
+        implant_code = str(pkg.get("PACKAGE CODE", "")).strip()
+        if not implant_code:
+            continue
+        rate = pkg.get("RATE", 0)
+        spec = str(pkg.get("SPECIALITY", "")).lower().strip()
+
+        score = 0
+        if main_spec and spec and main_spec == spec:
+            score += 8
+        name_lower = implant_name.lower()
+        if any(tok in name_lower for tok in re.findall(r"[a-z0-9]+", main_name) if len(tok) > 3):
+            score += 3
+        if "stent" in main_name and "stent" in name_lower:
+            score += 4
+        if "valve" in main_name and "valve" in name_lower:
+            score += 4
+        if "pacemaker" in main_name and "pacemaker" in name_lower:
+            score += 4
+
+        ranked_candidates.append((score, {
+            "id": f"implant_{implant_code}",
+            "code": implant_code,
+            "label": implant_name[:80],
+            "description": implant_name,
+            "rate": rate,
+            "base_package_code": main_package.get("PACKAGE CODE", ""),
+            "type": "mandatory_with_procedure" if (isinstance(rate, (int, float)) and rate > 50000) else "optional",
+        }))
+
+    ranked_candidates.sort(key=lambda x: x[0], reverse=True)
+    seen_codes = set()
+    for _, candidate in ranked_candidates:
+        code = candidate.get("code", "")
+        if not code or code in seen_codes:
+            continue
+        seen_codes.add(code)
+        options.append(candidate)
+        if len(options) >= 8:
+            break
 
     # If no specific implants found, show generic option
     if not options:
@@ -475,6 +526,92 @@ def generate_implant_options(
             "rate": 0,
             "type": "optional",
         })
+
+    return options
+
+
+def generate_stratification_options(
+    main_package: Dict,
+    all_packages: List[Dict],
+) -> List[Dict]:
+    """Generate stratification package options associated with a selected main package."""
+    options: List[Dict] = []
+
+    def _strat_value(pkg: Dict) -> str:
+        return str(pkg.get("PACKAGE STRATIFICATION", pkg.get("STRATIFICATION PACKAGE", "")) or "").strip()
+
+    main_strat = _strat_value(main_package)
+    if not main_strat:
+        return []
+
+    blocked_values = {
+        "NO STRATIFICATION",
+        "REGULAR",
+        "REGULAR PKG",
+        "NA",
+        "N/A",
+        "NONE",
+        "NULL",
+    }
+    if main_strat.upper() in blocked_values:
+        return []
+
+    main_code = str(main_package.get("PACKAGE CODE", "")).strip()
+    main_spec = str(main_package.get("SPECIALITY", "")).strip().lower()
+    strat_tokens = [
+        t for t in re.findall(r"[a-z0-9]+", main_strat.lower())
+        if t not in {"stratification", "package", "type", "regular"}
+    ]
+
+    seen_codes = set()
+    for pkg in all_packages:
+        code = str(pkg.get("PACKAGE CODE", "")).strip()
+        if not code or code == main_code or code in seen_codes:
+            continue
+
+        candidate_strat = _strat_value(pkg)
+        if not candidate_strat:
+            continue
+        if candidate_strat.upper() in blocked_values:
+            continue
+
+        candidate_spec = str(pkg.get("SPECIALITY", "")).strip().lower()
+        if main_spec and candidate_spec and main_spec != candidate_spec:
+            continue
+
+        candidate_text = f"{candidate_strat} {pkg.get('PACKAGE NAME', '')}".lower(
+        )
+        if strat_tokens and not any(tok in candidate_text for tok in strat_tokens):
+            continue
+
+        seen_codes.add(code)
+        options.append({
+            "id": f"strat_{code}",
+            "code": code,
+            "label": str(pkg.get("PACKAGE NAME", ""))[:90],
+            "description": f"Stratification: {candidate_strat}",
+            "specialty": str(pkg.get("SPECIALITY", "")),
+            "rate": pkg.get("RATE", 0),
+            "rank": len(options) + 1,
+            "reason": f"Stratification option for selected main package ({main_strat})",
+        })
+
+        if len(options) >= 8:
+            break
+
+    if not options:
+        return []
+
+    options.append({
+        "id": "strat_skip",
+        "code": "",
+        "label": "Skip Stratification (If Not Needed)",
+        "description": "Continue without stratification package.",
+        "specialty": "Optional",
+        "rate": 0,
+        "rank": 9998,
+        "reason": "User can continue without stratification package",
+    })
 
     return options
 
@@ -827,7 +964,7 @@ def process_step_selection(
 
     def _is_package_selection_id(value: str) -> bool:
         v = (value or "").lower()
-        return v.startswith("package_") or v.startswith("addon_") or v.startswith("implant_")
+        return v.startswith("package_") or v.startswith("addon_") or v.startswith("implant_") or v.startswith("strat_")
 
     def _is_skip_selection_id(value: str) -> bool:
         return "skip" in (value or "").lower()
@@ -1030,27 +1167,44 @@ def process_step_selection(
                 flow.mark_complete()
                 return True, None
 
+            stratification_options = generate_stratification_options(
+                main_pkg, all_packages)
             implant_options = generate_implant_options(main_pkg, all_packages)
-            if implant_options:
+
+            insert_index = flow.current_step + 1
+
+            already_has_strat_step = any(
+                s.step_name == "Select Stratification (if needed)" for s in flow.steps
+            )
+            if stratification_options and not already_has_strat_step:
+                strat_step = SearchStep(
+                    step_number=insert_index + 1,
+                    step_name="Select Stratification (if needed)",
+                    description="This package has stratification options. Select one if applicable:",
+                    options=stratification_options,
+                    requires_user_selection=True,
+                    context={"main_package": pkg_code},
+                )
+                flow.steps.insert(insert_index, strat_step)
+                insert_index += 1
+
+            already_has_implant_step = any(
+                s.step_name == "Select Implant (if needed)" for s in flow.steps
+            )
+            if implant_options and not already_has_implant_step:
                 implant_step = SearchStep(
-                    step_number=3,
+                    step_number=insert_index + 1,
                     step_name="Select Implant (if needed)",
                     description="This procedure may require an implant. Select one:",
                     options=implant_options,
                     requires_user_selection=True,
                     context={"main_package": pkg_code},
                 )
-                # Insert implant step immediately after current step (index-based).
-                insert_index = flow.current_step + 1
-                already_has_implant_step = any(
-                    s.step_name == "Select Implant (if needed)" for s in flow.steps
-                )
-                if not already_has_implant_step:
-                    flow.steps.insert(insert_index, implant_step)
+                flow.steps.insert(insert_index, implant_step)
 
-                    # Renumber all steps to keep numbering continuous and deterministic.
-                    for idx, step in enumerate(flow.steps):
-                        step.step_number = idx + 1
+            # Renumber all steps to keep numbering continuous and deterministic.
+            for idx, step in enumerate(flow.steps):
+                step.step_number = idx + 1
 
     # Advance to next step
     if not flow.advance_step():

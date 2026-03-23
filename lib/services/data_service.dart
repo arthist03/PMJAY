@@ -442,7 +442,7 @@ class DataService extends ChangeNotifier {
            if (values.isEmpty) continue;
            
            String? pkgVal;
-           if (field == 'category') pkgVal = pkg.packageCategory;
+           if (field == 'category') pkgVal = _normalizeCategoryBucket(pkg);
            else if (field == 'speciality') pkgVal = pkg.speciality;
            else if (field == 'implant') {
              // Normalize implant for filter matching
@@ -640,6 +640,34 @@ class DataService extends ChangeNotifier {
     return _allData;
   }
 
+  String _normalizeCategoryBucket(MedicalPackage pkg) {
+    final category = pkg.packageCategory.toLowerCase();
+    final name = pkg.packageName.toLowerCase();
+    final stratification = pkg.packageStratification.toLowerCase();
+    final combined = '$category $name $stratification';
+
+    final standalonePattern = RegExp(r'stand\s*-?\s*alone|standalone', caseSensitive: false);
+    final addonPattern = RegExp(r'\badd\s*-?\s*on\b|\baddon\b|extended\s+los', caseSensitive: false);
+    final implantPattern = RegExp(r'\bimp\b|implant', caseSensitive: false);
+
+    if (standalonePattern.hasMatch(combined)) {
+      return 'Stand Alone';
+    }
+
+    if (addonPattern.hasMatch(combined)) {
+      return 'Add Ons';
+    }
+
+    final hasImplantValue = pkg.implant.isNotEmpty &&
+        pkg.implant.toUpperCase() != 'NO IMPLANT' &&
+        pkg.implant.toUpperCase() != 'NO';
+    if (hasImplantValue || implantPattern.hasMatch(combined)) {
+      return 'Implant';
+    }
+
+    return 'Regular';
+  }
+
   List<String> getUniqueValues(String field) {
     // We use _currentTabPackages so options reflect what's possible in this tab
     // We do NOT use _filteredData here, because that would hide options as you select filters (narrowing too much)
@@ -655,7 +683,12 @@ class DataService extends ChangeNotifier {
        ];
     }
     switch (field) {
-      case 'category': return source.map((e) => e.packageCategory).toSet().toList()..sort();
+      case 'category':
+        final available = source
+            .map((e) => _normalizeCategoryBucket(e))
+            .toSet();
+        const preferredOrder = ['Regular', 'Add Ons', 'Implant', 'Stand Alone'];
+        return preferredOrder.where((v) => available.contains(v)).toList();
       case 'speciality': return source.map((e) => e.speciality).toSet().toList()..sort();
       case 'govtReserve': return source.map((e) => e.govtReserve).where((e) => e.isNotEmpty).toSet().toList()..sort();
       case 'packageStratification': return source.map((e) => e.packageStratification).toSet().toList()..sort();

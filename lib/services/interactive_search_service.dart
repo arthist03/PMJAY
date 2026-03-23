@@ -108,6 +108,7 @@ class InteractiveSearchStartResponse {
 class FinalPackageRecommendation {
   final Map<String, dynamic>? mainPackage;
   final Map<String, dynamic>? implantPackage;
+  final Map<String, dynamic>? stratificationPackage;
   final List<Map<String, dynamic>> addonPackages;
   final List<String> blockedRules;
   final String approvalLikelihood;
@@ -116,6 +117,7 @@ class FinalPackageRecommendation {
   FinalPackageRecommendation({
     this.mainPackage,
     this.implantPackage,
+    this.stratificationPackage,
     this.addonPackages = const [],
     this.blockedRules = const [],
     this.approvalLikelihood = 'MEDIUM',
@@ -126,6 +128,7 @@ class FinalPackageRecommendation {
     return FinalPackageRecommendation(
       mainPackage: json['main_package'],
       implantPackage: json['implant_package'],
+      stratificationPackage: json['stratification_package'],
       addonPackages: List<Map<String, dynamic>>.from(json['addon_packages'] ?? []),
       blockedRules: List<String>.from(json['blocked_rules'] ?? []),
       approvalLikelihood: json['approval_likelihood'] ?? 'MEDIUM',
@@ -146,6 +149,7 @@ class FinalPackageRecommendation {
 
     double total = asRate(mainPackage);
     total += asRate(implantPackage);
+    total += asRate(stratificationPackage);
     for (var addon in addonPackages) {
       total += asRate(addon);
     }

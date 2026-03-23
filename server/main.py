@@ -2188,9 +2188,10 @@ async def _build_final_recommendation(flow: Any, packages: List[Dict]) -> Dict:
     """Build final package recommendation from flow selections."""
     from tools.smart_search_flow import validate_package_combination
 
-    result = {
+    result: Dict[str, Any] = {
         "main_package": None,
         "implant_package": None,
+        "stratification_package": None,
         "addon_packages": [],
         "blocked_rules": [],
         "approval_likelihood": "MEDIUM",
@@ -2200,6 +2201,7 @@ async def _build_final_recommendation(flow: Any, packages: List[Dict]) -> Dict:
     package_by_code = {pkg.get("PACKAGE CODE", ""): pkg for pkg in packages}
     main_sel = None
     implant_sel = None
+    strat_sel = None
     addon_sels = []
 
     # Classify selections by selected option id prefix for robust extraction.
@@ -2211,6 +2213,8 @@ async def _build_final_recommendation(flow: Any, packages: List[Dict]) -> Dict:
             main_sel = selection
         elif sel_id.startswith("implant_"):
             implant_sel = selection
+        elif sel_id.startswith("strat_"):
+            strat_sel = selection
         elif sel_id.startswith("addon_"):
             addon_sels.append(selection)
 
@@ -2240,6 +2244,19 @@ async def _build_final_recommendation(flow: Any, packages: List[Dict]) -> Dict:
                 "claim_document": pkg.get("CLAIM DOCUMENT", ""),
             }
 
+    if strat_sel and strat_sel.get("code"):
+        pkg = package_by_code.get(strat_sel["code"])
+        if pkg:
+            result["stratification_package"] = {
+                "code": pkg.get("PACKAGE CODE", ""),
+                "name": pkg.get("PACKAGE NAME", "")[:80],
+                "rate": pkg.get("RATE", 0),
+                "specialty": pkg.get("SPECIALITY", ""),
+                "package_category": pkg.get("PACKAGE CATEGORY", ""),
+                "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", ""),
+                "claim_document": pkg.get("CLAIM DOCUMENT", ""),
+            }
+
     for selection in addon_sels:
         code = selection.get("code")
         if not code:
@@ -2259,12 +2276,19 @@ async def _build_final_recommendation(flow: Any, packages: List[Dict]) -> Dict:
         })
 
     # Validate combinations
-    if result["main_package"]:
-        main_pkg = package_by_code.get(result["main_package"]["code"])
+    main_package_result = result.get("main_package")
+    if isinstance(main_package_result, dict):
+        main_pkg = package_by_code.get(main_package_result.get("code", ""))
         if not main_pkg:
             return result
 
         addon_pkgs = []
+        stratification_result = result.get("stratification_package")
+        if isinstance(stratification_result, dict):
+            strat_pkg = package_by_code.get(
+                stratification_result.get("code", ""))
+            if strat_pkg:
+                addon_pkgs.append(strat_pkg)
         for addon in result["addon_packages"]:
             pkg = package_by_code.get(addon["code"])
             if pkg:

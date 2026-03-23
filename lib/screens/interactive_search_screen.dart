@@ -311,6 +311,21 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         description.contains('add ons');
   }
 
+  bool _isImplantStep(SearchStep step) {
+    final name = step.stepName.toLowerCase();
+    final description = step.description.toLowerCase();
+    return name.contains('implant') || description.contains('implant');
+  }
+
+  String _stepTitleWithCount(SearchStep step) {
+    final base = _displayStepName(step);
+    final count = step.options.where((o) => !_isSkipOption(o) && !_isManualOption(o)).length;
+    if (count <= 0) return base;
+    if (_isImplantStep(step)) return '$base ($count options)';
+    if (_isAddonStep(step)) return '$base ($count options)';
+    return base;
+  }
+
   String _displayStepName(SearchStep step) {
     final name = step.stepName.trim().toLowerCase();
     if ((name.contains('supportive') && name.contains('suggest')) ||
@@ -319,6 +334,63 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       return 'Add Ons (If Applicable):';
     }
     return step.stepName;
+  }
+
+  bool _isProcedureApproachStep(SearchStep? step) {
+    if (step == null) return false;
+    final name = step.stepName.toLowerCase();
+    final description = step.description.toLowerCase();
+    return name.contains('select main procedure/approach') ||
+        (name.contains('main procedure') && name.contains('approach')) ||
+        description.contains('most specific procedure approach');
+  }
+
+  SearchOption? _pickBestPrimaryOption(List<SearchOption> options) {
+    final valid = options
+        .where((o) => !_isSkipOption(o) && !_isManualOption(o))
+        .where((o) => !o.id.startsWith('addon_'))
+        .toList();
+
+    if (valid.isEmpty) return null;
+
+    SearchOption? regular;
+    SearchOption? standalone;
+    SearchOption? addOn;
+
+    for (final option in valid) {
+      final type = _resolvePackageTypeLabel(
+        name: option.label,
+        category: option.description,
+        stratification: option.reasoning ?? '',
+      );
+      if (type == 'Regular') {
+        regular ??= option;
+      } else if (type == 'Stand Alone') {
+        standalone ??= option;
+      } else {
+        addOn ??= option;
+      }
+    }
+
+    return regular ?? standalone ?? addOn ?? valid.first;
+  }
+
+  Future<void> _autoSkipProcedureApproachStepIfNeeded() async {
+    // Skip only the initial broad procedure-approach step and move users to meaningful package suggestions.
+    for (int i = 0; i < 2; i++) {
+      final step = _service.currentStep;
+      if (!_isProcedureApproachStep(step)) return;
+
+      final best = _pickBestPrimaryOption(_service.currentOptions);
+      if (best == null) return;
+
+      final moved = await _service.submitSelection(best.id);
+      if (!moved) return;
+
+      _primarySelectedInFlow = true;
+
+      if (_service.finalRecommendation != null) return;
+    }
   }
 
   @override
@@ -350,6 +422,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         );
       }
     } else {
+      await _autoSkipProcedureApproachStepIfNeeded();
+
       final message = _service.startMessage.trim();
       if (message.toLowerCase().startsWith('did you mean:')) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -552,7 +626,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  _displayStepName(step),
+                  _stepTitleWithCount(step),
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -646,6 +720,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     SearchOption option,
   ) {
     final theme = Theme.of(context);
+    final optionCode = (option.code ?? '').trim().isNotEmpty
+        ? (option.code ?? '').trim()
+        : _codeFromOptionId(option.id);
     final packageType = _resolvePackageTypeLabel(
       name: option.label,
       category: option.description,
@@ -669,13 +746,34 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
-                    child: Text(
-                      option.label,
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (optionCode.isNotEmpty)
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary.withOpacity(0.10),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              optionCode,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        Text(
+                          option.label,
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ),
                   ),
                   if (option.rate != null) ...[
@@ -816,6 +914,20 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 'IMPLANT',
                 recommendation.implantPackage!,
                 Colors.orange,
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+
+          // Stratification
+          if (recommendation.stratificationPackage != null) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _buildPackageCard(
+                context,
+                'STRATIFICATION',
+                recommendation.stratificationPackage!,
+                const Color(0xFF7C3AED),
               ),
             ),
             const SizedBox(height: 8),
@@ -1049,6 +1161,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         ? bracketLine.replaceAll(RegExp(r'^\[|\]$'), '')
         : (package['stratification'] ?? package['PACKAGE STRATIFICATION'] ?? '').toString();
     final categoryTag = (package['category'] ?? package['PACKAGE CATEGORY'] ?? package['PACKAGE TYPE'] ?? '').toString();
+    final packageCode = _extractPackageCode(package);
     final packageType = _resolvePackageTypeLabel(
       name: packageNameRaw,
       category: categoryTag,
@@ -1104,6 +1217,16 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
+            if (packageCode.isNotEmpty) ...[
+              const SizedBox(height: 5),
+              Text(
+                'Code: $packageCode',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
             if (packageType.isNotEmpty || normalizedProcedureTag.isNotEmpty || normalizedCategoryTag.isNotEmpty) ...[
               const SizedBox(height: 6),
               Wrap(
@@ -1193,6 +1316,33 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     );
   }
 
+  String _codeFromOptionId(String optionId) {
+    final id = optionId.trim();
+    if (id.isEmpty) return '';
+    final prefixes = ['package_', 'addon_', 'implant_'];
+    for (final prefix in prefixes) {
+      if (id.toLowerCase().startsWith(prefix)) {
+        return id.substring(prefix.length).trim();
+      }
+    }
+    return '';
+  }
+
+  String _extractPackageCode(Map<String, dynamic> package) {
+    final raw = (package['code'] ?? package['PACKAGE CODE'] ?? package['package_code'] ?? '').toString().trim();
+    if (raw.isNotEmpty) return raw;
+
+    final id = (package['id'] ?? '').toString().trim();
+    if (id.isNotEmpty) {
+      final fromId = _codeFromOptionId(id);
+      if (fromId.isNotEmpty) return fromId;
+    }
+
+    final name = (package['name'] ?? package['PACKAGE NAME'] ?? '').toString();
+    final bracketCode = RegExp(r'\[([^\]]+)\]').firstMatch(name)?.group(1)?.trim() ?? '';
+    return bracketCode;
+  }
+
   bool _isStandaloneText(String value) {
     final text = value.toLowerCase();
     return text.contains('stand-alone') || text.contains('stand alone') || text.contains('standalone');
@@ -1245,6 +1395,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
     if (recommendation.implantPackage != null && !_isStandaloneRuleTarget(recommendation.mainPackage)) {
       rules.add('Rule 4: Implant package mapped with selected procedure.');
+    }
+
+    if (recommendation.stratificationPackage != null) {
+      rules.add('Stratification package selected based on main package pathway.');
     }
 
     if (recommendation.addonPackages.isNotEmpty) {
