@@ -291,6 +291,12 @@ class SmartSearchService extends ChangeNotifier {
 
     // Score and sort
     matchedPackages.sort((a, b) {
+      final exactA = _exactMatchPriority(a, queryLower);
+      final exactB = _exactMatchPriority(b, queryLower);
+      if (exactA != exactB) {
+        return exactB.compareTo(exactA);
+      }
+
       final scoreA = _calculateScore(
         a,
         queryLower,
@@ -357,6 +363,29 @@ class SmartSearchService extends ChangeNotifier {
     }
 
     return score;
+  }
+
+  int _exactMatchPriority(Map<String, dynamic> pkg, String query) {
+    if (query.isEmpty) return 0;
+
+    final name = (pkg['PACKAGE NAME'] ?? pkg['Package Name'] ?? '').toString().toLowerCase().trim();
+    final code = (pkg['PACKAGE CODE'] ?? '').toString().toLowerCase().trim();
+    final speciality = (pkg['SPECIALITY'] ?? pkg['Speciality'] ?? pkg['SPECIALITY NAME'] ?? '')
+        .toString()
+        .toLowerCase()
+        .trim();
+    final q = query.trim();
+
+    final nameTokens = name.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toSet();
+    final codeTokens = code.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toSet();
+    final specTokens = speciality.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toSet();
+
+    if (code == q) return 5;
+    if (name == q) return 4;
+    if (nameTokens.contains(q) || codeTokens.contains(q)) return 4;
+    if (' $name '.contains(' $q ')) return 3;
+    if (specTokens.contains(q) || ' $speciality '.contains(' $q ')) return 2;
+    return 0;
   }
 
   Map<String, Object> _parseIntentQuery(String queryLower) {
@@ -498,7 +527,7 @@ class SmartSearchService extends ChangeNotifier {
       return aiResult;
     }
 
-    final mergedRaw = _mergeRawPackages(aiResult.rawPackages, localResult.rawPackages);
+    final mergedRaw = _mergeRawPackages(aiResult.rawPackages, localResult.rawPackages, query);
 
     return SmartSearchResult(
       mainPackage: aiResult.mainPackage ?? localResult.mainPackage,
@@ -517,7 +546,11 @@ class SmartSearchService extends ChangeNotifier {
     );
   }
 
-  List<RawPackage> _mergeRawPackages(List<RawPackage> primary, List<RawPackage> secondary) {
+  List<RawPackage> _mergeRawPackages(
+    List<RawPackage> primary,
+    List<RawPackage> secondary,
+    String query,
+  ) {
     final byCode = <String, RawPackage>{};
 
     for (final item in primary) {
@@ -528,7 +561,47 @@ class SmartSearchService extends ChangeNotifier {
       byCode.putIfAbsent(item.code, () => item);
     }
 
-    return byCode.values.toList();
+    final merged = byCode.values.toList();
+    final queryLower = query.toLowerCase().trim();
+
+    merged.sort((a, b) {
+      final exactA = _rawExactMatchPriority(a, queryLower);
+      final exactB = _rawExactMatchPriority(b, queryLower);
+      if (exactA != exactB) return exactB.compareTo(exactA);
+      return 0;
+    });
+
+    return merged;
+  }
+
+  int _rawExactMatchPriority(RawPackage pkg, String queryLower) {
+    if (queryLower.isEmpty) return 0;
+
+    final name = pkg.name.toLowerCase().trim();
+    final code = pkg.code.toLowerCase().trim();
+    final speciality = pkg.speciality.toLowerCase().trim();
+    final queryTokens = queryLower
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((t) => t.isNotEmpty)
+        .toList();
+
+    final nameTokens = name.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toSet();
+    final codeTokens = code.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toSet();
+    final specTokens = speciality.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toSet();
+
+    if (code == queryLower) return 6;
+    if (name == queryLower) return 5;
+
+    if (queryTokens.length == 1) {
+      final token = queryTokens.first;
+      if (nameTokens.contains(token)) return 5;
+      if (codeTokens.contains(token)) return 4;
+      if (specTokens.contains(token)) return 3;
+    }
+
+    if (' $name '.contains(' $queryLower ')) return 4;
+    if (' $speciality '.contains(' $queryLower ')) return 2;
+    return 0;
   }
 
   /// Helper to identify package type based on name and rate

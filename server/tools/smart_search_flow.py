@@ -20,10 +20,9 @@ Business Rules Enforced at Each Step:
 """
 from __future__ import annotations
 
-import json
 import logging
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 logger = logging.getLogger("smart_search_flow")
 
@@ -61,9 +60,9 @@ class SearchStep:
         step_number: int,
         step_name: str,
         description: str,
-        options: List[Dict],
+        options: List[Dict[str, Any]],
         requires_user_selection: bool = True,
-        context: Optional[Dict] = None,
+        context: Optional[Dict[str, Any]] = None,
     ):
         self.step_number = step_number
         self.step_name = step_name
@@ -71,9 +70,9 @@ class SearchStep:
         self.options = options
         self.requires_user_selection = requires_user_selection
         self.context = context or {}
-        self.user_selection = None
+        self.user_selection: Optional[Dict[str, Any]] = None
 
-    def to_dict(self) -> Dict:
+    def to_dict(self) -> Dict[str, Any]:
         return {
             "step_number": self.step_number,
             "step_name": self.step_name,
@@ -94,15 +93,15 @@ class FlowState:
         self.parsed_terms = parsed_terms
         self.current_step = 0
         self.steps: List[SearchStep] = []
-        self.selections: Dict[str, any] = {}
+        self.selections: Dict[str, Dict[str, Any]] = {}
         self.violations: List[str] = []
         self.flow_complete = False
-        self.final_recommendation: Optional[Dict] = None
+        self.final_recommendation: Optional[Dict[str, Any]] = None
 
     def add_step(self, step: SearchStep) -> None:
         self.steps.append(step)
 
-    def set_selection(self, step_number: int, selection: Dict) -> None:
+    def set_selection(self, step_number: int, selection: Dict[str, Any]) -> None:
         self.selections[f"step_{step_number}"] = selection
         if step_number < len(self.steps):
             self.steps[step_number].user_selection = selection
@@ -116,7 +115,7 @@ class FlowState:
     def mark_complete(self) -> None:
         self.flow_complete = True
 
-    def to_dict(self) -> Dict:
+    def to_dict(self) -> Dict[str, Any]:
         return {
             "session_id": self.session_id,
             "query": self.query,
@@ -295,12 +294,13 @@ def generate_package_options(
 
     selected_lower = (selected_procedure or "").lower()
 
-    def relevance_score(pkg: Dict) -> int:
+    def relevance_score(pkg: Dict) -> Tuple[int, int]:
         name = str(pkg.get("PACKAGE NAME", "")).lower()
         spec = str(pkg.get("SPECIALITY", "")).lower()
         code = str(pkg.get("PACKAGE CODE", "")).lower()
         category = str(pkg.get("PACKAGE CATEGORY", "")).lower()
         score = 0
+        exact_priority = 0
 
         name_tokens = re.findall(r"[a-z0-9]+", name)
         spec_tokens = re.findall(r"[a-z0-9]+", spec)
@@ -327,6 +327,15 @@ def generate_package_options(
             if normalized_selected in spec:
                 score += 24
 
+            if normalized_selected == code:
+                exact_priority = 5
+            elif normalized_selected == name:
+                exact_priority = 4
+            elif f" {normalized_selected} " in f" {name} ":
+                exact_priority = 3
+            elif f" {normalized_selected} " in f" {spec} ":
+                exact_priority = 2
+
         hits_name = 0
         hits_code = 0
         hits_spec = 0
@@ -350,6 +359,10 @@ def generate_package_options(
                 score += 35
             if len(ranking_tokens) == 1 and has_token_match(ranking_tokens[0], name_tokens, name):
                 score += 18
+                if any(tok == ranking_tokens[0] for tok in name_tokens):
+                    exact_priority = max(exact_priority, 4)
+            if len(ranking_tokens) == 1 and any(tok == ranking_tokens[0] for tok in code_tokens):
+                exact_priority = max(exact_priority, 4)
             if (hits_name + hits_code + hits_spec) == 0:
                 score -= 8
 
@@ -365,7 +378,7 @@ def generate_package_options(
                 score += 10
             if has_token_match("peripheral", name_tokens, name) or has_token_match("vascular", spec_tokens, spec):
                 score -= 6
-        return score
+        return exact_priority, score
 
     ranked_packages = sorted(
         matching_packages[:350], key=relevance_score, reverse=True)
@@ -553,7 +566,7 @@ def generate_addon_options(
                     "specialty": str(pkg.get("SPECIALITY", "")),
                     "rate": pkg.get("RATE", 0),
                     "rank": len(options) + 1,
-                    "reason": f"Supportive suggestion for: {addon_term}",
+                    "reason": f"Add On (If any): {addon_term}",
                 })
                 seen_codes.add(code)
                 if len(options) >= 8:
@@ -565,12 +578,12 @@ def generate_addon_options(
         options.append({
             "id": "addon_skip",
             "code": "",
-            "label": "Skip supportive package",
+            "label": "Skip Add Ons (If Applicable)",
             "description": "Continue with only the selected main package.",
             "specialty": "Optional",
             "rate": 0,
             "rank": 9998,
-            "reason": "User can choose to skip this suggestion",
+            "reason": "User can choose to continue without add-ons",
         })
 
     options.append({
@@ -735,9 +748,9 @@ def build_search_flow(
         flow.add_step(
             SearchStep(
                 step_number=len(flow.steps) + 1,
-                step_name=f"Supportive Suggestions for: {main_term}",
+                step_name="Add Ons (If Applicable):",
                 description=(
-                    f"Based on '{main_term}', these supportive packages may also be needed. "
+                    f"Based on '{main_term}', these add-ons may also be needed. "
                     "Do you want to include any?"
                 ),
                 options=main_supportive_options,
@@ -760,7 +773,7 @@ def build_search_flow(
             flow.add_step(
                 SearchStep(
                     step_number=len(flow.steps) + 1,
-                    step_name=f"Select Related Packages/Add-ons for: {addon_term}",
+                    step_name="Add Ons (If Applicable):",
                     description=f"Direct and clinically related package options for '{addon_term}':",
                     options=addon_options,
                     requires_user_selection=len(addon_options) > 0,
@@ -812,10 +825,41 @@ def process_step_selection(
 
     current_step = flow.steps[flow.current_step]
 
+    def _is_package_selection_id(value: str) -> bool:
+        v = (value or "").lower()
+        return v.startswith("package_") or v.startswith("addon_") or v.startswith("implant_")
+
+    def _is_skip_selection_id(value: str) -> bool:
+        return "skip" in (value or "").lower()
+
+    def _is_standalone_text(value: str) -> bool:
+        text = (value or "").upper()
+        return "STAND-ALONE" in text or "STAND ALONE" in text or "STANDALONE" in text
+
+    def _is_standalone_option(opt: Optional[Dict]) -> bool:
+        if not opt:
+            return False
+        return (
+            _is_standalone_text(str(opt.get("label", "")))
+            or _is_standalone_text(str(opt.get("description", "")))
+            or _is_standalone_text(str(opt.get("category", "")))
+            or _is_standalone_text(str(opt.get("stratification", "")))
+        )
+
+    standalone_already_selected = any(
+        _is_standalone_option(sel)
+        for sel in flow.selections.values()
+        if isinstance(sel, dict)
+    )
+
     # Validate selection
     selected_id = selection.get("id")
     if not selected_id:
         return False, "No option selected"
+
+    # If standalone is already selected, block any additional package-like selections.
+    if standalone_already_selected and _is_package_selection_id(selected_id) and not _is_skip_selection_id(selected_id):
+        return False, "Stand-alone package cannot be combined with other packages. Please skip or start over."
 
     # Find selected option
     selected_option = None
@@ -857,6 +901,22 @@ def process_step_selection(
 
     # Store selection
     flow.set_selection(flow.current_step, selected_option)
+
+    # If a standalone package is selected outside main step, block combination immediately.
+    if _is_package_selection_id(str(selected_option.get("id", selected_id))) and _is_standalone_option(selected_option):
+        prior_package_selection_exists = any(
+            isinstance(sel, dict)
+            and _is_package_selection_id(str(sel.get("id", "")))
+            and not _is_skip_selection_id(str(sel.get("id", "")))
+            for key, sel in flow.selections.items()
+            if key != f"step_{flow.current_step}"
+        )
+        if current_step.step_number != 2 and prior_package_selection_exists:
+            return False, "Stand-alone package cannot be combined with other selected packages."
+
+        # Stand-alone packages should skip all add-on / implant suggestions and finish the flow.
+        flow.mark_complete()
+        return True, None
 
     # If procedure/specialty is selected in step 1, refine step 2 package options.
     if current_step.step_number == 1 and flow.current_step + 1 < len(flow.steps):
@@ -951,6 +1011,25 @@ def process_step_selection(
                 break
 
         if main_pkg:
+            main_name = str(main_pkg.get("PACKAGE NAME", "")).upper()
+            main_category = str(main_pkg.get("PACKAGE CATEGORY", "")).upper()
+            main_stratification = str(main_pkg.get(
+                "PACKAGE STRATIFICATION", "")).upper()
+            is_standalone_main = (
+                "STAND-ALONE" in main_name
+                or "STAND ALONE" in main_name
+                or "STANDALONE" in main_name
+                or "STAND-ALONE" in main_category
+                or "STAND ALONE" in main_category
+                or "STANDALONE" in main_category
+                or "STAND-ALONE" in main_stratification
+                or "STAND ALONE" in main_stratification
+                or "STANDALONE" in main_stratification
+            )
+            if is_standalone_main:
+                flow.mark_complete()
+                return True, None
+
             implant_options = generate_implant_options(main_pkg, all_packages)
             if implant_options:
                 implant_step = SearchStep(

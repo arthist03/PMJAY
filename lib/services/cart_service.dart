@@ -8,9 +8,13 @@ class CartService extends ChangeNotifier {
   static const String _storageKey = 'medi_carts';
   List<CartModel> _carts = [];
   bool _isLoaded = false;
+  String? _lastAddError;
+  bool _lastAddWasRuleViolation = false;
 
   List<CartModel> get carts => _carts;
   bool get isLoaded => _isLoaded;
+  String? get lastAddError => _lastAddError;
+  bool get lastAddWasRuleViolation => _lastAddWasRuleViolation;
 
   /// Only today's carts
   List<CartModel> get todayCarts {
@@ -98,15 +102,80 @@ class CartService extends ChangeNotifier {
   /// Add a package — auto-creates a cart if none exists.
   Future<bool> addPackageToCart(MedicalPackage pkg) async {
     final cart = await getOrCreateActiveCart();
+    _lastAddError = null;
+    _lastAddWasRuleViolation = false;
 
     // Avoid duplicates
     final exists = cart.packages.any((p) => p.packageCode == pkg.packageCode);
-    if (exists) return false;
+    if (exists) {
+      _lastAddError = 'This package is already in the list';
+      return false;
+    }
+
+    final validationMessage = _validateBookingRules(pkg, cart.packages);
+    if (validationMessage != null) {
+      _lastAddError = validationMessage;
+      _lastAddWasRuleViolation = true;
+      return false;
+    }
 
     cart.packages.add(pkg);
     await _save();
     notifyListeners();
     return true;
+  }
+
+  /// Force add a package after user confirms rule violation.
+  Future<bool> forceAddPackageToCart(MedicalPackage pkg) async {
+    final cart = await getOrCreateActiveCart();
+    _lastAddError = null;
+    _lastAddWasRuleViolation = false;
+
+    final exists = cart.packages.any((p) => p.packageCode == pkg.packageCode);
+    if (exists) {
+      _lastAddError = 'This package is already in the list';
+      return false;
+    }
+
+    cart.packages.add(pkg);
+    await _save();
+    notifyListeners();
+    return true;
+  }
+
+  String? _validateBookingRules(MedicalPackage candidate, List<MedicalPackage> existing) {
+    final candidateFlags = _PackageFlags.fromPackage(candidate);
+    final existingFlags = existing.map(_PackageFlags.fromPackage).toList();
+
+    final hasStandaloneExisting = existingFlags.any((f) => f.isStandalone);
+    if (candidateFlags.isStandalone && existing.isNotEmpty) {
+      return 'Stand-alone packages cannot be booked with any other package';
+    }
+    if (hasStandaloneExisting) {
+      return 'Cannot add this package because a stand-alone package is already in the list';
+    }
+
+    final hasMedicalManagementExisting = existingFlags.any((f) => f.isMedicalManagement);
+    final hasSurgicalExisting = existingFlags.any((f) => f.isSurgical);
+    if ((candidateFlags.isMedicalManagement && hasSurgicalExisting) ||
+        (candidateFlags.isSurgical && hasMedicalManagementExisting)) {
+      return 'Surgical packages and Medical Management packages cannot be booked together';
+    }
+
+    final hasRegularExisting = existingFlags.any((f) => f.isRegular);
+    if (candidateFlags.isAddon && !hasRegularExisting) {
+      return 'Add-on package can only be booked along with a regular/surgery package';
+    }
+
+    if (candidateFlags.isImplant && !hasSurgicalExisting && !hasRegularExisting) {
+      return 'Implant package can only be booked with a compatible procedure package';
+    }
+
+    if (candidateFlags.isExtendedLos && !hasSurgicalExisting) {
+      return 'Extended LOS can only be booked along with a surgery package';
+    }
+
+    return null;
   }
 
   /// Remove a package from a cart.
@@ -141,12 +210,22 @@ class CartService extends ChangeNotifier {
 
   /// Toggle a pre-auth doc as completed/uncompleted.
   void togglePreAuthDoc(String cartId, String docLine) {
+    togglePreAuthDocs(cartId, [docLine]);
+  }
+
+  /// Toggle multiple pre-auth docs as a single synced action.
+  void togglePreAuthDocs(String cartId, Iterable<String> docLines) {
     final cart = _carts.firstWhere((c) => c.id == cartId);
     if (cart.isChecklistDone) return;
-    if (cart.completedPreAuthDocs.contains(docLine)) {
-      cart.completedPreAuthDocs.remove(docLine);
+
+    final keys = docLines.toSet();
+    if (keys.isEmpty) return;
+
+    final shouldUncheck = keys.any(cart.completedPreAuthDocs.contains);
+    if (shouldUncheck) {
+      cart.completedPreAuthDocs.removeWhere(keys.contains);
     } else {
-      cart.completedPreAuthDocs.add(docLine);
+      cart.completedPreAuthDocs.addAll(keys);
     }
     _save();
     notifyListeners();
@@ -154,12 +233,22 @@ class CartService extends ChangeNotifier {
 
   /// Toggle a claim doc as completed/uncompleted.
   void toggleClaimDoc(String cartId, String docLine) {
+    toggleClaimDocs(cartId, [docLine]);
+  }
+
+  /// Toggle multiple claim docs as a single synced action.
+  void toggleClaimDocs(String cartId, Iterable<String> docLines) {
     final cart = _carts.firstWhere((c) => c.id == cartId);
     if (cart.isChecklistDone) return;
-    if (cart.completedClaimDocs.contains(docLine)) {
-      cart.completedClaimDocs.remove(docLine);
+
+    final keys = docLines.toSet();
+    if (keys.isEmpty) return;
+
+    final shouldUncheck = keys.any(cart.completedClaimDocs.contains);
+    if (shouldUncheck) {
+      cart.completedClaimDocs.removeWhere(keys.contains);
     } else {
-      cart.completedClaimDocs.add(docLine);
+      cart.completedClaimDocs.addAll(keys);
     }
     _save();
     notifyListeners();
@@ -197,5 +286,72 @@ class CartService extends ChangeNotifier {
       docs.addAll(lines);
     }
     return docs.toList()..sort();
+  }
+}
+
+class _PackageFlags {
+  final bool isMedicalManagement;
+  final bool isStandalone;
+  final bool isAddon;
+  final bool isImplant;
+  final bool isExtendedLos;
+  final bool isSurgical;
+
+  const _PackageFlags({
+    required this.isMedicalManagement,
+    required this.isStandalone,
+    required this.isAddon,
+    required this.isImplant,
+    required this.isExtendedLos,
+    required this.isSurgical,
+  });
+
+  bool get isRegular => !isMedicalManagement && !isStandalone && !isAddon && !isExtendedLos;
+
+  factory _PackageFlags.fromPackage(MedicalPackage pkg) {
+    final text = '${pkg.packageCategory} ${pkg.packageName} ${pkg.packageStratification}'
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+
+    bool containsAny(List<String> terms) {
+      for (final t in terms) {
+        if (text.contains(t)) return true;
+      }
+      return false;
+    }
+
+    final isMedicalManagement = pkg.rate == 0 || containsAny(['medical management']);
+    final isStandalone = containsAny(['stand alone', 'standalone']);
+    final isAddon = containsAny(['add on', 'addon', 'add-on']);
+    final implantField = pkg.implant.toUpperCase();
+    final isImplant = implantField.contains('IMPLANT') && !implantField.contains('NO IMPLANT');
+    final isExtendedLos =
+        containsAny(['extended los', 'extended length of stay', 'length of stay extension']);
+
+    final hasSurgeryKeyword = containsAny([
+      'surgery',
+      'surgical',
+      'procedure',
+      'operative',
+      'operation',
+      'ectomy',
+      'otomy',
+      'plasty',
+      'arthroscopy',
+      'laparoscopy',
+    ]);
+    final isSurgical =
+        !isMedicalManagement && !isStandalone && !isAddon && !isExtendedLos && (pkg.rate > 0 || hasSurgeryKeyword);
+
+    return _PackageFlags(
+      isMedicalManagement: isMedicalManagement,
+      isStandalone: isStandalone,
+      isAddon: isAddon,
+      isImplant: isImplant,
+      isExtendedLos: isExtendedLos,
+      isSurgical: isSurgical,
+    );
   }
 }

@@ -13,6 +13,10 @@ class ChecklistScreen extends StatelessWidget {
   /// Make a unique key per-package so same doc in different packages stays independent
   String _docKey(String packageCode, String doc) => '$packageCode::$doc';
 
+  String _normalizeDoc(String doc) {
+    return doc.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
+  }
+
   /// Get doc lines for a single package
   List<String> _getDocLines(String rawDoc) {
     return rawDoc
@@ -50,6 +54,27 @@ class ChecklistScreen extends StatelessWidget {
     return _getDocLines(raw);
   }
 
+  Set<String> _matchingDocKeys({
+    required List<dynamic> packages,
+    required DataService dataService,
+    required bool preAuth,
+    required String doc,
+  }) {
+    final target = _normalizeDoc(doc);
+    final out = <String>{};
+
+    for (final pkg in packages) {
+      final docs = _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: preAuth);
+      for (final line in docs) {
+        if (_normalizeDoc(line) == target) {
+          out.add(_docKey(pkg.packageCode, line));
+        }
+      }
+    }
+
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -65,15 +90,15 @@ class ChecklistScreen extends StatelessWidget {
       ),
       body: Consumer2<CartService, DataService>(
         builder: (context, cartService, dataService, _) {
-          CartModel? cart;
+          CartModel cartModel;
           try {
-            cart = cartService.carts.firstWhere((c) => c.id == cartId);
+            cartModel = cartService.carts.firstWhere((c) => c.id == cartId);
           } catch (_) {
             return const Center(child: Text('Cart not found.'));
           }
 
           // Build per-package data
-          final packages = cart.packages;
+          final packages = cartModel.packages;
           int overallTotal = 0;
           int overallChecked = 0;
           int completedPackages = 0;
@@ -85,10 +110,10 @@ class ChecklistScreen extends StatelessWidget {
             final pkgTotal = preAuth.length + claim.length;
             int pkgChecked = 0;
             for (final d in preAuth) {
-              if (cart.completedPreAuthDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
+              if (cartModel.completedPreAuthDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
             }
             for (final d in claim) {
-              if (cart.completedClaimDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
+              if (cartModel.completedClaimDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
             }
             overallTotal += pkgTotal;
             overallChecked += pkgChecked;
@@ -107,10 +132,10 @@ class ChecklistScreen extends StatelessWidget {
             if (pkgTotal == 0) continue;
             int pkgChecked = 0;
             for (final d in preAuth) {
-              if (cart.completedPreAuthDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
+              if (cartModel.completedPreAuthDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
             }
             for (final d in claim) {
-              if (cart.completedClaimDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
+              if (cartModel.completedClaimDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
             }
             if (pkgChecked < pkgTotal) {
               firstIncompleteIdx = i;
@@ -147,7 +172,7 @@ class ChecklistScreen extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                cart.number,
+                                cartModel.number,
                                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                               ),
                               const SizedBox(height: 2),
@@ -158,7 +183,7 @@ class ChecklistScreen extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (cart.isChecklistDone)
+                        if (cartModel.isChecklistDone)
                           const Icon(Icons.lock, color: Colors.green, size: 20),
                       ],
                     ),
@@ -179,16 +204,16 @@ class ChecklistScreen extends StatelessWidget {
 
                   int pkgChecked = 0;
                   for (final d in preAuthDocs) {
-                    if (cart!.completedPreAuthDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
+                    if (cartModel.completedPreAuthDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
                   }
                   for (final d in claimDocs) {
-                    if (cart!.completedClaimDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
+                    if (cartModel.completedClaimDocs.contains(_docKey(pkg.packageCode, d))) pkgChecked++;
                   }
                   final pkgComplete = pkgChecked >= pkgTotal;
 
                   // Show expanded if this is the first incomplete, or if it's completed (collapsed)
                   final isCurrentPackage = pkgIndex == firstIncompleteIdx;
-                  final isLocked = !pkgComplete && !isCurrentPackage && !cart!.isChecklistDone;
+                  final isLocked = !pkgComplete && !isCurrentPackage && !cartModel.isChecklistDone;
 
                   return FadeInUp(
                     duration: const Duration(milliseconds: 400),
@@ -352,15 +377,21 @@ class ChecklistScreen extends StatelessWidget {
                                       ),
                                     ),
                                     ...preAuthDocs.map((doc) {
-                                      final key = _docKey(pkg.packageCode, doc);
-                                      final isChecked = cart!.completedPreAuthDocs.contains(key);
+                                      final matchingKeys = _matchingDocKeys(
+                                        packages: packages,
+                                        dataService: dataService,
+                                        preAuth: true,
+                                        doc: doc,
+                                      );
+                                      final isChecked = matchingKeys.isNotEmpty &&
+                                          matchingKeys.every(cartModel.completedPreAuthDocs.contains);
                                       return _buildChecklistTile(
                                         context: context,
                                         doc: doc,
                                         isChecked: isChecked,
-                                        isDone: cart.isChecklistDone || (pkgComplete && !cart.isChecklistDone),
+                                        isDone: cartModel.isChecklistDone || (pkgComplete && !cartModel.isChecklistDone),
                                         onChanged: (val) {
-                                          cartService.togglePreAuthDoc(cartId, key);
+                                          cartService.togglePreAuthDocs(cartId, matchingKeys);
                                         },
                                         theme: theme,
                                         color: Colors.blue,
@@ -390,15 +421,21 @@ class ChecklistScreen extends StatelessWidget {
                                       ),
                                     ),
                                     ...claimDocs.map((doc) {
-                                      final key = _docKey(pkg.packageCode, doc);
-                                      final isChecked = cart!.completedClaimDocs.contains(key);
+                                      final matchingKeys = _matchingDocKeys(
+                                        packages: packages,
+                                        dataService: dataService,
+                                        preAuth: false,
+                                        doc: doc,
+                                      );
+                                      final isChecked = matchingKeys.isNotEmpty &&
+                                          matchingKeys.every(cartModel.completedClaimDocs.contains);
                                       return _buildChecklistTile(
                                         context: context,
                                         doc: doc,
                                         isChecked: isChecked,
-                                        isDone: cart.isChecklistDone || (pkgComplete && !cart.isChecklistDone),
+                                        isDone: cartModel.isChecklistDone || (pkgComplete && !cartModel.isChecklistDone),
                                         onChanged: (val) {
-                                          cartService.toggleClaimDoc(cartId, key);
+                                          cartService.toggleClaimDocs(cartId, matchingKeys);
                                         },
                                         theme: theme,
                                         color: Colors.orange,
@@ -440,14 +477,14 @@ class ChecklistScreen extends StatelessWidget {
       ),
       bottomNavigationBar: Consumer2<CartService, DataService>(
         builder: (context, cartService, dataService, _) {
-          CartModel? cart;
+          CartModel cartModel;
           try {
-            cart = cartService.carts.firstWhere((c) => c.id == cartId);
+            cartModel = cartService.carts.firstWhere((c) => c.id == cartId);
           } catch (_) {
             return const SizedBox.shrink();
           }
 
-          if (cart.isChecklistDone) {
+          if (cartModel.isChecklistDone) {
             return SafeArea(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -481,15 +518,15 @@ class ChecklistScreen extends StatelessWidget {
           // Count totals
           int totalDocs = 0;
           int checkedDocs = 0;
-          for (final pkg in cart.packages) {
+          for (final pkg in cartModel.packages) {
             final preAuth = _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: true);
             final claim = _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: false);
             totalDocs += preAuth.length + claim.length;
             for (final d in preAuth) {
-              if (cart.completedPreAuthDocs.contains(_docKey(pkg.packageCode, d))) checkedDocs++;
+              if (cartModel.completedPreAuthDocs.contains(_docKey(pkg.packageCode, d))) checkedDocs++;
             }
             for (final d in claim) {
-              if (cart.completedClaimDocs.contains(_docKey(pkg.packageCode, d))) checkedDocs++;
+              if (cartModel.completedClaimDocs.contains(_docKey(pkg.packageCode, d))) checkedDocs++;
             }
           }
           final allChecked = totalDocs > 0 && checkedDocs >= totalDocs;

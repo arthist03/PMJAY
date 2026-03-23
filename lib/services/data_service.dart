@@ -496,16 +496,45 @@ class DataService extends ChangeNotifier {
 
          // Helper to check if two words are actually similar (share starting chars or significant overlap)
          bool isTrulySimilar(String queryWord, String matchWord) {
-            // Must share at least first 2 characters for typo correction
-            if (queryWord.length >= 2 && matchWord.length >= 2) {
-               if (queryWord.substring(0, 2) == matchWord.substring(0, 2)) return true;
+            int editDistance(String a, String b) {
+               if (a == b) return 0;
+               if (a.isEmpty) return b.length;
+               if (b.isEmpty) return a.length;
+
+               final m = List.generate(a.length + 1, (i) => List<int>.filled(b.length + 1, 0));
+               for (int i = 0; i <= a.length; i++) {
+                 m[i][0] = i;
+               }
+               for (int j = 0; j <= b.length; j++) {
+                 m[0][j] = j;
+               }
+               for (int i = 1; i <= a.length; i++) {
+                 for (int j = 1; j <= b.length; j++) {
+                   final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+                   final del = m[i - 1][j] + 1;
+                   final ins = m[i][j - 1] + 1;
+                   final sub = m[i - 1][j - 1] + cost;
+                   m[i][j] = [del, ins, sub].reduce((x, y) => x < y ? x : y);
+                 }
+               }
+               return m[a.length][b.length];
             }
-            // Or check if they share at least 60% of characters in common
+
+            // Strong guardrails: same first letter and small length difference.
+            if (queryWord[0] != matchWord[0]) return false;
+            if ((queryWord.length - matchWord.length).abs() > 2) return false;
+
+            // Prefer near-typo edits only.
+            final distance = editDistance(queryWord, matchWord);
+            final maxLen = queryWord.length > matchWord.length ? queryWord.length : matchWord.length;
+            if (distance <= 2 && (distance / maxLen) <= 0.34) return true;
+
+            // Fallback overlap check for medical tokens.
             final qChars = queryWord.split('').toSet();
             final mChars = matchWord.split('').toSet();
             final common = qChars.intersection(mChars).length;
-            final maxLen = qChars.length > mChars.length ? qChars.length : mChars.length;
-            return (common / maxLen) >= 0.6;
+            final maxSetLen = qChars.length > mChars.length ? qChars.length : mChars.length;
+            return (common / maxSetLen) >= 0.72;
          }
 
          for (var qWord in queryWords) {
@@ -524,7 +553,7 @@ class DataService extends ChangeNotifier {
             );
 
             // Only use correction if score is high AND words are truly similar
-            if (results.isNotEmpty && results.first.score > 0.70 && isTrulySimilar(qWord, results.first.item)) {
+            if (results.isNotEmpty && results.first.score > 0.82 && isTrulySimilar(qWord, results.first.item)) {
                final bestWord = results.first.item;
                correctedTerms.add(bestWord);
                if (bestWord != qWord) hasCorrected = true;

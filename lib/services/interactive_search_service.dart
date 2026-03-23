@@ -232,6 +232,7 @@ class InteractiveSearchService extends ChangeNotifier {
   Map<String, dynamic> _selections = {};
   bool _isLoading = false;
   String? _error;
+  String _startMessage = '';
   FinalPackageRecommendation? _finalRecommendation;
 
   // Getters
@@ -242,6 +243,7 @@ class InteractiveSearchService extends ChangeNotifier {
   Map<String, dynamic> get selections => _selections;
   bool get isLoading => _isLoading;
   String? get error => _error;
+  String get startMessage => _startMessage;
   FinalPackageRecommendation? get finalRecommendation => _finalRecommendation;
 
   InteractiveSearchService({this.apiBaseUrl}) {
@@ -270,6 +272,7 @@ class InteractiveSearchService extends ChangeNotifier {
   }) async {
     _isLoading = true;
     _error = null;
+    _startMessage = '';
     notifyListeners();
 
     try {
@@ -306,6 +309,7 @@ class InteractiveSearchService extends ChangeNotifier {
         _currentStep = responseData.currentStep;
         _currentOptions = _sortedOptions(responseData.currentStep.options);
         _parsedTerms = responseData.parsedTerms;
+        _startMessage = responseData.message;
         _selections = {};
 
         // Track interactive smart search usage similarly to standard smart search.

@@ -29,13 +29,20 @@ class OcrPackagesScreen extends StatelessWidget {
     final dataService = context.read<DataService>();
 
     await cartService.getOrCreateActiveCart();
+    int addedCount = 0;
+    final failedReasons = <String>{};
 
     for (var p in _allPackages) {
       final code = p['package_code']?.toString() ?? '';
       if (code.isNotEmpty) {
         final matches = dataService.allData.where((pkg) => pkg.packageCode == code).toList();
         if (matches.isNotEmpty) {
-          await cartService.addPackageToCart(matches.first);
+          final added = await cartService.addPackageToCart(matches.first);
+          if (added) {
+            addedCount++;
+          } else {
+            failedReasons.add(cartService.lastAddError ?? 'Unable to add one package');
+          }
         } else {
           final rateVal = p['rate'];
           num rateNum = 0;
@@ -62,14 +69,25 @@ class OcrPackagesScreen extends StatelessWidget {
             claimDocument: p['claim_documents'] ?? '',
             packageList: p['source'] == 'Robotic Surgery' ? 'Robotic' : 'Standard',
           );
-          await cartService.addPackageToCart(pkg);
+          final added = await cartService.addPackageToCart(pkg);
+          if (added) {
+            addedCount++;
+          } else {
+            failedReasons.add(cartService.lastAddError ?? 'Unable to add one package');
+          }
         }
       }
     }
 
     if (context.mounted) {
+      final message = addedCount == _allPackages.length
+          ? 'All packages added to your list'
+          : '$addedCount/${_allPackages.length} package(s) added. ${failedReasons.join(' | ')}';
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('✅ All packages added to your list!'), backgroundColor: Colors.green),
+        SnackBar(
+          content: Text(message),
+          backgroundColor: addedCount == _allPackages.length ? Colors.green : Colors.orange,
+        ),
       );
       Navigator.of(context).popUntil((route) => route.isFirst);
       Navigator.push(context, MaterialPageRoute(builder: (_) => const CartScreen()));

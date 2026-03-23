@@ -45,6 +45,32 @@ ${package.claimDocument}
 ''';
   }
 
+  Future<bool> _confirmRuleViolation(
+    BuildContext context,
+    String reason,
+  ) async {
+    final decision = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Rule Violation'),
+          content: Text('You are violating a booking rule.\n\nReason: $reason\n\nDo you want to continue anyway?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Select Something Else'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Continue Anyway'),
+            ),
+          ],
+        );
+      },
+    );
+    return decision ?? false;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -154,7 +180,23 @@ ${package.claimDocument}
                     final added = await cartService.addPackageToCart(package);
                     if (context.mounted) {
                       final cart = cartService.activeCart;
-                      CustomSnackBar.show(context, added ? 'Added to ${cart?.number ?? "Package List"}' : 'Already in list');
+                      final failureMessage = cartService.lastAddError ?? 'Unable to add package';
+
+                      if (!added && cartService.lastAddWasRuleViolation) {
+                        final proceed = await _confirmRuleViolation(context, failureMessage);
+                        if (!context.mounted) return;
+                        if (proceed) {
+                          final forced = await cartService.forceAddPackageToCart(package);
+                          if (!context.mounted) return;
+                          CustomSnackBar.show(
+                            context,
+                            forced ? 'Added to ${cart?.number ?? "Package List"}' : (cartService.lastAddError ?? failureMessage),
+                          );
+                          return;
+                        }
+                      }
+
+                      CustomSnackBar.show(context, added ? 'Added to ${cart?.number ?? "Package List"}' : failureMessage);
                     }
                   },
             icon: Icon(isAlreadyInList ? Icons.check : Icons.playlist_add),

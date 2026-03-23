@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../services/interactive_search_service.dart';
 import '../services/cart_service.dart';
 import '../models/medical_package.dart';
+import 'cart_screen.dart';
 
 enum _ManualSelectionMode { main, addon }
 
@@ -31,6 +32,76 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   bool _initialized = false;
   List<MedicalPackage> _manualSearchPool = [];
   bool _manualSearchLoaded = false;
+  bool _standaloneSelectedInFlow = false;
+  final Set<String> _shownRuleViolationMessages = <String>{};
+
+  void _showRuleViolationWarningOnce(BuildContext context, String message) {
+    final normalized = message.trim();
+    if (normalized.isEmpty) return;
+    if (_shownRuleViolationMessages.contains(normalized)) return;
+    _shownRuleViolationMessages.add(normalized);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(normalized)),
+    );
+  }
+
+  bool _isSkipOption(SearchOption option) {
+    final id = option.id.toLowerCase();
+    final label = option.label.toLowerCase();
+    return id.contains('skip') || label.contains('skip');
+  }
+
+  Future<bool> _confirmRuleViolation(
+    BuildContext context,
+    String reason,
+  ) async {
+    final decision = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Rule Violation'),
+          content: Text('You are violating a booking rule.\n\nReason: $reason\n\nDo you want to continue anyway?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Select Something Else'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Continue Anyway'),
+            ),
+          ],
+        );
+      },
+    );
+    return decision ?? false;
+  }
+
+  bool _isManualOption(SearchOption option) {
+    final id = option.id.toLowerCase();
+    final label = option.label.toLowerCase();
+    return id.contains('manual') || label.contains('manual');
+  }
+
+  bool _isAddonStep(SearchStep step) {
+    final name = step.stepName.toLowerCase();
+    final description = step.description.toLowerCase();
+    return name.contains('add ons (if applicable)') ||
+        (name.contains('supportive') && name.contains('suggest')) ||
+        name.contains('add-on') ||
+        description.contains('add-on') ||
+        description.contains('add ons');
+  }
+
+  String _displayStepName(SearchStep step) {
+    final name = step.stepName.trim().toLowerCase();
+    if ((name.contains('supportive') && name.contains('suggest')) ||
+        name == 'supportive suggestion for:' ||
+        name == 'supportive suggestions for:') {
+      return 'Add Ons (If Applicable):';
+    }
+    return step.stepName;
+  }
 
   @override
   void initState() {
@@ -53,6 +124,13 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Error: ${_service.error}')),
       );
+    } else {
+      final message = _service.startMessage.trim();
+      if (message.toLowerCase().startsWith('did you mean:')) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+      }
     }
 
     setState(() => _initialized = true);
@@ -110,54 +188,56 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   Widget _buildStepFlow(BuildContext context, InteractiveSearchService service) {
     final step = service.currentStep!;
     final progress = (step.stepNumber) / (service.parsedTerms.length + 3).toDouble();
+    final accentColor = _isAddonStep(step)
+        ? const Color(0xFF0EA5E9)
+        : Theme.of(context).colorScheme.primary;
+    final topActions = service.currentOptions
+        .where((o) => _isSkipOption(o) || _isManualOption(o))
+        .toList();
+    final regularOptions = service.currentOptions
+        .where((o) => !_isSkipOption(o) && !_isManualOption(o))
+        .toList();
 
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Progress indicator
           if (progress > 0)
             LinearProgressIndicator(
               value: progress.clamp(0, 1),
               minHeight: 4,
+              valueColor: AlwaysStoppedAnimation<Color>(accentColor),
             ),
 
-          // Step header
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Step counter
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       'Step ${step.stepNumber}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.grey,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: accentColor,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
                       '${step.stepNumber} of ${service.parsedTerms.length + 2}',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Colors.grey,
-                      ),
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
-
-                // Step title
+                const SizedBox(height: 6),
                 Text(
-                  step.stepName,
+                  _displayStepName(step),
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 8),
-
-                // Step description
+                const SizedBox(height: 6),
                 Text(
                   step.description,
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -168,33 +248,74 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             ),
           ),
 
-          // Options list
+          if (topActions.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: topActions
+                    .map((option) => _buildQuickActionButton(context, service, option))
+                    .toList(),
+              ),
+            ),
+
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
               children: [
-                if (service.currentOptions.isEmpty)
+                if (regularOptions.isEmpty)
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(14),
                       child: Text(
-                        'No options were returned for this step. Please go back and try a different selection.',
+                        topActions.isNotEmpty
+                            ? 'Use action buttons above to continue.'
+                            : 'No options were returned for this step. Please go back and try a different selection.',
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ),
                   )
                 else
-                  for (int i = 0; i < service.currentOptions.length; i++)
+                  for (int i = 0; i < regularOptions.length; i++)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _buildOptionCard(context, service, service.currentOptions[i]),
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _buildOptionCard(context, service, regularOptions[i]),
                     ),
               ],
             ),
           ),
-
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
         ],
+      ),
+    );
+  }
+
+  Widget _buildQuickActionButton(
+    BuildContext context,
+    InteractiveSearchService service,
+    SearchOption option,
+  ) {
+    final isSkip = _isSkipOption(option);
+    final isAddonStep = service.currentStep != null && _isAddonStep(service.currentStep!);
+    final buttonLabel = isSkip && isAddonStep ? 'Skip Add On Packages' : option.label;
+    final bgColor = isSkip ? const Color(0xFFFFF4E5) : const Color(0xFFE8F1FF);
+    final borderColor = isSkip ? const Color(0xFFF59E0B) : const Color(0xFF2563EB);
+    final textColor = isSkip ? const Color(0xFFB45309) : const Color(0xFF1D4ED8);
+
+    return OutlinedButton.icon(
+      onPressed: service.isLoading ? null : () => _selectOption(context, service, option.id),
+      style: OutlinedButton.styleFrom(
+        backgroundColor: bgColor,
+        foregroundColor: textColor,
+        side: BorderSide(color: borderColor),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      ),
+      icon: Icon(isSkip ? Icons.fast_forward_rounded : Icons.edit_note_rounded, size: 18),
+      label: Text(
+        buttonLabel,
+        style: const TextStyle(fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -204,37 +325,28 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     InteractiveSearchService service,
     SearchOption option,
   ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
 
     return GestureDetector(
       onTap: service.isLoading
           ? null
           : () => _selectOption(context, service, option.id),
       child: Card(
-        elevation: 2,
+        elevation: 0.6,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        color: isDark ? Colors.grey[900] : Colors.white,
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
-              width: 1,
-            ),
-          ),
-          padding: const EdgeInsets.all(16),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Main label
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Text(
                       option.label,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -242,72 +354,48 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   ),
                   if (option.rate != null) ...[
                     const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: Colors.green.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: Colors.green, width: 0.5),
-                      ),
-                      child: Text(
-                        '₹${option.rate!.toStringAsFixed(0)}',
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Colors.green,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    Text(
+                      '₹${option.rate!.toStringAsFixed(0)}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: Colors.green,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
                 ],
               ),
-
-              const SizedBox(height: 8),
-
-              // Description
+              const SizedBox(height: 6),
               Text(
                 option.description,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Colors.grey[600],
-                  height: 1.4,
-                ),
+                style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey[700]),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-
-              // Meta information
               if (option.specialty != null || option.reasoning != null) ...[
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
                   runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (option.specialty != null)
-                      ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 220),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            option.specialty!,
-                            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                              color: Colors.blue,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          option.specialty!,
+                          style: theme.textTheme.labelSmall?.copyWith(color: Colors.blue[700]),
                         ),
                       ),
                     if (option.reasoning != null)
                       SizedBox(
-                        width: MediaQuery.of(context).size.width - 96,
+                        width: MediaQuery.of(context).size.width - 120,
                         child: Text(
                           option.reasoning!,
-                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Colors.amber,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: Colors.orange[700],
                             fontStyle: FontStyle.italic,
                           ),
                           maxLines: 2,
@@ -515,7 +603,11 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton(
-                    onPressed: () => _useSelection(context, recommendation),
+                    onPressed: () async {
+                      final proceed = await _confirmFinalAiSuggestion(context);
+                      if (!proceed) return;
+                      await _useSelection(context, recommendation);
+                    },
                     child: const Text('Use This Selection'),
                   ),
                 ),
@@ -607,6 +699,38 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     InteractiveSearchService service,
     String optionId,
   ) async {
+    SearchOption? selectedOption;
+    for (final option in service.currentOptions) {
+      if (option.id == optionId) {
+        selectedOption = option;
+        break;
+      }
+    }
+
+    final isPackageLike = optionId.startsWith('package_') || optionId.startsWith('addon_') || optionId.startsWith('implant_');
+    final isSkip = optionId.toLowerCase().contains('skip');
+    if (_standaloneSelectedInFlow && isPackageLike && !isSkip) {
+      if (mounted) {
+        _showRuleViolationWarningOnce(
+          context,
+          'Stand-alone package cannot be combined with other packages. Please skip or start over.',
+        );
+      }
+      return;
+    }
+
+    if (_shouldConfirmPackageSelection(optionId, selectedOption)) {
+      final proceed = await _confirmPackageSelectionPopup(
+        context,
+        selectedOption?.label ?? 'Selected package',
+      );
+      if (!proceed) return;
+    }
+
+    if (_isStandaloneSelection(selectedOption)) {
+      _standaloneSelectedInFlow = true;
+    }
+
     Map<String, dynamic>? manualPackagePayload;
     if (optionId.startsWith('manual_add')) {
       final manualMode = optionId.contains('addon')
@@ -640,10 +764,88 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     );
 
     if (!success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: ${service.error}')),
-      );
+      final err = (service.error ?? '').trim();
+      final lower = err.toLowerCase();
+      final isRuleViolation =
+          lower.contains('rule violation') ||
+          lower.contains('stand-alone') ||
+          lower.contains('stand alone') ||
+          lower.contains('cannot be combined') ||
+          lower.contains('cannot add') ||
+          lower.contains('only be booked');
+
+      if (isRuleViolation) {
+        _showRuleViolationWarningOnce(context, err.isEmpty ? 'Rule violation detected.' : err);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: ${service.error}')),
+        );
+      }
     }
+  }
+
+  bool _shouldConfirmPackageSelection(String optionId, SearchOption? option) {
+    final id = optionId.toLowerCase();
+    if (id.startsWith('manual_add') || id.contains('skip')) return false;
+    if (_isStandaloneSelection(option)) return false;
+    return id.startsWith('package_') || id.startsWith('addon_') || id.startsWith('implant_');
+  }
+
+  bool _isStandaloneSelection(SearchOption? option) {
+    if (option == null) return false;
+    final text = '${option.label} ${option.description} ${option.reasoning ?? ''}'.toLowerCase();
+    return text.contains('stand-alone') || text.contains('stand alone') || text.contains('standalone');
+  }
+
+  Future<bool> _confirmPackageSelectionPopup(
+    BuildContext context,
+    String label,
+  ) async {
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Confirm Selection'),
+          content: Text('You selected:\n$label\n\nDo you want to continue?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Select Something Else'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Continue'),
+            ),
+          ],
+        );
+      },
+    );
+    return result ?? false;
+  }
+
+  Future<bool> _confirmFinalAiSuggestion(BuildContext context) async {
+    final decision = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Please Verify'),
+          content: const Text(
+            'Please verify by yourself. This is an AI suggestion and may not always be accurate.\n\nDo you want to continue?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Select Something Else'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Continue'),
+            ),
+          ],
+        );
+      },
+    );
+    return decision ?? false;
   }
 
   bool _isAddonPackage(MedicalPackage pkg) {
@@ -934,17 +1136,42 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     }
 
     int addedCount = 0;
+    final failedReasons = <String>{};
     for (final pkg in packagesToSave) {
       final added = await cartService.addPackageToCart(pkg);
-      if (added) addedCount++;
+      if (added) {
+        addedCount++;
+      } else {
+        final failure = cartService.lastAddError ?? 'Unable to add one package';
+        if (cartService.lastAddWasRuleViolation) {
+          final proceed = await _confirmRuleViolation(context, failure);
+          if (!mounted) return;
+          if (proceed) {
+            final forced = await cartService.forceAddPackageToCart(pkg);
+            if (forced) {
+              addedCount++;
+            } else {
+              failedReasons.add(cartService.lastAddError ?? failure);
+            }
+            continue;
+          }
+        }
+        failedReasons.add(failure);
+      }
     }
 
     if (!mounted) return;
+    final message = addedCount == packagesToSave.length
+        ? '$addedCount package(s) saved to Package List'
+        : '$addedCount/${packagesToSave.length} package(s) saved. ${failedReasons.join(' | ')}';
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$addedCount package(s) saved to Package List')),
+      SnackBar(content: Text(message)),
     );
 
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const CartScreen()),
+      (route) => route.isFirst,
+    );
   }
 
   MedicalPackage _toMedicalPackage(Map<String, dynamic> pkg) {

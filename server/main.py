@@ -13,6 +13,7 @@ Usage:
 from __future__ import annotations
 
 import base64
+import difflib
 import gc
 import json
 import logging
@@ -68,7 +69,22 @@ _pending_sessions: dict[str, dict] = {}  # session_id → session data
 SESSION_TTL_SECONDS = 3600  # sessions older than 1h are pruned
 
 # ── Interactive search flow sessions ────────────────────────────────────
-_interactive_flows: dict[str, any] = {}  # session_id → FlowState
+_interactive_flows: dict[str, Any] = {}  # session_id → FlowState
+
+
+def _normalize_interactive_step_title(step_name: str) -> str:
+    """Force legacy supportive heading variants to the new Add-ons label."""
+    normalized = (step_name or "").strip().lower()
+    if "supportive" in normalized and "suggest" in normalized:
+        return "Add Ons (If Applicable):"
+    if normalized in {
+        "supportive suggestion for:",
+        "supportive suggestions for:",
+        "supportive suggestion",
+        "supportive suggestions",
+    }:
+        return "Add Ons (If Applicable):"
+    return step_name
 
 
 def _prune_stale_sessions() -> None:
@@ -746,6 +762,7 @@ async def stats(api_key: str = Depends(get_api_key)):
 # ── Smart Package Search ──────────────────────────────────────────────
 _packages_cache: list[dict] = []
 _robotic_cache: list[dict] = []
+_spelling_vocab_cache: set[str] = set()
 
 
 def _load_packages_cache():
@@ -804,6 +821,78 @@ def _normalize_search_text(value: str) -> str:
     text = text.replace("kidney transplant", "renal transplant")
     text = text.replace("liver tx", "liver transplant")
     return re.sub(r"\s+", " ", text).strip()
+
+
+def _build_spelling_vocab() -> set[str]:
+    """Build a cached medical vocabulary from package metadata for typo correction."""
+    global _spelling_vocab_cache
+    if _spelling_vocab_cache:
+        return _spelling_vocab_cache
+
+    _load_packages_cache()
+    vocab: set[str] = set()
+    for pkg in (_packages_cache + _robotic_cache):
+        blob = " ".join([
+            str(pkg.get("PACKAGE NAME", pkg.get("Package Name", ""))),
+            str(pkg.get("SPECIALITY", pkg.get("Speciality", ""))),
+            str(pkg.get("PACKAGE CATEGORY", pkg.get("PACKAGE TYPE", ""))),
+            str(pkg.get("Procedure Sub Category", "")),
+        ]).lower()
+        for tok in re.findall(r"[a-z]{4,}", blob):
+            vocab.add(tok)
+
+    _spelling_vocab_cache = vocab
+    return _spelling_vocab_cache
+
+
+def _correct_query_terms_spelling(raw_terms: list[str]) -> tuple[list[str], dict[str, str]]:
+    """Conservative spell correction. Only correct when confidence is high."""
+    vocab = _build_spelling_vocab()
+    if not vocab:
+        return raw_terms, {}
+
+    corrections: dict[str, str] = {}
+    corrected_terms: list[str] = []
+
+    for term in raw_terms:
+        original = (term or "").strip()
+        if not original:
+            continue
+
+        tokens = re.findall(r"[a-z0-9]+", original.lower())
+        if not tokens:
+            corrected_terms.append(original)
+            continue
+
+        corrected_tokens: list[str] = []
+        changed = False
+
+        for token in tokens:
+            if len(token) < 4 or token.isdigit() or token in vocab:
+                corrected_tokens.append(token)
+                continue
+
+            candidates = difflib.get_close_matches(
+                token, list(vocab), n=3, cutoff=0.84)
+            replacement = token
+            for cand in candidates:
+                # Guardrails: same first letter + small length delta to avoid wrong suggestions.
+                if cand and cand[0] == token[0] and abs(len(cand) - len(token)) <= 2:
+                    replacement = cand
+                    break
+
+            corrected_tokens.append(replacement)
+            if replacement != token:
+                changed = True
+
+        corrected_term = " ".join(corrected_tokens).strip()
+        if changed and corrected_term:
+            corrections[original] = corrected_term
+            corrected_terms.append(corrected_term)
+        else:
+            corrected_terms.append(original)
+
+    return corrected_terms, corrections
 
 
 def _search_packages_basic(query: str, limit: int = 50) -> list[dict]:
@@ -959,6 +1048,26 @@ def _search_packages_basic(query: str, limit: int = 50) -> list[dict]:
             if normalized_query in spec:
                 score += 30
 
+        exact_priority = 0
+        if normalized_query:
+            if normalized_query == code:
+                exact_priority = 5
+            elif normalized_query == name:
+                exact_priority = 4
+            elif f" {normalized_query} " in f" {name} ":
+                exact_priority = 3
+            elif f" {normalized_query} " in f" {spec} ":
+                exact_priority = 2
+
+        if len(filtered_terms) == 1:
+            token = filtered_terms[0]
+            if any(tok == token for tok in name_tokens):
+                exact_priority = max(exact_priority, 4)
+            elif any(tok == token for tok in code_tokens):
+                exact_priority = max(exact_priority, 4)
+            elif any(tok == token for tok in spec_tokens):
+                exact_priority = max(exact_priority, 3)
+
         total_terms = len(filtered_terms)
         if total_terms > 0:
             if term_hits_name == total_terms:
@@ -1025,10 +1134,10 @@ def _search_packages_basic(query: str, limit: int = 50) -> list[dict]:
                 score -= 10
 
         if score > 0:
-            scored.append((score, pkg))
+            scored.append((exact_priority, score, pkg))
 
-    scored.sort(key=lambda x: x[0], reverse=True)
-    return [p for _, p in scored[:limit]]
+    scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
+    return [p for _, _, p in scored[:limit]]
 
 
 def _format_packages_for_ai(packages: list[dict]) -> str:
@@ -1313,6 +1422,9 @@ async def smart_search(request: SmartSearchRequest):
     if disease_term:
         _append_unique_term(query_terms, disease_term)
 
+    query_terms, spelling_corrections = _correct_query_terms_spelling(
+        query_terms)
+
     if query_terms:
         main_search_term = query_terms[0]
         addon_search_terms = query_terms[1:]
@@ -1370,8 +1482,12 @@ async def smart_search(request: SmartSearchRequest):
             seen_codes.add(code)
 
     if not relevant_packages:
+        correction_hint = ""
+        if spelling_corrections:
+            correction_hint = " Did you mean: " + \
+                ", ".join(spelling_corrections.values()) + "?"
         return SmartSearchResponse(
-            doctor_reasoning=f"No packages found matching '{main_search_term}'. Please try different keywords or check spelling.",
+            doctor_reasoning=f"No packages found matching '{main_search_term}'. Please try different keywords or check spelling.{correction_hint}",
             raw_packages=[]
         )
 
@@ -1441,8 +1557,8 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
             raw_packages=[]  # Will populate with only selected packages
         )
 
-        main_pkg_data = None
         main_pkg_type = None
+        standalone_main_selected = False
 
         # Find main package
         main_code = ai_result.get("main_package_code")
@@ -1457,7 +1573,8 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
 
                     main_pkg_type = _identify_package_type(
                         pkg_name, pkg_rate, pkg_implant)
-                    main_pkg_data = pkg
+                    standalone_main_selected = bool(
+                        main_pkg_type.get("is_standalone"))
 
                     result.main_package = PackageResultModel(
                         package_code=main_code,
@@ -1484,6 +1601,7 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
             pkg_implant = fallback_pkg.get("IMPLANT PACKAGE", "")
             main_pkg_type = _identify_package_type(
                 pkg_name, pkg_rate, pkg_implant)
+            standalone_main_selected = bool(main_pkg_type.get("is_standalone"))
             result.main_package = PackageResultModel(
                 package_code=main_code,
                 package_name=pkg_name,
@@ -1496,9 +1614,13 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
                 medical_reason="Best clinical match from prioritized main query results",
             )
 
+        # Stand-alone package must remain exclusive in smart-search too.
+        if standalone_main_selected:
+            result.auto_implant = None
+            result.suggested_addons = []
         # Find implant (with validation if main package exists)
         implant_code = ai_result.get("implant_code")
-        if implant_code and implant_code != "null":
+        if not standalone_main_selected and implant_code and implant_code != "null":
             selected_codes.add(implant_code)
             for pkg in _packages_cache + _robotic_cache:
                 if pkg.get("PACKAGE CODE", "") == implant_code:
@@ -1531,7 +1653,7 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
                     break
 
         # Find add-ons (with validation)
-        for addon in ai_result.get("addons", [])[:5]:  # Max 5 addons
+        for addon in ([] if standalone_main_selected else ai_result.get("addons", [])[:5]):  # Max 5 addons
             addon_code = addon.get("code")
             if addon_code and main_pkg_type:
                 for pkg in _packages_cache + _robotic_cache:
@@ -1571,7 +1693,7 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
 
         # Deterministic add-on fallback: enforce user-requested add-on terms in order.
         # This ensures "main, addon1, addon2" behavior is visible in app results.
-        for addon_term in addon_search_terms:
+        for addon_term in ([] if standalone_main_selected else addon_search_terms):
             candidates = addon_candidates_by_term.get(addon_term, [])
             for pkg in candidates:
                 addon_code = pkg.get("PACKAGE CODE", "")
@@ -1616,7 +1738,7 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
                 break
 
         # Hard fallback: if transfusion was requested but still no add-on picked, force first safe visible candidate.
-        if any(_is_transfusion_term(t) for t in addon_search_terms) and not result.suggested_addons:
+        if (not standalone_main_selected) and any(_is_transfusion_term(t) for t in addon_search_terms) and not result.suggested_addons:
             for transfusion_term in addon_search_terms:
                 if not _is_transfusion_term(transfusion_term):
                     continue
@@ -1690,8 +1812,14 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
             if result.approval_likelihood not in ["REJECTED", "LOW"]:
                 result.approval_likelihood = "LOW"
             # Append validation summary to doctor reasoning
-            result.doctor_reasoning += f"\n\n⚠️ RULE VIOLATIONS DETECTED:\n" + \
+            result.doctor_reasoning += "\n\n⚠️ RULE VIOLATIONS DETECTED:\n" + \
                 "\n".join(f"• {err}" for err in validation_errors[:5])
+
+        if spelling_corrections:
+            correction_text = ", ".join(
+                f"{src} -> {dst}" for src, dst in spelling_corrections.items()
+            )
+            result.doctor_reasoning = f"Spelling suggestion applied: {correction_text}\n\n{result.doctor_reasoning}"
 
         logger.info(
             f"Smart search completed: '{main_search_term}' -> {len(selected_codes)} packages selected, {len(validation_errors)} violations")
@@ -1738,6 +1866,9 @@ async def start_interactive_search(request: InteractiveSearchStartRequest):
         query_terms.insert(0, request.procedure)
     if request.disease and request.disease not in query_terms:
         query_terms.append(request.disease)
+
+    query_terms, spelling_corrections = _correct_query_terms_spelling(
+        query_terms)
 
     if not query_terms:
         raise HTTPException(
@@ -1820,7 +1951,7 @@ async def start_interactive_search(request: InteractiveSearchStartRequest):
 
     first_step_response = SearchStepResponse(
         step_number=first_step.step_number,
-        step_name=first_step.step_name,
+        step_name=_normalize_interactive_step_title(first_step.step_name),
         description=first_step.description,
         options=[
             SearchOption(
@@ -1844,7 +1975,10 @@ async def start_interactive_search(request: InteractiveSearchStartRequest):
         query=request.query,
         parsed_terms=query_terms,
         current_step=first_step_response,
-        message=f"Starting interactive search for: {main_term}. Found {len(matching_packages)} related packages.",
+        message=(
+            (f"Did you mean: {', '.join(spelling_corrections.values())}? " if spelling_corrections else "") +
+            f"Starting interactive search for: {main_term}. Found {len(matching_packages)} related packages."
+        ),
     )
 
 
@@ -1876,7 +2010,7 @@ async def get_current_step(session_id: str):
 
     return {
         "step_number": current_step.step_number,
-        "step_name": current_step.step_name,
+        "step_name": _normalize_interactive_step_title(current_step.step_name),
         "description": current_step.description,
         "options": [
             {
@@ -1965,7 +2099,7 @@ async def submit_step_selection(session_id: str, selection: SelectionRequest):
 
     next_step_response = SearchStepResponse(
         step_number=next_step.step_number,
-        step_name=next_step.step_name,
+        step_name=_normalize_interactive_step_title(next_step.step_name),
         description=next_step.description,
         options=[
             SearchOption(

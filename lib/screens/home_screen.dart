@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import '../features/ocr/providers/ocr_provider.dart';
 import '../features/ocr/screens/ocr_home_screen.dart';
@@ -25,6 +26,7 @@ import '../widgets/mp_animated_icon.dart';
 import 'cart_screen.dart';
 import '../models/smart_search_result.dart';
 import 'interactive_search_screen.dart';
+import 'dart:io';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -33,14 +35,16 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
+class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, WidgetsBindingObserver {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   AnimationController? _pulseController;
   Animation<double>? _pulseAnimation;
   SearchMode _searchMode = SearchMode.normal;
   Timer? _debounce;
+  Timer? _internetTimer;
   Map<String, dynamic>? _updateInfo; // Store update info for banner
+  bool _hasInternet = true;
 
   Animation<double> get pulseAnim {
     if (_pulseController == null) {
@@ -58,6 +62,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     // Force-init the animation
     pulseAnim;
 
@@ -79,6 +84,39 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         feedbackService.checkAndShowFeedback(context);
       }
     });
+
+    _checkInternetStatus();
+    _internetTimer = Timer.periodic(const Duration(seconds: 6), (_) {
+      _checkInternetStatus();
+    });
+  }
+
+  Future<void> _checkInternetStatus() async {
+    bool connected = false;
+    try {
+      final result = await InternetAddress.lookup('example.com').timeout(const Duration(seconds: 3));
+      connected = result.isNotEmpty && result.first.rawAddress.isNotEmpty;
+      if (connected) {
+        final ping = await http.get(
+          Uri.parse('https://clients3.google.com/generate_204'),
+        ).timeout(const Duration(seconds: 3));
+        connected = ping.statusCode == 204 || ping.statusCode == 200;
+      }
+    } catch (_) {
+      connected = false;
+    }
+
+    if (!mounted) return;
+    if (connected != _hasInternet) {
+      setState(() => _hasInternet = connected);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkInternetStatus();
+    }
   }
 
   void _showUpdateDialog(Map<String, dynamic> updateInfo) {
@@ -123,9 +161,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _searchController.dispose();
     _scrollController.dispose();
     _debounce?.cancel();
+    _internetTimer?.cancel();
     _pulseController?.dispose();
     super.dispose();
   }
@@ -163,6 +203,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     }
 
     if (_searchMode == SearchMode.smart) {
+      await _checkInternetStatus();
+      if (!_hasInternet) {
+        if (!mounted) return;
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const _NoInternetSmartSearchScreen(),
+          ),
+        );
+        return;
+      }
+
       // Navigate to InteractiveSearchScreen for step-by-step guided flow
       if (!mounted) return;
       Navigator.push(
@@ -207,6 +259,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                    ),
                 SliverToBoxAdapter(
                   child: _buildAiUsageWarningBanner(context, theme, isDark),
+                ),
+                SliverToBoxAdapter(
+                  child: _hasInternet
+                      ? const SizedBox.shrink()
+                      : _buildInternetStatusBanner(theme, isDark),
+                ),
+                const SliverToBoxAdapter(
+                  child: SizedBox(height: 12),
                 ),
                 SliverToBoxAdapter(
                   child: Padding(
@@ -362,9 +422,21 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                             smartSearchService.result == null &&
                             !smartSearchService.isSearching &&
                             smartSearchService.error.isEmpty) {
-                           return const SliverToBoxAdapter(
-                             child: SizedBox(),
+                           return _buildSmartSearchPrompt(
+                             theme,
+                             'Smart Search is ready. Tap the search button to see results.',
                            );
+                        }
+
+                        if (_searchMode == SearchMode.smart &&
+                            dataService.currentSearchQuery.isEmpty &&
+                            smartSearchService.result == null &&
+                            !smartSearchService.isSearching &&
+                            smartSearchService.error.isEmpty) {
+                          return _buildSmartSearchPrompt(
+                            theme,
+                            'Type your condition or procedure to start Smart Search.',
+                          );
                         }
 
                         if (smartSearchService.error.isNotEmpty && _searchMode == SearchMode.smart) {
@@ -450,13 +522,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         final status = _readAiLimitStatus(data);
         final usedToday = status['usedToday'] ?? 0;
         final dailyLimit = status['limit'] ?? 20;
-        final warningThreshold = dailyLimit >= 50 ? 40 : 15;
+        final remaining = (dailyLimit - usedToday).clamp(0, 1 << 30);
 
-        if (usedToday < warningThreshold || usedToday >= dailyLimit) {
+        if (remaining > 15 || usedToday >= dailyLimit) {
           return const SizedBox.shrink();
         }
 
-        final remaining = (dailyLimit - usedToday).clamp(0, 1 << 30);
         final progress = dailyLimit <= 0 ? 0.0 : (usedToday / dailyLimit).clamp(0.0, 1.0);
 
         return Container(
@@ -541,6 +612,48 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
+  Widget _buildInternetStatusBanner(ThemeData theme, bool isDark) {
+    final bgColor = _hasInternet
+        ? Colors.green.withOpacity(isDark ? 0.20 : 0.12)
+        : Colors.orange.withOpacity(isDark ? 0.22 : 0.14);
+    final borderColor = _hasInternet ? Colors.green.shade400 : Colors.orange.shade600;
+    final textColor = _hasInternet ? Colors.green.shade700 : Colors.orange.shade800;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: borderColor.withOpacity(0.55)),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              _hasInternet ? Icons.wifi_rounded : Icons.wifi_off_rounded,
+              size: 18,
+              color: textColor,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                _hasInternet
+                    ? 'Internet connected'
+                    : 'No internet. Some app functions will not work.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: textColor,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Map<String, int> _readAiLimitStatus(Map<String, dynamic> userData) {
     final usage = (userData['aiUsage'] is Map<String, dynamic>)
         ? userData['aiUsage'] as Map<String, dynamic>
@@ -590,8 +703,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       backgroundColor: theme.scaffoldBackgroundColor,
       elevation: 0,
       pinned: true,
-      expandedHeight: 80, // Reduced height for cleaner look
-      titleSpacing: 20,
+      expandedHeight: 72,
+      titleSpacing: 16,
       title: FadeInDown(
         duration: const Duration(milliseconds: 800),
         child: Row(
@@ -613,7 +726,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 10),
             
             // 2. Text
             Expanded(
@@ -625,7 +738,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontWeight: FontWeight.w800, 
-                      fontSize: 20, 
+                      fontSize: 18, 
                       color: theme.colorScheme.onBackground,
                       letterSpacing: -0.5,
                     ),
@@ -643,7 +756,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               ),
             ),
             
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
 
 
           ],
@@ -1111,6 +1224,37 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               );
             }),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSmartSearchPrompt(ThemeData theme, String message) {
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.travel_explore_rounded, color: theme.colorScheme.primary),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  message,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1636,7 +1780,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
            }).toList();
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -1645,13 +1789,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 style: TextStyle(
                   color: theme.colorScheme.onSurface,
                   fontWeight: FontWeight.w700,
-                  fontSize: 18,
+                  fontSize: 16,
                 ),
               ),
               Icon(
                 Icons.arrow_drop_down_circle_outlined,
                 color: theme.colorScheme.primary,
-                size: 24,
+                size: 22,
               ),
             ],
           ),
@@ -2429,6 +2573,54 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           },
         );
       },
+    );
+  }
+}
+
+class _NoInternetSmartSearchScreen extends StatelessWidget {
+  const _NoInternetSmartSearchScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      backgroundColor: theme.scaffoldBackgroundColor,
+      appBar: AppBar(
+        title: const Text('No Internet'),
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.wifi_off_rounded, size: 84, color: Colors.orange.shade700),
+              const SizedBox(height: 20),
+              Text(
+                'No internet connection',
+                style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Smart Search needs internet. Please reconnect and try again.',
+                style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  label: const Text('Go Back'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
