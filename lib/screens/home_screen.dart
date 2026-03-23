@@ -440,16 +440,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                         }
 
                         if (smartSearchService.error.isNotEmpty && _searchMode == SearchMode.smart) {
-                          return SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.all(20.0),
-                              child: Text(
-                                smartSearchService.error,
-                                style: TextStyle(color: theme.colorScheme.error),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
-                          );
+                          return _buildSmartSearchErrorCard(theme, smartSearchService.error);
                         }
 
                         final showSmartSummaryCard =
@@ -1260,6 +1251,124 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     );
   }
 
+  bool _isAiLimitReachedMessage(String message) {
+    final lower = message.toLowerCase();
+    return lower.contains('ai limit reached') ||
+        lower.contains("today's ai limit reached") ||
+        lower.contains('usage limit reached') ||
+        lower.contains('quota exceeded');
+  }
+
+  Widget _buildSmartSearchErrorCard(ThemeData theme, String message) {
+    final isDark = theme.brightness == Brightness.dark;
+    final isAiLimit = _isAiLimitReachedMessage(message);
+    final match = RegExp(r'\((\d+)\s*/\s*(\d+)\)').firstMatch(message);
+    final used = int.tryParse(match?.group(1) ?? '');
+    final limit = int.tryParse(match?.group(2) ?? '');
+    final progress = (used != null && limit != null && limit > 0)
+        ? (used / limit).clamp(0.0, 1.0)
+        : 0.0;
+
+    final accent = isAiLimit ? const Color(0xFFEF4444) : theme.colorScheme.error;
+
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isAiLimit
+                  ? (isDark
+                      ? [const Color(0xFF2F1717), const Color(0xFF201111)]
+                      : [const Color(0xFFFFF3F2), const Color(0xFFFFFAF9)])
+                  : [theme.cardColor, theme.cardColor],
+            ),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: accent.withOpacity(0.45)),
+            boxShadow: [
+              BoxShadow(
+                color: accent.withOpacity(isDark ? 0.20 : 0.10),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: accent.withOpacity(0.16),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      isAiLimit ? Icons.hourglass_disabled_rounded : Icons.error_outline_rounded,
+                      color: accent,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      isAiLimit ? 'AI limit reached for today' : 'Search error',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                isAiLimit
+                    ? 'You have exhausted today\'s AI quota. Please try again tomorrow or contact Super Admin.'
+                    : message,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: isDark ? Colors.white70 : const Color(0xFF4B5563),
+                  height: 1.35,
+                ),
+              ),
+              if (isAiLimit && used != null && limit != null) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Text(
+                      'Usage',
+                      style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '$used/$limit',
+                      style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    minHeight: 7,
+                    value: progress,
+                    backgroundColor: accent.withOpacity(0.18),
+                    valueColor: AlwaysStoppedAnimation<Color>(accent),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildAIResultsCard(BuildContext context, SmartSearchService ss, ThemeData theme) {
     final result = ss.result!;
     final isDark = theme.brightness == Brightness.dark;
@@ -1508,11 +1617,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     required Color color,
     required ThemeData theme,
   }) {
-    bool isStandaloneText(String value) {
-      final text = value.toLowerCase();
-      return text.contains('stand-alone') || text.contains('stand alone') || text.contains('standalone');
-    }
-
     return InkWell(
       onTap: () {
         // Find package and navigate to detail
@@ -1537,11 +1641,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             final ds = context.read<DataService>();
             final matches = ds.allData.where((p) => p.packageCode == code).toList();
             final pkg = matches.isNotEmpty ? matches.first : null;
-            final showStandaloneTag = isStandaloneText(name) ||
-                (pkg != null &&
-                    (isStandaloneText(pkg.packageName) ||
-                        isStandaloneText(pkg.packageCategory) ||
-                        isStandaloneText(pkg.packageStratification)));
+            final packageType = _resolvePackageTypeLabel(
+              name: pkg?.packageName ?? name,
+              category: pkg?.packageCategory ?? '',
+              stratification: pkg?.packageStratification ?? '',
+            );
+            final packageTypeColor = _packageTypeColor(packageType);
 
             return Row(
               children: [
@@ -1582,21 +1687,21 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (showStandaloneTag) ...[
+                  if (packageType.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.orange.withOpacity(0.12),
+                        color: packageTypeColor.withOpacity(0.12),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.orange.withOpacity(0.35)),
+                        border: Border.all(color: packageTypeColor.withOpacity(0.35)),
                       ),
-                      child: const Text(
-                        'Stand Alone',
+                      child: Text(
+                        packageType,
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: Colors.orange,
+                          color: packageTypeColor,
                         ),
                       ),
                     ),
@@ -1620,6 +1725,38 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         ),
       ),
     );
+  }
+
+  bool _isStandaloneText(String value) {
+    final text = value.toLowerCase();
+    return text.contains('stand-alone') || text.contains('stand alone') || text.contains('standalone');
+  }
+
+  bool _isAddOnText(String value) {
+    final text = value.toLowerCase();
+    return text.contains('add-on') || text.contains('add on') || text.contains('addon') || text.contains('extended los');
+  }
+
+  String _resolvePackageTypeLabel({
+    required String name,
+    required String category,
+    required String stratification,
+  }) {
+    final combined = '$name $category $stratification';
+    if (_isStandaloneText(combined)) return 'Stand Alone';
+    if (_isAddOnText(combined)) return 'Add On';
+    return 'Regular';
+  }
+
+  Color _packageTypeColor(String label) {
+    switch (label) {
+      case 'Stand Alone':
+        return Colors.orange;
+      case 'Add On':
+        return const Color(0xFF0EA5E9);
+      default:
+        return const Color(0xFF10B981);
+    }
   }
 
   Widget _buildSearchModeSelector(ThemeData theme, DataService ds, SmartSearchService ss) {
@@ -2287,6 +2424,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     final showStandaloneTag = procedureIsStandalone || categoryIsStandalone;
                     final normalizedProcedureTag = procedureIsStandalone ? '' : procedureTag;
                     final normalizedCategoryTag = categoryIsStandalone ? '' : categoryTag;
+                    final packageType = _resolvePackageTypeLabel(
+                      name: pkg.packageName,
+                      category: pkg.packageCategory,
+                      stratification: pkg.packageStratification,
+                    );
+                    final packageTypeColor = _packageTypeColor(packageType);
 
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2321,13 +2464,30 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             }).toList(),
                           ),
                         ],
-                        if (normalizedProcedureTag.isNotEmpty || normalizedCategoryTag.isNotEmpty || showStandaloneTag || pkg.packageList == 'Robotic') ...[
+                        if (smartMode || normalizedProcedureTag.isNotEmpty || normalizedCategoryTag.isNotEmpty || showStandaloneTag || pkg.packageList == 'Robotic') ...[
                           const SizedBox(height: 8),
                           Wrap(
                             spacing: 6,
                             runSpacing: 6,
                             children: [
-                              if (showStandaloneTag)
+                              if (smartMode)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: packageTypeColor.withOpacity(0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(color: packageTypeColor.withOpacity(0.35)),
+                                  ),
+                                  child: Text(
+                                    packageType,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: packageTypeColor,
+                                    ),
+                                  ),
+                                ),
+                              if (showStandaloneTag && !(smartMode && packageType == 'Stand Alone'))
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(

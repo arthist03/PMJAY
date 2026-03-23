@@ -1410,6 +1410,42 @@ def _build_raw_package_row(pkg: dict, ai_selected: bool = False) -> dict:
     }
 
 
+def _prioritize_exact_main_term_first(packages: list[dict], main_term: str) -> list[dict]:
+    """Keep exact main-term matches at the top while preserving existing order for ties."""
+    normalized_term = _normalize_search_text(main_term or "")
+    if not normalized_term:
+        return packages
+
+    term_tokens = re.findall(r"[a-z0-9]+", normalized_term)
+    if not term_tokens:
+        return packages
+
+    padded_exact_phrase = f" {normalized_term} "
+
+    def _rank(pkg: dict) -> int:
+        name = _normalize_search_text(str(pkg.get("PACKAGE NAME", "")))
+        padded_name = f" {name} "
+        name_tokens = re.findall(r"[a-z0-9]+", name)
+
+        exact_phrase_match = padded_exact_phrase in padded_name
+        exact_token_match = len(term_tokens) == 1 and any(
+            tok == term_tokens[0] for tok in name_tokens)
+        all_tokens_match = all(tok in name_tokens for tok in term_tokens)
+        partial_token_match = any(tok in name_tokens for tok in term_tokens)
+
+        if exact_phrase_match or exact_token_match:
+            return 0
+        if all_tokens_match:
+            return 1
+        if partial_token_match:
+            return 2
+        if normalized_term in name:
+            return 3
+        return 4
+
+    return sorted(packages, key=_rank)
+
+
 @app.post("/smart-search", response_model=SmartSearchResponse)
 async def smart_search(request: SmartSearchRequest):
     """AI-powered smart package search with doctor reasoning."""
@@ -1463,6 +1499,8 @@ async def smart_search(request: SmartSearchRequest):
     # Search for main packages with higher limit and preserve ordering.
     relevant_packages = _search_packages_basic(
         main_search_term, limit=effective_limit)
+    relevant_packages = _prioritize_exact_main_term_first(
+        relevant_packages, main_search_term)
 
     # Also search add-on packages per add-on term.
     addon_packages = []

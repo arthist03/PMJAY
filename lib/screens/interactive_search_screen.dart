@@ -33,6 +33,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   List<MedicalPackage> _manualSearchPool = [];
   bool _manualSearchLoaded = false;
   bool _standaloneSelectedInFlow = false;
+  bool _aiLimitDialogVisible = false;
   final Set<String> _shownRuleViolationMessages = <String>{};
 
   void _showRuleViolationWarningOnce(BuildContext context, String message) {
@@ -43,6 +44,125 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(normalized)),
     );
+  }
+
+  bool _isAiLimitReachedMessage(String message) {
+    final lower = message.toLowerCase();
+    return lower.contains('ai limit reached') ||
+        lower.contains("today's ai limit reached") ||
+        lower.contains('usage limit reached') ||
+        lower.contains('quota exceeded');
+  }
+
+  Future<void> _showAiLimitReachedDialog(BuildContext context, String message) async {
+    if (_aiLimitDialogVisible) return;
+    _aiLimitDialogVisible = true;
+    final match = RegExp(r'\((\d+)\s*/\s*(\d+)\)').firstMatch(message);
+    final used = int.tryParse(match?.group(1) ?? '');
+    final limit = int.tryParse(match?.group(2) ?? '');
+    final progress = (used != null && limit != null && limit > 0)
+        ? (used / limit).clamp(0.0, 1.0)
+        : 1.0;
+
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        return Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 22),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [const Color(0xFF2E1B1B), const Color(0xFF1E1111)]
+                    : [const Color(0xFFFFF3F0), const Color(0xFFFFFBF9)],
+              ),
+              border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.40)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEF4444).withOpacity(0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.hourglass_top_rounded, color: Color(0xFFEF4444)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Daily AI Limit Reached',
+                        style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'You have used all AI requests for today. Please try again tomorrow or contact Super Admin for limit support.',
+                  style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                    height: 1.35,
+                    color: isDark ? Colors.white70 : const Color(0xFF4B5563),
+                  ),
+                ),
+                if (used != null && limit != null) ...[
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Text(
+                        'Usage',
+                        style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '$used/$limit',
+                        style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w800),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(7),
+                    child: LinearProgressIndicator(
+                      minHeight: 7,
+                      value: progress,
+                      backgroundColor: const Color(0xFFEF4444).withOpacity(0.15),
+                      valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFEF4444)),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFEF4444),
+                      foregroundColor: Colors.white,
+                    ),
+                    child: const Text('Understood'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    _aiLimitDialogVisible = false;
   }
 
   bool _isSkipOption(SearchOption option) {
@@ -121,9 +241,14 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     );
 
     if (!success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: ${_service.error}')),
-      );
+      final err = (_service.error ?? '').trim();
+      if (_isAiLimitReachedMessage(err)) {
+        await _showAiLimitReachedDialog(context, err);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: ${_service.error}')),
+        );
+      }
     } else {
       final message = _service.startMessage.trim();
       if (message.toLowerCase().startsWith('did you mean:')) {
@@ -163,11 +288,15 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             }
 
             if (service.currentStep == null) {
+              final errorMessage = (service.error ?? 'Unknown error').trim();
+              if (_isAiLimitReachedMessage(errorMessage)) {
+                return _buildAiLimitReachedState(context, errorMessage);
+              }
               return Center(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text('Error: ${service.error ?? 'Unknown error'}'),
+                    Text('Error: $errorMessage'),
                     const SizedBox(height: 16),
                     ElevatedButton(
                       onPressed: () => Navigator.pop(context),
@@ -180,6 +309,97 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
             return _buildStepFlow(context, service);
           },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAiLimitReachedState(BuildContext context, String message) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final match = RegExp(r'\((\d+)\s*/\s*(\d+)\)').firstMatch(message);
+    final used = int.tryParse(match?.group(1) ?? '');
+    final limit = int.tryParse(match?.group(2) ?? '');
+    final progress = (used != null && limit != null && limit > 0)
+        ? (used / limit).clamp(0.0, 1.0)
+        : 1.0;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? [const Color(0xFF2E1B1B), const Color(0xFF1A1010)]
+                  : [const Color(0xFFFFF4F3), const Color(0xFFFFFBFA)],
+            ),
+            border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.45)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEF4444).withOpacity(0.16),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(Icons.lock_clock_rounded, color: Color(0xFFEF4444)),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'AI limit reached for today',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Smart package selection is paused until your daily quota resets.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: isDark ? Colors.white70 : const Color(0xFF4B5563),
+                  height: 1.35,
+                ),
+              ),
+              if (used != null && limit != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  'Usage: $used/$limit',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    minHeight: 7,
+                    value: progress,
+                    backgroundColor: const Color(0xFFEF4444).withOpacity(0.16),
+                    valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFEF4444)),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    label: const Text('Go Back'),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -417,6 +637,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     FinalPackageRecommendation recommendation,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final appliedRules = _deriveAppliedRules(recommendation);
 
     return SingleChildScrollView(
       child: Column(
@@ -505,6 +726,52 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 ],
               ),
             ),
+          ],
+
+          if (appliedRules.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Container(
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.green, width: 1.6),
+                  borderRadius: BorderRadius.circular(8),
+                  color: Colors.green.withOpacity(0.06),
+                ),
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.rule_rounded, color: Colors.green[700], size: 20),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Applied Rules',
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            color: Colors.green[800],
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    for (final rule in appliedRules)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          '• $rule',
+                          style: TextStyle(
+                            color: Colors.green[800],
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
           ],
 
           // Violations
@@ -635,6 +902,42 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       packageRate = num.tryParse(rawRate.replaceAll(',', '').trim()) ?? 0;
     }
 
+    String clean(String value) {
+      return value.replaceAll(RegExp(r'\s+'), ' ').replaceAll('•', '').trim();
+    }
+
+    final packageNameRaw = (package['name'] ?? package['PACKAGE NAME'] ?? package['Package Name'] ?? package['code'] ?? 'Unknown').toString();
+    final rawLines = packageNameRaw
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final lines = rawLines
+        .expand((line) => line.split('|'))
+        .map(clean)
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final title = lines.isNotEmpty ? lines.first : packageNameRaw;
+
+    final bracketLine = rawLines.firstWhere(
+      (line) => line.startsWith('[') && line.endsWith(']'),
+      orElse: () => '',
+    );
+    final procedureTag = bracketLine.isNotEmpty
+        ? bracketLine.replaceAll(RegExp(r'^\[|\]$'), '')
+        : (package['stratification'] ?? package['PACKAGE STRATIFICATION'] ?? '').toString();
+    final categoryTag = (package['category'] ?? package['PACKAGE CATEGORY'] ?? package['PACKAGE TYPE'] ?? '').toString();
+    final packageType = _resolvePackageTypeLabel(
+      name: packageNameRaw,
+      category: categoryTag,
+      stratification: procedureTag,
+    );
+    final packageTypeColor = _packageTypeColor(packageType);
+
+    final showStandaloneTag = packageType == 'Stand Alone';
+    final normalizedProcedureTag = _isStandaloneText(procedureTag) ? '' : procedureTag;
+    final normalizedCategoryTag = _isStandaloneText(categoryTag) ? '' : categoryTag;
+
     return Card(
       elevation: 1,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -672,13 +975,87 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              package['name'] ?? package['code'] ?? 'Unknown',
+              title,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
+            if (packageType.isNotEmpty || normalizedProcedureTag.isNotEmpty || normalizedCategoryTag.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: packageTypeColor.withOpacity(0.12),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: packageTypeColor.withOpacity(0.35)),
+                    ),
+                    child: Text(
+                      packageType,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: packageTypeColor,
+                      ),
+                    ),
+                  ),
+                  if (showStandaloneTag && packageType != 'Stand Alone')
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: Colors.orange.withOpacity(0.35)),
+                      ),
+                      child: const Text(
+                        'Stand Alone',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.orange,
+                        ),
+                      ),
+                    ),
+                  if (normalizedProcedureTag.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: accentColor.withOpacity(0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        normalizedProcedureTag,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: accentColor,
+                        ),
+                      ),
+                    ),
+                  if (normalizedCategoryTag.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.withOpacity(0.14),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        normalizedCategoryTag,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.grey[800],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
             if (package['specialty'] != null) ...[
               const SizedBox(height: 6),
               Text(
@@ -692,6 +1069,79 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         ),
       ),
     );
+  }
+
+  bool _isStandaloneText(String value) {
+    final text = value.toLowerCase();
+    return text.contains('stand-alone') || text.contains('stand alone') || text.contains('standalone');
+  }
+
+  bool _isAddOnText(String value) {
+    final text = value.toLowerCase();
+    return text.contains('add-on') || text.contains('add on') || text.contains('addon') || text.contains('extended los');
+  }
+
+  String _resolvePackageTypeLabel({
+    required String name,
+    required String category,
+    required String stratification,
+  }) {
+    final combined = '$name $category $stratification';
+    if (_isStandaloneText(combined)) return 'Stand Alone';
+    if (_isAddOnText(combined)) return 'Add On';
+    return 'Regular';
+  }
+
+  Color _packageTypeColor(String label) {
+    switch (label) {
+      case 'Stand Alone':
+        return Colors.orange;
+      case 'Add On':
+        return const Color(0xFF0EA5E9);
+      default:
+        return const Color(0xFF10B981);
+    }
+  }
+
+  bool _isStandaloneRuleTarget(Map<String, dynamic>? pkg) {
+    if (pkg == null) return false;
+    final text = '${pkg['name'] ?? ''} ${pkg['category'] ?? ''} ${pkg['stratification'] ?? ''}'.toLowerCase();
+    return text.contains('stand-alone') || text.contains('stand alone') || text.contains('standalone');
+  }
+
+  bool _isExtendedLosPackage(Map<String, dynamic> pkg) {
+    final text = '${pkg['name'] ?? ''} ${pkg['category'] ?? ''}'.toLowerCase();
+    return text.contains('extended los') || text.contains('extended length of stay') || text.contains('length of stay');
+  }
+
+  List<String> _deriveAppliedRules(FinalPackageRecommendation recommendation) {
+    final rules = <String>[];
+
+    if (_isStandaloneRuleTarget(recommendation.mainPackage)) {
+      rules.add('Rule 2: Stand-alone package is exclusive; add-ons and implants are bypassed.');
+    }
+
+    if (recommendation.implantPackage != null && !_isStandaloneRuleTarget(recommendation.mainPackage)) {
+      rules.add('Rule 4: Implant package mapped with selected procedure.');
+    }
+
+    if (recommendation.addonPackages.isNotEmpty) {
+      final hasExtendedLos = recommendation.addonPackages.any(_isExtendedLosPackage);
+      final hasRegularAddon = recommendation.addonPackages.any((p) => !_isExtendedLosPackage(p));
+      if (hasRegularAddon) {
+        rules.add('Rule 3: Compatible add-on package(s) included with main package.');
+      }
+      if (hasExtendedLos) {
+        rules.add('Rule 5: Extended LOS package allowed with surgery package.');
+      }
+    }
+
+    if (recommendation.blockedRules.isEmpty) {
+      rules.add('Rule validation passed: no booking-rule violations found.');
+    }
+
+    final seen = <String>{};
+    return rules.where((r) => seen.add(r)).toList();
   }
 
   Future<void> _selectOption(
@@ -717,14 +1167,6 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         );
       }
       return;
-    }
-
-    if (_shouldConfirmPackageSelection(optionId, selectedOption)) {
-      final proceed = await _confirmPackageSelectionPopup(
-        context,
-        selectedOption?.label ?? 'Selected package',
-      );
-      if (!proceed) return;
     }
 
     if (_isStandaloneSelection(selectedOption)) {
@@ -763,9 +1205,17 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       manualPackage: manualPackagePayload,
     );
 
+    if (success && _isStandaloneSelection(selectedOption)) {
+      await _fastForwardStandaloneSelection(service);
+    }
+
     if (!success && mounted) {
       final err = (service.error ?? '').trim();
       final lower = err.toLowerCase();
+      if (_isAiLimitReachedMessage(err)) {
+        await _showAiLimitReachedDialog(context, err);
+        return;
+      }
       final isRuleViolation =
           lower.contains('rule violation') ||
           lower.contains('stand-alone') ||
@@ -784,43 +1234,45 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     }
   }
 
-  bool _shouldConfirmPackageSelection(String optionId, SearchOption? option) {
-    final id = optionId.toLowerCase();
-    if (id.startsWith('manual_add') || id.contains('skip')) return false;
-    if (_isStandaloneSelection(option)) return false;
-    return id.startsWith('package_') || id.startsWith('addon_') || id.startsWith('implant_');
+  Future<void> _fastForwardStandaloneSelection(InteractiveSearchService service) async {
+    // Backend should already complete the flow for stand-alone main selection.
+    // This fallback ensures UI bypasses any accidental intermediate optional pages.
+    const maxHops = 6;
+    for (int i = 0; i < maxHops; i++) {
+      if (service.finalRecommendation != null) return;
+
+      final step = service.currentStep;
+      if (step == null) {
+        await service.getCurrentStep();
+        if (service.finalRecommendation != null) return;
+      }
+
+      final current = service.currentStep;
+      if (current == null) return;
+
+      final skip = current.options.firstWhere(
+        (o) => _isSkipOption(o),
+        orElse: () => SearchOption(
+          id: '',
+          label: '',
+          description: '',
+        ),
+      );
+
+      if (skip.id.isEmpty) {
+        await service.getCurrentStep();
+        return;
+      }
+
+      final moved = await service.submitSelection(skip.id);
+      if (!moved) return;
+    }
   }
 
   bool _isStandaloneSelection(SearchOption? option) {
     if (option == null) return false;
     final text = '${option.label} ${option.description} ${option.reasoning ?? ''}'.toLowerCase();
     return text.contains('stand-alone') || text.contains('stand alone') || text.contains('standalone');
-  }
-
-  Future<bool> _confirmPackageSelectionPopup(
-    BuildContext context,
-    String label,
-  ) async {
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Confirm Selection'),
-          content: Text('You selected:\n$label\n\nDo you want to continue?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Select Something Else'),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Continue'),
-            ),
-          ],
-        );
-      },
-    );
-    return result ?? false;
   }
 
   Future<bool> _confirmFinalAiSuggestion(BuildContext context) async {
