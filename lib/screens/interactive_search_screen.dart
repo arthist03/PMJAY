@@ -33,6 +33,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   List<MedicalPackage> _manualSearchPool = [];
   bool _manualSearchLoaded = false;
   bool _standaloneSelectedInFlow = false;
+  bool _primarySelectedInFlow = false;
   bool _aiLimitDialogVisible = false;
   final Set<String> _shownRuleViolationMessages = <String>{};
 
@@ -165,6 +166,103 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     _aiLimitDialogVisible = false;
   }
 
+  Future<void> _showPrimaryPackageRequiredDialog(BuildContext context) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+        return Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 22),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(20),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [const Color(0xFF1B2533), const Color(0xFF111826)]
+                    : [const Color(0xFFF2F8FF), const Color(0xFFFFFFFF)],
+              ),
+              border: Border.all(color: const Color(0xFF2563EB).withOpacity(0.32)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2563EB).withOpacity(0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.rule_folder_outlined, color: Color(0xFF2563EB)),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Primary Package Required',
+                        style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Add-on packages cannot be selected first. Please select a primary package first, then select add-ons.',
+                  style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                    height: 1.35,
+                    color: isDark ? Colors.white70 : const Color(0xFF475569),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2563EB).withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    'Flow rule: Primary package -> Add-on package(s)',
+                    style: Theme.of(dialogContext).textTheme.labelMedium?.copyWith(
+                      color: const Color(0xFF1D4ED8),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.of(dialogContext).pop();
+                      if (mounted) {
+                        Navigator.of(context).pop();
+                      }
+                    },
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF2563EB),
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.check_circle_outline_rounded),
+                    label: const Text('Select Primary Package'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   bool _isSkipOption(SearchOption option) {
     final id = option.id.toLowerCase();
     final label = option.label.toLowerCase();
@@ -233,6 +331,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   }
 
   Future<void> _startSearch() async {
+    _primarySelectedInFlow = false;
+    _standaloneSelectedInFlow = false;
     final success = await _service.startSearch(
       query: widget.initialQuery,
       procedure: widget.procedure,
@@ -546,6 +646,12 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     SearchOption option,
   ) {
     final theme = Theme.of(context);
+    final packageType = _resolvePackageTypeLabel(
+      name: option.label,
+      category: option.description,
+      stratification: option.reasoning ?? '',
+    );
+    final packageTypeColor = _packageTypeColor(packageType);
 
     return GestureDetector(
       onTap: service.isLoading
@@ -590,6 +696,22 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey[700]),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: packageTypeColor.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: packageTypeColor.withOpacity(0.35)),
+                ),
+                child: Text(
+                  packageType,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: packageTypeColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
               if (option.specialty != null || option.reasoning != null) ...[
                 const SizedBox(height: 8),
@@ -1173,11 +1295,28 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       _standaloneSelectedInFlow = true;
     }
 
+    final optionType = selectedOption == null
+        ? ''
+        : _resolvePackageTypeLabel(
+            name: selectedOption.label,
+            category: selectedOption.description,
+            stratification: selectedOption.reasoning ?? '',
+          );
+    final isAddOnOption = optionType == 'Add On' || optionId.startsWith('addon_');
+    if (isAddOnOption && !_primarySelectedInFlow) {
+      await _showPrimaryPackageRequiredDialog(context);
+      return;
+    }
+
     Map<String, dynamic>? manualPackagePayload;
     if (optionId.startsWith('manual_add')) {
       final manualMode = optionId.contains('addon')
           ? _ManualSelectionMode.addon
           : _ManualSelectionMode.main;
+      if (manualMode == _ManualSelectionMode.addon && !_primarySelectedInFlow) {
+        await _showPrimaryPackageRequiredDialog(context);
+        return;
+      }
       final selected = await _pickPackageManually(context, mode: manualMode);
       if (selected == null) {
         return;
@@ -1198,6 +1337,16 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         'rate': selected.rate,
         'specialty': selected.speciality,
       };
+
+      final manualType = _resolvePackageTypeLabel(
+        name: selected.packageName,
+        category: selected.packageCategory,
+        stratification: selected.packageStratification,
+      );
+      if (manualType == 'Add On' && !_primarySelectedInFlow) {
+        await _showPrimaryPackageRequiredDialog(context);
+        return;
+      }
     }
 
     final success = await service.submitSelection(
@@ -1207,6 +1356,20 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
     if (success && _isStandaloneSelection(selectedOption)) {
       await _fastForwardStandaloneSelection(service);
+    }
+
+    if (success) {
+      final selectedType = selectedOption == null
+          ? ''
+          : _resolvePackageTypeLabel(
+              name: selectedOption.label,
+              category: selectedOption.description,
+              stratification: selectedOption.reasoning ?? '',
+            );
+      final pickedPrimary = selectedType == 'Regular' || selectedType == 'Stand Alone' || optionId.startsWith('package_');
+      if (pickedPrimary) {
+        _primarySelectedInFlow = true;
+      }
     }
 
     if (!success && mounted) {
