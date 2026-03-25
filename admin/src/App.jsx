@@ -8,6 +8,7 @@ const Login = lazy(() => import('./pages/Login'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Users = lazy(() => import('./pages/Users'));
 const AIUsage = lazy(() => import('./pages/AIUsage'));
+const Activity = lazy(() => import('./pages/Activity'));
 const Feedback = lazy(() => import('./pages/Feedback'));
 const Settings = lazy(() => import('./pages/Settings'));
 const AppUpdates = lazy(() => import('./pages/AppUpdates'));
@@ -41,6 +42,12 @@ function App() {
             <Route path="/ai-usage" element={
               <ProtectedRoute>
                 <AIUsage />
+              </ProtectedRoute>
+            } />
+
+            <Route path="/activity" element={
+              <ProtectedRoute>
+                <Activity />
               </ProtectedRoute>
             } />
 

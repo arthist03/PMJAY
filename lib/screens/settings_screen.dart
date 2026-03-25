@@ -12,6 +12,7 @@ import '../services/update_service.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../providers/theme_provider.dart';
 import '../services/ai_usage_tracker_service.dart';
+import '../services/funnel_analytics_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -22,9 +23,14 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   int _usageRangeDays = 1;
+  bool _tracked = false;
 
   @override
   Widget build(BuildContext context) {
+    if (!_tracked) {
+      _tracked = true;
+      FunnelAnalyticsService.trackScreenView('settings');
+    }
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     

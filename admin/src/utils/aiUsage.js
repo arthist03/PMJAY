@@ -83,12 +83,18 @@ export const getAiUsedForDate = (user, dateKey = getTodayKey()) => {
 };
 
 export const getAiTotalTokensUsed = (user) => {
-  const aggregate = asSafeNumber(
-    getPathValue(user, "aiUsage.totalTokens"),
-    user?.aiTokensTotal,
-  );
-  if (aggregate > 0) {
-    return aggregate;
+  const raw = getPathValue(user, "aiUsage.totalTokens") ?? user?.aiTokensTotal;
+  const aggregate = asSafeNumber(raw);
+
+  // Prefer the aggregate counter when the field actually exists in Firestore.
+  if (raw !== undefined && raw !== null && aggregate >= 0) {
+    // Cross‑check with daily sum – return the larger to avoid under‑reporting.
+    const keys = getAvailableDayKeys(user);
+    const dailySum = keys.reduce(
+      (acc, key) => acc + getDailyMetric(user, key, "tokens"),
+      0,
+    );
+    return Math.max(aggregate, dailySum);
   }
 
   const keys = getAvailableDayKeys(user);
@@ -99,12 +105,16 @@ export const getAiTotalTokensUsed = (user) => {
 };
 
 export const getAiTotalRequestsUsed = (user) => {
-  const aggregate = asSafeNumber(
-    getPathValue(user, "aiUsage.totalRequests"),
-    user?.aiRequestCount,
-  );
-  if (aggregate > 0) {
-    return aggregate;
+  const raw = getPathValue(user, "aiUsage.totalRequests") ?? user?.aiRequestCount;
+  const aggregate = asSafeNumber(raw);
+
+  if (raw !== undefined && raw !== null && aggregate >= 0) {
+    const keys = getAvailableDayKeys(user);
+    const dailySum = keys.reduce(
+      (acc, key) => acc + getDailyMetric(user, key, "requests"),
+      0,
+    );
+    return Math.max(aggregate, dailySum);
   }
 
   const keys = getAvailableDayKeys(user);

@@ -191,7 +191,10 @@ class AiUsageTrackerService {
   }) async {
     try {
       final currentUser = _auth.currentUser;
-      if (currentUser == null) return;
+      if (currentUser == null) {
+        debugPrint('AI usage tracking skipped: no authenticated user');
+        return;
+      }
 
       final safePrompt = promptTokens < 0 ? 0 : promptTokens;
       final safeCompletion = completionTokens < 0 ? 0 : completionTokens;
@@ -201,34 +204,38 @@ class AiUsageTrackerService {
       final hourKey = getUsageHourKey();
       final userRef = _firestore.collection('users').doc(currentUser.uid);
 
-      final updatePayload = <Object, dynamic>{
+      // Use dot-notation string keys for maximum Firestore SDK compatibility.
+      final updatePayload = <String, dynamic>{
         // Daily bucket - used for daily limits
-        FieldPath(['aiUsage', 'daily', dayKey, 'requests']): FieldValue.increment(1),
-        FieldPath(['aiUsage', 'daily', dayKey, 'tokens']): FieldValue.increment(totalTokens),
-        FieldPath(['aiUsage', 'daily', dayKey, 'completionTokens']): FieldValue.increment(safeCompletion),
-        FieldPath(['aiUsage', 'daily', dayKey, 'smartSearchRequests']): FieldValue.increment(smartSearchRequests),
-        FieldPath(['aiUsage', 'daily', dayKey, 'ocrRequests']): FieldValue.increment(ocrRequests),
+        'aiUsage.daily.$dayKey.requests': FieldValue.increment(1),
+        'aiUsage.daily.$dayKey.tokens': FieldValue.increment(totalTokens),
+        'aiUsage.daily.$dayKey.completionTokens': FieldValue.increment(safeCompletion),
+        'aiUsage.daily.$dayKey.smartSearchRequests': FieldValue.increment(smartSearchRequests),
+        'aiUsage.daily.$dayKey.ocrRequests': FieldValue.increment(ocrRequests),
         // Hourly bucket
-        FieldPath(['aiUsage', 'hourly', dayKey, hourKey, 'requests']): FieldValue.increment(1),
-        FieldPath(['aiUsage', 'hourly', dayKey, hourKey, 'tokens']): FieldValue.increment(totalTokens),
+        'aiUsage.hourly.$dayKey.$hourKey.requests': FieldValue.increment(1),
+        'aiUsage.hourly.$dayKey.$hourKey.tokens': FieldValue.increment(totalTokens),
         // Totals
-        FieldPath(['aiUsage', 'totalRequests']): FieldValue.increment(1),
-        FieldPath(['aiUsage', 'totalTokens']): FieldValue.increment(totalTokens),
-        FieldPath(['aiUsage', 'promptTokens']): FieldValue.increment(safePrompt),
-        FieldPath(['aiUsage', 'completionTokens']): FieldValue.increment(safeCompletion),
-        FieldPath(['aiUsage', 'smartSearchRequests']): FieldValue.increment(smartSearchRequests),
-        FieldPath(['aiUsage', 'ocrRequests']): FieldValue.increment(ocrRequests),
-        FieldPath(['aiUsage', 'lastUsedAt']): FieldValue.serverTimestamp(),
+        'aiUsage.totalRequests': FieldValue.increment(1),
+        'aiUsage.totalTokens': FieldValue.increment(totalTokens),
+        'aiUsage.promptTokens': FieldValue.increment(safePrompt),
+        'aiUsage.completionTokens': FieldValue.increment(safeCompletion),
+        'aiUsage.smartSearchRequests': FieldValue.increment(smartSearchRequests),
+        'aiUsage.ocrRequests': FieldValue.increment(ocrRequests),
+        'aiUsage.lastUsedAt': FieldValue.serverTimestamp(),
       };
 
       try {
         await userRef.update(updatePayload);
-      } catch (_) {
+        debugPrint('✅ AI usage recorded for $dayKey');
+      } catch (e) {
+        debugPrint('AI usage update failed (will retry with set+merge): $e');
         await userRef.set(<String, dynamic>{'aiUsage': <String, dynamic>{}}, SetOptions(merge: true));
         await userRef.update(updatePayload);
+        debugPrint('✅ AI usage recorded on retry for $dayKey');
       }
     } catch (e) {
-      debugPrint('AI usage tracking failed: $e');
+      debugPrint('❌ AI usage tracking failed: $e');
     }
   }
 }

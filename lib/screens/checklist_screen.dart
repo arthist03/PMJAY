@@ -74,7 +74,7 @@ class ChecklistScreen extends StatelessWidget {
   List<String> _getDocLines(String rawDoc) {
     return rawDoc
         .split('\n')
-        .map((l) => l.replaceFirst(RegExp(r'^[•\-\*]\s*'), '').trim())
+        .map((l) => l.replaceFirst(RegExp(r'^[â€¢\-\*]\s*'), '').trim())
         .where((l) => l.isNotEmpty)
         .toList();
   }
@@ -233,7 +233,7 @@ class ChecklistScreen extends StatelessWidget {
                                ),
                                const SizedBox(height: 2),
                                Text(
-                                 '${allPackages.length} selected • Comprehensive Checklist',
+                                 '${allPackages.length} selected â€¢ Comprehensive Checklist',
                                  style: TextStyle(fontSize: 12, color: theme.hintColor),
                                ),
                              ],
@@ -299,7 +299,7 @@ class ChecklistScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Package header — always visible
+                          // Package header â€” always visible
                           Container(
                             width: double.infinity,
                             padding: const EdgeInsets.all(16),
@@ -362,10 +362,10 @@ class ChecklistScreen extends StatelessWidget {
                                       const SizedBox(height: 2),
                                       Text(
                                         pkgComplete
-                                            ? '${pkg.packageCode} • ✅ All done'
+                                            ? '${pkg.packageCode} â€¢ âœ… All done'
                                             : isLocked
-                                                ? '${pkg.packageCode} • 🔒 Complete previous first'
-                                                : '${pkg.packageCode} • $pkgChecked/$pkgTotal docs',
+                                                ? '${pkg.packageCode} â€¢ ðŸ”’ Complete previous first'
+                                                : '${pkg.packageCode} â€¢ $pkgChecked/$pkgTotal docs',
                                         style: TextStyle(
                                           fontSize: 11,
                                           color: pkgComplete ? Colors.green.shade600 : theme.hintColor,
@@ -405,7 +405,7 @@ class ChecklistScreen extends StatelessWidget {
                             ),
                           ),
 
-                          // Docs — always show so user can see what is needed
+                          // Docs â€” always show so user can see what is needed
                           Padding(
                             padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
                             child: Column(
@@ -751,24 +751,30 @@ class ChecklistScreen extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: Container(
-            width: 320,
+            width: 340,
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1a2332) : Colors.white,
               borderRadius: BorderRadius.circular(32),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF00C853).withOpacity(0.25),
-                  blurRadius: 50,
-                  spreadRadius: 8,
+                  color: const Color(0xFF00C853).withOpacity(0.3),
+                  blurRadius: 60,
+                  spreadRadius: 10,
+                ),
+                BoxShadow(
+                  color: const Color(0xFF00E676).withOpacity(0.15),
+                  blurRadius: 100,
+                  spreadRadius: 20,
                 ),
               ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                // Top gradient banner with trophy
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 32),
+                  padding: const EdgeInsets.symmetric(vertical: 36),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       colors: [Color(0xFF00C853), Color(0xFF00E676), Color(0xFF69F0AE)],
@@ -784,71 +790,99 @@ class ChecklistScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: Column(
+                  child: Stack(
+                    alignment: Alignment.center,
                     children: [
-                      ZoomIn(
-                        duration: const Duration(milliseconds: 600),
-                        child: Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.2),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white.withOpacity(0.4), width: 3),
+                      // Decorative dots
+                      Positioned(top: 8, left: 20, child: Container(width: 8, height: 8, decoration: BoxDecoration(color: Colors.white38, shape: BoxShape.circle))),
+                      Positioned(top: 25, right: 30, child: Container(width: 6, height: 6, decoration: BoxDecoration(color: Colors.white30, shape: BoxShape.circle))),
+                      Positioned(bottom: 15, left: 40, child: Container(width: 10, height: 10, decoration: BoxDecoration(color: Colors.white24, shape: BoxShape.circle))),
+                      Positioned(bottom: 10, right: 25, child: Container(width: 7, height: 7, decoration: BoxDecoration(color: Colors.white24, shape: BoxShape.circle))),
+                      Positioned(top: 50, left: 15, child: Container(width: 5, height: 5, decoration: BoxDecoration(color: Colors.white24, shape: BoxShape.circle))),
+                      Positioned(top: 15, right: 60, child: Container(width: 9, height: 9, decoration: BoxDecoration(color: Colors.white30, shape: BoxShape.circle))),
+                      Column(
+                        children: [
+                          ZoomIn(
+                            duration: const Duration(milliseconds: 600),
+                            child: Container(
+                              width: 96,
+                              height: 96,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.2),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: Colors.white.withOpacity(0.5), width: 3),
+                                boxShadow: [
+                                  BoxShadow(color: Colors.white.withOpacity(0.3), blurRadius: 20, spreadRadius: 2),
+                                ],
+                              ),
+                              child: const Center(child: Text('\u{1F3C6}', style: TextStyle(fontSize: 48))),
+                            ),
                           ),
-                          child: const Center(
-                            child: Text('🏆', style: TextStyle(fontSize: 40)),
+                          const SizedBox(height: 16),
+                          FadeInUp(
+                            delay: const Duration(milliseconds: 200),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withOpacity(0.2),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: const Text(
+                                '\u2728  ALL PACKAGES VERIFIED  \u2728',
+                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.5, color: Colors.white),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      FadeInUp(
-                        delay: const Duration(milliseconds: 200),
-                        child: const Text(
-                          'ALL PACKAGES VERIFIED',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 2,
-                            color: Colors.white,
-                          ),
-                        ),
+                        ],
                       ),
                     ],
                   ),
                 ),
 
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
+                  padding: const EdgeInsets.fromLTRB(28, 28, 28, 8),
                   child: Column(
                     children: [
                       FadeInUp(
                         delay: const Duration(milliseconds: 300),
                         child: Text(
-                          'You Have All You Need! 🎉',
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: theme.colorScheme.onSurface,
-                          ),
+                          'You Have All You Need! \u{1F389}',
+                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: theme.colorScheme.onSurface),
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
                       FadeInUp(
                         delay: const Duration(milliseconds: 400),
                         child: Text(
-                          'All documents for every package\nhave been verified!',
+                          'Every document for every package\nhas been verified successfully!',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            height: 1.5,
-                            color: theme.hintColor,
+                          style: TextStyle(fontSize: 14, height: 1.6, color: theme.hintColor),
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      FadeInUp(
+                        delay: const Duration(milliseconds: 500),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF00C853).withOpacity(0.06),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFF00C853).withOpacity(0.15)),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.verified, color: const Color(0xFF00C853), size: 18),
+                              const SizedBox(width: 8),
+                              Text(
+                                'Pre-Auth & Claim docs ready',
+                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF00C853).withOpacity(0.9)),
+                              ),
+                            ],
                           ),
                         ),
                       ),
-
                       const SizedBox(height: 24),
-
                       FadeInUp(
                         delay: const Duration(milliseconds: 600),
                         child: SizedBox(
@@ -859,8 +893,8 @@ class ChecklistScreen extends StatelessWidget {
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                               padding: const EdgeInsets.symmetric(vertical: 16),
-                              elevation: 6,
-                              shadowColor: const Color(0xFF00C853).withOpacity(0.4),
+                              elevation: 8,
+                              shadowColor: const Color(0xFF00C853).withOpacity(0.5),
                             ),
                             onPressed: () {
                               Navigator.pop(ctx);
@@ -869,28 +903,26 @@ class ChecklistScreen extends StatelessWidget {
                             child: const Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text('Continue', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                Text('Continue', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
                                 SizedBox(width: 8),
-                                Icon(Icons.arrow_forward_rounded, size: 20),
+                                Icon(Icons.arrow_forward_rounded, size: 22),
                               ],
                             ),
                           ),
                         ),
                       ),
-
-                      const SizedBox(height: 12),
-
+                      const SizedBox(height: 14),
                       FadeIn(
                         delay: const Duration(milliseconds: 700),
                         child: Text(
                           'You can review this checklist anytime',
-                          style: TextStyle(fontSize: 11, color: theme.hintColor),
+                          style: TextStyle(fontSize: 11.5, color: theme.hintColor),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 20),
               ],
             ),
           ),

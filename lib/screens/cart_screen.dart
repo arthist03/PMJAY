@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:animate_do/animate_do.dart';
 import '../services/cart_service.dart';
+import '../services/funnel_analytics_service.dart';
 import '../models/cart_item_model.dart';
 import 'checklist_screen.dart';
 import 'home_screen.dart';
@@ -17,6 +18,7 @@ class _CartScreenState extends State<CartScreen> {
   @override
   void initState() {
     super.initState();
+    FunnelAnalyticsService.trackScreenView('cart');
     final cartService = context.read<CartService>();
     if (!cartService.isLoaded) {
       cartService.loadCarts();

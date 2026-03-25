@@ -6,6 +6,7 @@ import '../config/app_config.dart';
 import '../services/interactive_search_service.dart';
 import '../services/cart_service.dart';
 import '../services/ai_usage_tracker_service.dart';
+import '../services/funnel_analytics_service.dart';
 import '../models/medical_package.dart';
 import '../models/smart_search_result.dart';
 import '../services/smart_search_service.dart';
@@ -42,6 +43,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   bool _standaloneSelectedInFlow = false;
   bool _primarySelectedInFlow = false;
   bool _aiLimitDialogVisible = false;
+  bool _flowCompleted = false;
   final Set<String> _shownRuleViolationMessages = <String>{};
 
   void _showRuleViolationWarningOnce(BuildContext context, String message) {
@@ -572,6 +574,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         );
       }
     } else {
+      FunnelAnalyticsService.trackSmartSearchStart(widget.initialQuery);
       await _autoSkipProcedureApproachStepIfNeeded();
 
       final message = _service.startMessage.trim();
@@ -1721,6 +1724,18 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
     final isPackageLike = optionId.startsWith('package_') || optionId.startsWith('addon_') || optionId.startsWith('implant_');
     final isSkip = optionId.toLowerCase().contains('skip');
+    final isManual = optionId.startsWith('manual_add');
+    final stepNum = service.currentStep?.stepNumber ?? 0;
+    final stepName = service.currentStep?.stepName ?? '';
+
+    // Track step action
+    FunnelAnalyticsService.trackSmartSearchStep(
+      stepNumber: stepNum,
+      stepName: stepName,
+      action: isSkip ? 'skip' : (isManual ? 'manual' : 'select'),
+      optionId: optionId,
+      optionLabel: selectedOption?.label,
+    );
     if (_standaloneSelectedInFlow && isPackageLike && !isSkip) {
       if (mounted) {
         _showRuleViolationWarningOnce(
@@ -2258,6 +2273,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       completionTokens: 1,
     );
 
+    FunnelAnalyticsService.trackUseSelection(packagesToSave.length);
+    FunnelAnalyticsService.trackSmartSearchComplete(widget.initialQuery);
+    _flowCompleted = true;
+
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const CartScreen()),
       (_) => false,
@@ -2290,6 +2309,13 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
   @override
   void dispose() {
+    if (!_flowCompleted && _initialized) {
+      FunnelAnalyticsService.trackSmartSearchAbandon(
+        widget.initialQuery,
+        lastStep: _service.currentStep?.stepNumber,
+        lastStepName: _service.currentStep?.stepName,
+      );
+    }
     _service.dispose();
     super.dispose();
   }

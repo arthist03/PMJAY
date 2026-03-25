@@ -11,6 +11,7 @@ import 'package:provider/provider.dart';
 import '../services/data_service.dart';
 import '../services/cart_service.dart';
 import '../services/smart_search_service.dart';
+import '../services/funnel_analytics_service.dart';
 
 class DetailScreen extends StatelessWidget {
   final MedicalPackage package;
@@ -106,6 +107,7 @@ ${package.claimDocument}
 
   @override
   Widget build(BuildContext context) {
+    FunnelAnalyticsService.trackPackageView(package.packageCode, package.packageName);
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 

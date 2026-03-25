@@ -23,6 +23,7 @@ import '../services/feedback_service.dart';
 import '../services/update_service.dart';
 import '../services/smart_search_service.dart';
 import '../services/ai_usage_tracker_service.dart';
+import '../services/funnel_analytics_service.dart';
 import '../screens/coming_soon_screen.dart';
 import '../widgets/mp_animated_icon.dart';
 import 'cart_screen.dart';
@@ -64,6 +65,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   @override
   void initState() {
     super.initState();
+    FunnelAnalyticsService.trackScreenView('home');
     WidgetsBinding.instance.addObserver(this);
     // Force-init the animation
     pulseAnim;
@@ -83,6 +85,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
       await ds.loadDataset('packages');
       await ss.loadPackages();
+
+      // Restore search state: if DataService has a stale search query
+      // but the controller is empty (HomeScreen was re-created after navigation),
+      // clear the stale query so all packages show
+      if (mounted && ds.currentSearchQuery.isNotEmpty && _searchController.text.isEmpty) {
+        ds.setSearch('');
+      }
 
       if (auth.currentUser != null && mounted) {
         feedbackService.checkAndShowFeedback(context);
@@ -264,7 +273,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
       // 3. Check for Rule 1 violations using offline data before going further
       final localCheck = await ss.searchLocal(query);
-      if (localCheck != null && localCheck.blockedRules.isNotEmpty) {
+      // Only show the rule violation dialog for Rule 1: Surgical + Medical Management
+      final hasRule1Violation = localCheck != null &&
+          localCheck.blockedRules.any((r) => r.contains('Rule 1'));
+      if (hasRule1Violation) {
         if (!mounted) return;
         final bool? proceed = await showDialog<bool>(
           context: context,
