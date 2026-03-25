@@ -138,26 +138,82 @@ const AIUsage = () => {
   };
 
   const columns = [
-    { header: '#', width: '50px', render: (_, index) => index + 1 },
-    { header: 'Name', accessor: 'fullName', render: (row) => row.fullName || '-' },
-    { header: 'Role', accessor: 'role', render: (row) => row.role || 'user' },
-    { header: 'Total Requests', accessor: 'aiTotalRequestsUsed' },
-    { header: 'Total Tokens Used', accessor: 'aiTotalTokensUsed' },
+    { header: '#', width: '40px', render: (_, index) => <span style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>{index + 1}</span> },
+    { 
+      header: 'User Info', 
+      accessor: 'fullName', 
+      render: (row) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          <strong style={{ fontSize: '0.92rem' }}>{row.fullName || '-'}</strong>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>{row.email || '-'}</span>
+          <span style={{ fontSize: '0.68rem', color: 'var(--primary-blue)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{row.role || 'user'}</span>
+        </div>
+      ) 
+    },
+    { 
+      header: 'AI Requests', 
+      accessor: 'aiToday', 
+      render: (row) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+          <span style={{ fontWeight: 600, fontSize: '0.95rem', color: 'var(--primary-blue)' }}>{row.aiToday} <span style={{ fontSize: '0.70rem', color: 'var(--text-secondary)', fontWeight: 500 }}>TODAY</span></span>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>{row.aiTotalRequestsUsed} <span style={{fontSize: '0.70rem'}}>TOTAL</span></span>
+        </div>
+      ) 
+    },
+    { 
+      header: 'Tokens Used', 
+      accessor: 'aiTokensToday', 
+      render: (row) => (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+          <span style={{ fontWeight: 600, fontSize: '0.90rem' }}>{row.aiTokensToday} <span style={{ fontSize: '0.70rem', color: 'var(--text-secondary)', fontWeight: 500 }}>TODAY</span></span>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 500 }}>{row.aiTotalTokensUsed} <span style={{fontSize: '0.70rem'}}>TOTAL</span></span>
+        </div>
+      ) 
+    },
+    {
+      header: 'Daily Limit',
+      accessor: 'aiUtilization',
+      render: (row) => {
+        const util = row.aiUtilization;
+        const color = util >= 90 ? '#ef4444' : util >= 75 ? '#f59e0b' : 'var(--primary-blue)';
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: '110px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+              <span style={{ fontSize: '0.85rem', fontWeight: 700, color: util >= 90 ? '#ef4444' : 'inherit' }}>{util}%</span>
+              <span style={{ color: 'var(--text-secondary)', fontSize: '0.72rem', fontWeight: 600 }}>{row.aiRemaining} left</span>
+            </div>
+            <div style={{ height: '6px', width: '100%', backgroundColor: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
+              <div style={{ 
+                height: '100%', 
+                width: `${Math.min(100, util)}%`, 
+                backgroundColor: color,
+                transition: 'width 0.4s ease'
+              }} />
+            </div>
+          </div>
+        );
+      }
+    },
     {
       header: 'Last Used',
       accessor: 'aiLastUsedAt',
       render: (row) => {
         const ts = row.aiLastUsedAt;
-        if (!ts) return '-';
-        if (typeof ts.toDate === 'function') return format(ts.toDate(), 'dd MMM, hh:mm:ss a');
-        try {
-          return format(new Date(ts), 'dd MMM, hh:mm:ss a');
-        } catch {
-          return '-';
+        if (!ts) return <span style={{ color: 'var(--text-secondary)' }}>-</span>;
+        
+        let dateStr = '-';
+        if (typeof ts.toDate === 'function') {
+          dateStr = format(ts.toDate(), 'dd MMM, hh:mm a');
+        } else {
+          try {
+            dateStr = format(new Date(ts), 'dd MMM, hh:mm a');
+          } catch {
+            return <span style={{ color: 'var(--text-secondary)' }}>-</span>;
+          }
         }
+        return <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 500 }}>{dateStr}</span>;
       },
     },
-    { header: 'Utilization', accessor: 'aiUtilization', render: (row) => `${row.aiUtilization}%` },
     {
       header: 'Action',
       accessor: 'action',
@@ -172,9 +228,10 @@ const AIUsage = () => {
           </button>
           {currentUser?.role === 'super_admin' && (
             <button
-              className="btn btn-secondary btn-sm"
+              className="btn btn-danger btn-sm"
               onClick={() => handleResetTokens(row)}
               title="Reset tokens"
+              style={{ backgroundColor: 'transparent', color: '#ef4444', border: '1px solid #fee2e2' }}
             >
               Reset
             </button>

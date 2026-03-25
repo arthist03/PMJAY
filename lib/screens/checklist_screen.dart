@@ -17,6 +17,59 @@ class ChecklistScreen extends StatelessWidget {
     return doc.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
+  bool _isAddonLikePackage(dynamic pkg) {
+    final text = '${pkg.packageName ?? ''} ${pkg.packageCategory ?? ''}'
+        .toString()
+        .toLowerCase();
+    return text.contains('add-on') ||
+        text.contains('add on') ||
+        text.contains('addon') ||
+        text.contains('extended los') ||
+        text.contains('extended length of stay');
+  }
+
+  bool _isImplantOrStratificationPackage(dynamic pkg) {
+    final code = (pkg.packageCode ?? '').toString().toUpperCase();
+    return code.contains('-IMP') || code.contains('-STR');
+  }
+
+  String _deriveParentMainCode(String code) {
+    final upper = code.trim().toUpperCase();
+    if (upper.isEmpty) return '';
+    final normalized = upper.replaceAll(RegExp(r'\s+'), '');
+
+    final stratMatch = RegExp(r'^(.*)-STR\d+$').firstMatch(normalized);
+    if (stratMatch != null) return stratMatch.group(1) ?? '';
+
+    final impMatch = RegExp(r'^(.*)-IMP\d+$').firstMatch(normalized);
+    if (impMatch != null) return impMatch.group(1) ?? '';
+
+    return normalized;
+  }
+
+  dynamic _pickChecklistBasePackage(List<dynamic> packages, DataService dataService) {
+    if (packages.isEmpty) return null;
+    for (final pkg in packages) {
+      if (!_isImplantOrStratificationPackage(pkg) && !_isAddonLikePackage(pkg)) {
+        return pkg;
+      }
+    }
+
+    // If only STR/IMP entries exist in cart, map back to parent main package.
+    for (final pkg in packages) {
+      final rawCode = (pkg.packageCode ?? '').toString();
+      final parentCode = _deriveParentMainCode(rawCode);
+      if (parentCode.isEmpty || parentCode == rawCode.toUpperCase()) continue;
+      for (final master in dataService.allData) {
+        if (master.packageCode.trim().toUpperCase() == parentCode) {
+          return master;
+        }
+      }
+    }
+
+    return packages.first;
+  }
+
   /// Get doc lines for a single package
   List<String> _getDocLines(String rawDoc) {
     return rawDoc
@@ -97,8 +150,11 @@ class ChecklistScreen extends StatelessWidget {
             return const Center(child: Text('Cart not found.'));
           }
 
-          // Build per-package data
-          final packages = cartModel.packages;
+          // Checklist docs are generated from the main/base package only.
+          // Implant/stratification/add-on selections remain in cart for pricing,
+          // but checklist follows the primary procedure package flow.
+          final allPackages = cartModel.packages;
+          final packages = allPackages;
           int overallTotal = 0;
           int overallChecked = 0;
           int completedPackages = 0;
@@ -171,17 +227,17 @@ class ChecklistScreen extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                cartModel.number,
-                                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${packages.length} packages • $completedPackages/${packages.length} completed',
-                                style: TextStyle(fontSize: 12, color: theme.hintColor),
-                              ),
-                            ],
-                          ),
+                               Text(
+                                 cartModel.number,
+                                 style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                               ),
+                               const SizedBox(height: 2),
+                               Text(
+                                 '${allPackages.length} selected • Comprehensive Checklist',
+                                 style: TextStyle(fontSize: 12, color: theme.hintColor),
+                               ),
+                             ],
+                           ),
                         ),
                         if (cartModel.isChecklistDone)
                           const Icon(Icons.lock, color: Colors.green, size: 20),
@@ -349,102 +405,122 @@ class ChecklistScreen extends StatelessWidget {
                             ),
                           ),
 
-                          // Docs — only show if current or already completed (for review) and not locked
-                          if (!isLocked)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  // Pre-Auth docs
-                                  if (preAuthDocs.isNotEmpty) ...[
-                                    Padding(
-                                      padding: const EdgeInsets.only(left: 4, bottom: 8),
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.verified_user, size: 14, color: Colors.blue.shade600),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            'Pre-Authorization',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: Colors.blue.shade700,
-                                              letterSpacing: 0.3,
-                                            ),
+                          // Docs — always show so user can see what is needed
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 12, 12, 16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (isLocked)
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 4, bottom: 12),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.lock_outline, size: 14, color: theme.hintColor),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'COMPLETE PREVIOUS PACKAGE FIRST',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            color: theme.hintColor,
+                                            letterSpacing: 0.5,
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                      ],
                                     ),
-                                    ...preAuthDocs.map((doc) {
-                                      final matchingKeys = _matchingDocKeys(
-                                        packages: packages,
-                                        dataService: dataService,
-                                        preAuth: true,
-                                        doc: doc,
-                                      );
-                                      final isChecked = matchingKeys.isNotEmpty &&
-                                          matchingKeys.every(cartModel.completedPreAuthDocs.contains);
-                                      return _buildChecklistTile(
-                                        context: context,
-                                        doc: doc,
-                                        isChecked: isChecked,
-                                        isDone: cartModel.isChecklistDone || (pkgComplete && !cartModel.isChecklistDone),
-                                        onChanged: (val) {
-                                          cartService.togglePreAuthDocs(cartId, matchingKeys);
-                                        },
-                                        theme: theme,
-                                        color: Colors.blue,
-                                      );
-                                    }),
-                                    if (claimDocs.isNotEmpty) const SizedBox(height: 12),
-                                  ],
-
-                                  // Claim docs
-                                  if (claimDocs.isNotEmpty) ...[
-                                    Padding(
-                                      padding: const EdgeInsets.only(left: 4, bottom: 8),
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.receipt_long, size: 14, color: Colors.orange.shade600),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            'Claim Documents',
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: Colors.orange.shade700,
-                                              letterSpacing: 0.3,
-                                            ),
+                                  ),
+                                // Pre-Auth docs
+                                if (preAuthDocs.isNotEmpty) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 4, bottom: 8),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.verified_user, size: 14, color: Colors.blue.shade600),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Pre-Authorization',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.blue.shade700,
+                                            letterSpacing: 0.3,
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                      ],
                                     ),
-                                    ...claimDocs.map((doc) {
-                                      final matchingKeys = _matchingDocKeys(
-                                        packages: packages,
-                                        dataService: dataService,
-                                        preAuth: false,
-                                        doc: doc,
-                                      );
-                                      final isChecked = matchingKeys.isNotEmpty &&
-                                          matchingKeys.every(cartModel.completedClaimDocs.contains);
-                                      return _buildChecklistTile(
-                                        context: context,
-                                        doc: doc,
-                                        isChecked: isChecked,
-                                        isDone: cartModel.isChecklistDone || (pkgComplete && !cartModel.isChecklistDone),
-                                        onChanged: (val) {
-                                          cartService.toggleClaimDocs(cartId, matchingKeys);
-                                        },
-                                        theme: theme,
-                                        color: Colors.orange,
-                                      );
-                                    }),
-                                  ],
+                                  ),
+                                  ...preAuthDocs.map((doc) {
+                                    final matchingKeys = _matchingDocKeys(
+                                      packages: packages,
+                                      dataService: dataService,
+                                      preAuth: true,
+                                      doc: doc,
+                                    );
+                                    final isChecked = matchingKeys.isNotEmpty &&
+                                        matchingKeys.every(cartModel.completedPreAuthDocs.contains);
+                                    return _buildChecklistTile(
+                                      context: context,
+                                      doc: doc,
+                                      isChecked: isChecked,
+                                      isDone: cartModel.isChecklistDone || (pkgComplete && !cartModel.isChecklistDone),
+                                      isEnabled: !isLocked,
+                                      onChanged: (val) {
+                                        cartService.togglePreAuthDocs(cartId, matchingKeys);
+                                      },
+                                      theme: theme,
+                                      color: Colors.blue,
+                                    );
+                                  }),
+                                  if (claimDocs.isNotEmpty) const SizedBox(height: 12),
                                 ],
-                              ),
+
+                                // Claim docs
+                                if (claimDocs.isNotEmpty) ...[
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 4, bottom: 8),
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.receipt_long, size: 14, color: Colors.orange.shade600),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Claim Documents',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.orange.shade700,
+                                            letterSpacing: 0.3,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  ...claimDocs.map((doc) {
+                                    final matchingKeys = _matchingDocKeys(
+                                      packages: packages,
+                                      dataService: dataService,
+                                      preAuth: false,
+                                      doc: doc,
+                                    );
+                                    final isChecked = matchingKeys.isNotEmpty &&
+                                        matchingKeys.every(cartModel.completedClaimDocs.contains);
+                                    return _buildChecklistTile(
+                                      context: context,
+                                      doc: doc,
+                                      isChecked: isChecked,
+                                      isDone: cartModel.isChecklistDone || (pkgComplete && !cartModel.isChecklistDone),
+                                      isEnabled: !isLocked,
+                                      onChanged: (val) {
+                                        cartService.toggleClaimDocs(cartId, matchingKeys);
+                                      },
+                                      theme: theme,
+                                      color: Colors.orange,
+                                    );
+                                  }),
+                                ],
+                              ],
                             ),
+                          ),
                         ],
                       ),
                     ),
@@ -515,10 +591,13 @@ class ChecklistScreen extends StatelessWidget {
             );
           }
 
+          // Count totals from the same checklist-source package used in the body.
+          final checklistPackages = cartModel.packages;
+
           // Count totals
           int totalDocs = 0;
           int checkedDocs = 0;
-          for (final pkg in cartModel.packages) {
+          for (final pkg in checklistPackages) {
             final preAuth = _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: true);
             final claim = _effectiveDocLines(pkg: pkg, dataService: dataService, preAuth: false);
             totalDocs += preAuth.length + claim.length;
@@ -608,10 +687,12 @@ class ChecklistScreen extends StatelessWidget {
     required String doc,
     required bool isChecked,
     required bool isDone,
+    required bool isEnabled,
     required ValueChanged<bool?> onChanged,
     required ThemeData theme,
     required Color color,
   }) {
+    final canInteract = isEnabled && !isDone;
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
@@ -623,7 +704,7 @@ class ChecklistScreen extends StatelessWidget {
       ),
       child: CheckboxListTile(
         value: isChecked,
-        onChanged: isDone ? null : onChanged,
+        onChanged: canInteract ? onChanged : null,
         title: Text(
           doc,
           style: TextStyle(
@@ -632,7 +713,9 @@ class ChecklistScreen extends StatelessWidget {
             decoration: isChecked ? TextDecoration.lineThrough : null,
             color: isChecked
                 ? theme.hintColor
-                : theme.colorScheme.onSurface,
+                : !isEnabled
+                    ? theme.hintColor.withOpacity(0.5)
+                    : theme.colorScheme.onSurface,
           ),
         ),
         controlAffinity: ListTileControlAffinity.leading,

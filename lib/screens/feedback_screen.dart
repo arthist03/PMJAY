@@ -88,7 +88,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
       child: Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
         appBar: AppBar(
-          title: Text('Your Feedback Matters', style: TextStyle(color: theme.colorScheme.onBackground)),
+          title: Text('Your Feedback Matters', style: TextStyle(color: theme.colorScheme.onSurface)),
           centerTitle: true,
           backgroundColor: theme.scaffoldBackgroundColor,
           elevation: 0,
@@ -103,7 +103,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               Text(
                 'Help us improve your experience.',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onBackground.withOpacity(0.6)
+                  color: theme.colorScheme.onSurface.withOpacity(0.6)
                 ),
               ),
               const SizedBox(height: 32),

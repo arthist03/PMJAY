@@ -18,6 +18,7 @@ class AdminDashboard extends StatefulWidget {
 class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final ScrollController _scrollController = ScrollController();
+  bool _hasAttemptedAiUsageCleanup = false;
 
   // Search & Filter
   final TextEditingController _userSearchController = TextEditingController();
@@ -31,6 +32,9 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _runOneTimeAiUsageCleanupIfNeeded();
+    });
   }
 
   @override
@@ -40,6 +44,74 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
     _feedbackSearchController.dispose();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  Future<void> _runOneTimeAiUsageCleanupIfNeeded() async {
+    if (_hasAttemptedAiUsageCleanup) return;
+    _hasAttemptedAiUsageCleanup = true;
+
+    final auth = context.read<AuthService>();
+    if (!auth.isAdmin) return;
+
+    try {
+      final settingsRef = FirebaseFirestore.instance.collection('settings').doc('aiUsageCleanup');
+      final settingsSnap = await settingsRef.get();
+      final settingsData = settingsSnap.data() ?? const <String, dynamic>{};
+      final alreadyDone = settingsData['deleteAllUsersAiUsageV1Done'] == true;
+      if (alreadyDone) return;
+
+      final usersSnapshot = await FirebaseFirestore.instance.collection('users').get();
+      final docs = usersSnapshot.docs;
+      const chunkSize = 400;
+      int updated = 0;
+
+      for (int i = 0; i < docs.length; i += chunkSize) {
+        final end = (i + chunkSize < docs.length) ? i + chunkSize : docs.length;
+        final chunk = docs.sublist(i, end);
+        final batch = FirebaseFirestore.instance.batch();
+
+        for (final userDoc in chunk) {
+          batch.update(userDoc.reference, {
+            'aiUsage': FieldValue.delete(),
+            'aiRequestCount': FieldValue.delete(),
+            'aiTokensTotal': FieldValue.delete(),
+            'aiCompletionTokens': FieldValue.delete(),
+            'smartSearchCount': FieldValue.delete(),
+            'aiSmartSearchCount': FieldValue.delete(),
+            'aiOcrCount': FieldValue.delete(),
+            'aiLastUsedAt': FieldValue.delete(),
+            'aiResetCount': FieldValue.delete(),
+            'ai_request_count': FieldValue.delete(),
+            'ai_tokens_total': FieldValue.delete(),
+            'ai_completion_tokens': FieldValue.delete(),
+            'smart_search_count': FieldValue.delete(),
+            'ai_smart_search_count': FieldValue.delete(),
+            'ai_ocr_count': FieldValue.delete(),
+            'ai_last_used_at': FieldValue.delete(),
+            'ai_reset_count': FieldValue.delete(),
+          });
+        }
+
+        await batch.commit();
+        updated += chunk.length;
+      }
+
+      await settingsRef.set({
+        'deleteAllUsersAiUsageV1Done': true,
+        'deleteAllUsersAiUsageV1DoneAt': FieldValue.serverTimestamp(),
+        'deleteAllUsersAiUsageV1DoneBy': auth.currentUser?.uid ?? '',
+      }, SetOptions(merge: true));
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Firebase AI usage data deleted for $updated user(s).')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to delete Firebase AI usage data: $e')),
+      );
+    }
   }
 
   @override
@@ -135,11 +207,11 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
                    const SizedBox(height: 8),
                    Row(
                      children: [
-                       _buildStatCard('Avg Rating', avgRating.toStringAsFixed(1), Icons.star, Colors.orange, theme),
-                       const SizedBox(width: 8),
-                       _buildStatCard('Total Feedback', '$totalFeedback', Icons.chat, Colors.blue, theme),
-                     ],
-                   ),
+                        _buildStatCard('Avg Rating', avgRating.toStringAsFixed(1), Icons.star, Colors.orange, theme),
+                        const SizedBox(width: 8),
+                        _buildStatCard('Total Feedback', '$totalFeedback', Icons.chat, Colors.blue, theme),
+                      ],
+                    ),
                 ],
               ),
             );
@@ -177,6 +249,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
       ),
     );
   }
+
 
   // --- Users Tab ---
 

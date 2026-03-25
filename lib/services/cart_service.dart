@@ -26,9 +26,9 @@ class CartService extends ChangeNotifier {
     }).toList();
   }
 
-  /// The latest (most recently created) cart that is still in 'creating' status.
+  /// The latest (most recently created) cart that is still in 'creating' status for today.
   CartModel? get activeCart {
-    final creating = _carts.where((c) => c.status == CartStatus.creating).toList();
+    final creating = todayCarts.where((c) => c.status == CartStatus.creating).toList();
     if (creating.isEmpty) return null;
     creating.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return creating.first;
@@ -316,14 +316,24 @@ class _PackageFlags {
         .trim();
 
     bool containsAny(List<String> terms) {
+      final combined = '${pkg.packageName} ${pkg.speciality} ${pkg.packageCategory} ${pkg.packageCode}'.toLowerCase();
       for (final t in terms) {
-        if (text.contains(t)) return true;
+        if (combined.contains(t)) return true;
       }
       return false;
     }
 
-    final isMedicalManagement = pkg.rate == 0 || containsAny(['medical management']);
-    final isStandalone = containsAny(['stand alone', 'standalone']);
+    final categoryUpper = pkg.packageCategory.toUpperCase();
+    final nameUpper = pkg.packageName.toUpperCase();
+    
+    // STRICT standalone check matching exact 'Stand Alone' category or explicit tags in name
+    final isStandalone = categoryUpper == 'STAND ALONE' || 
+                         categoryUpper.contains('STAND ALONE') ||
+                         nameUpper.contains('[STAND ALONE]') || 
+                         nameUpper.contains('[STAND-ALONE]') ||
+                         nameUpper.contains('[STAND- ALONE]');
+
+    final isMedicalManagement = containsAny(['medical management', 'conservative', 'non surgical', 'non-surgical']);
     final isAddon = containsAny(['add on', 'addon', 'add-on']);
     final implantField = pkg.implant.toUpperCase();
     final isImplant = implantField.contains('IMPLANT') && !implantField.contains('NO IMPLANT');
@@ -343,7 +353,7 @@ class _PackageFlags {
       'laparoscopy',
     ]);
     final isSurgical =
-        !isMedicalManagement && !isStandalone && !isAddon && !isExtendedLos && (pkg.rate > 0 || hasSurgeryKeyword);
+        !isMedicalManagement && !isStandalone && !isAddon && !isExtendedLos && hasSurgeryKeyword;
 
     return _PackageFlags(
       isMedicalManagement: isMedicalManagement,

@@ -852,10 +852,10 @@ class _VerificationButtonsState extends State<_VerificationButtons> {
                           '${pkg['speciality'] ?? ''} · ${pkg['category'] ?? ''}',
                           style: OcrTheme.body(ctx).copyWith(fontSize: 12, color: OcrTheme.textSecondary(ctx)),
                         ),
-                        if (pkg['rate'] != null && pkg['rate'] != 0) ...[
+                        if (pkg['rate'] != null) ...[
                           const SizedBox(height: 4),
                           Text(
-                            '₹ ${pkg['rate']}',
+                            '₹ ${pkg['rate'] == 0 ? '____' : pkg['rate']}',
                             style: OcrTheme.headline(ctx).copyWith(fontSize: 16, color: Colors.green),
                           ),
                         ],

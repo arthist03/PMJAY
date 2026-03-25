@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../config/app_config.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
 import '../../services/auth_service.dart'; // Keep this as AuthService is used
@@ -220,13 +221,27 @@ class _LoginScreenState extends State<LoginScreen> {
                         FadeInDown(
                           delay: const Duration(milliseconds: 400),
                           duration: const Duration(milliseconds: 800),
-                          child: Text(
-                            'Smarter way to choose your healthcare packages',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.white.withOpacity(0.6),
-                              letterSpacing: 0.5,
-                            ),
+                          child: Column(
+                            children: [
+                              Text(
+                                'Smarter way to choose your healthcare packages',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Colors.white.withOpacity(0.6),
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Developed by ${AppConfig.institutionName}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.white.withOpacity(0.4),
+                                  letterSpacing: 1,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
 

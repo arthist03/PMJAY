@@ -784,7 +784,7 @@ def _load_packages_cache():
         for candidate in candidates:
             try:
                 if candidate.exists():
-                    with open(candidate, "r", encoding="utf-8") as f:
+                    with open(candidate, "r", encoding="utf-8-sig") as f:
                         data = json.load(f)
                     logger.info("Loaded %s entries from %s",
                                 len(data), candidate)
@@ -1915,17 +1915,16 @@ async def start_interactive_search(request: InteractiveSearchStartRequest):
     main_term = query_terms[0]
     addon_terms = query_terms[1:]
 
-    # Search for matching packages
+    # Search for matching packages for the MAIN term
     matching_packages = _search_packages_basic(main_term, limit=200)
     if request.disease:
         disease_packages = _search_packages_basic(request.disease, limit=120)
-        # Merge without duplicates
         seen = {p.get("PACKAGE CODE", "") for p in matching_packages}
         for pkg in disease_packages:
             if pkg.get("PACKAGE CODE", "") not in seen:
                 matching_packages.append(pkg)
 
-    # Specialty fallback to avoid false 404 for terms like appendix/transplant where keyword recall is sparse.
+    # Specialty fallback for main term
     if not matching_packages:
         _load_packages_cache()
         all_pkgs = _packages_cache + _robotic_cache
@@ -1952,14 +1951,34 @@ async def start_interactive_search(request: InteractiveSearchStartRequest):
     if not matching_packages:
         raise HTTPException(404, f"No packages found for: {main_term}")
 
-    # Build the flow. Use full package cache for add-on discovery.
+    # Search for matching packages per addon term
     _load_packages_cache()
     all_packages = _packages_cache + _robotic_cache
+
+    per_term_packages: dict[str, list] = {main_term: matching_packages}
+    for term in addon_terms:
+        term_pkgs = _search_packages_basic(term, limit=200)
+        if not term_pkgs:
+            # Fallback: search from all packages by keyword
+            term_lower = term.lower().strip()
+            import re as _re
+            term_tokens = [t for t in _re.findall(r"[a-z0-9]+", term_lower) if len(t) > 2]
+            if term_tokens:
+                for pkg in all_packages:
+                    name = str(pkg.get("PACKAGE NAME", "")).lower()
+                    spec = str(pkg.get("SPECIALITY", "")).lower()
+                    if any(tok in f"{name} {spec}" for tok in term_tokens):
+                        term_pkgs.append(pkg)
+                term_pkgs = term_pkgs[:200]
+        per_term_packages[term] = term_pkgs
+
+    # Build the flow with per-term package lists
     flow = build_search_flow(
         main_term,
         addon_terms,
         matching_packages,
         all_packages_for_addons=all_packages,
+        per_term_packages=per_term_packages,
     )
     advance_past_empty_optional_steps(flow)
     _auto_advance_single_option_steps(flow, all_packages)
@@ -2190,6 +2209,7 @@ async def _build_final_recommendation(flow: Any, packages: List[Dict]) -> Dict:
 
     result: Dict[str, Any] = {
         "main_package": None,
+        "selected_packages": [],      # NEW: all per-term package selections
         "implant_package": None,
         "stratification_package": None,
         "addon_packages": [],
@@ -2199,64 +2219,93 @@ async def _build_final_recommendation(flow: Any, packages: List[Dict]) -> Dict:
     }
 
     package_by_code = {pkg.get("PACKAGE CODE", ""): pkg for pkg in packages}
-    main_sel = None
-    implant_sel = None
-    strat_sel = None
-    addon_sels = []
 
-    # Classify selections by selected option id prefix for robust extraction.
+    # Classify selections by id prefix
+    pkg_sels = []        # package_ selections (one per term)
+    implant_sels = []    # implant_ selections
+    strat_sels = []      # strat_ selections
+    addon_sels = []      # addon_ selections
+
     for selection in flow.selections.values():
         if not isinstance(selection, dict):
             continue
         sel_id = str(selection.get("id", ""))
-        if sel_id.startswith("package_") and not main_sel:
-            main_sel = selection
+        if sel_id.startswith("package_"):
+            pkg_sels.append(selection)
         elif sel_id.startswith("implant_"):
-            implant_sel = selection
+            implant_sels.append(selection)
         elif sel_id.startswith("strat_"):
-            strat_sel = selection
+            strat_sels.append(selection)
         elif sel_id.startswith("addon_"):
             addon_sels.append(selection)
 
-    if main_sel and main_sel.get("code"):
-        pkg = package_by_code.get(main_sel["code"])
-        if pkg:
-            result["main_package"] = {
-                "code": pkg.get("PACKAGE CODE", ""),
-                "name": pkg.get("PACKAGE NAME", "")[:100],
-                "rate": pkg.get("RATE", 0),
-                "specialty": pkg.get("SPECIALITY", ""),
-                "package_category": pkg.get("PACKAGE CATEGORY", ""),
-                "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", ""),
-                "claim_document": pkg.get("CLAIM DOCUMENT", ""),
-            }
+    # Build selected_packages list (first one is also main_package for backwards compat)
+    for sel in pkg_sels:
+        code = sel.get("code")
+        if not code:
+            continue
+        pkg = package_by_code.get(code)
+        if not pkg:
+            continue
+        pkg_entry = {
+            "code": pkg.get("PACKAGE CODE", ""),
+            "name": pkg.get("PACKAGE NAME", "")[:100],
+            "rate": pkg.get("RATE", 0),
+            "specialty": pkg.get("SPECIALITY", ""),
+            "package_category": pkg.get("PACKAGE CATEGORY", ""),
+            "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", ""),
+            "claim_document": pkg.get("CLAIM DOCUMENT", ""),
+        }
+        result["selected_packages"].append(pkg_entry)
+        if result["main_package"] is None:
+            result["main_package"] = pkg_entry
 
-    if implant_sel and implant_sel.get("code") and implant_sel["code"] != "NO_IMPLANT":
-        pkg = package_by_code.get(implant_sel["code"])
-        if pkg:
-            result["implant_package"] = {
-                "code": pkg.get("PACKAGE CODE", ""),
-                "name": pkg.get("PACKAGE NAME", "")[:80],
-                "rate": pkg.get("RATE", 0),
-                "specialty": pkg.get("SPECIALITY", ""),
-                "package_category": pkg.get("PACKAGE CATEGORY", ""),
-                "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", ""),
-                "claim_document": pkg.get("CLAIM DOCUMENT", ""),
-            }
+    # Process implants
+    for sel in implant_sels:
+        code = sel.get("code")
+        if not code or code == "NO_IMPLANT":
+            continue
+        pkg = package_by_code.get(code)
+        if not pkg:
+            continue
+        implant_entry = {
+            "code": pkg.get("PACKAGE CODE", ""),
+            "name": pkg.get("PACKAGE NAME", "")[:80],
+            "rate": pkg.get("RATE", 0),
+            "specialty": pkg.get("SPECIALITY", ""),
+            "package_category": pkg.get("PACKAGE CATEGORY", ""),
+            "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", ""),
+            "claim_document": pkg.get("CLAIM DOCUMENT", ""),
+        }
+        if result["implant_package"] is None:
+            result["implant_package"] = implant_entry
+        else:
+            # Additional implants go to selected_packages
+            result["selected_packages"].append(implant_entry)
 
-    if strat_sel and strat_sel.get("code"):
-        pkg = package_by_code.get(strat_sel["code"])
-        if pkg:
-            result["stratification_package"] = {
-                "code": pkg.get("PACKAGE CODE", ""),
-                "name": pkg.get("PACKAGE NAME", "")[:80],
-                "rate": pkg.get("RATE", 0),
-                "specialty": pkg.get("SPECIALITY", ""),
-                "package_category": pkg.get("PACKAGE CATEGORY", ""),
-                "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", ""),
-                "claim_document": pkg.get("CLAIM DOCUMENT", ""),
-            }
+    # Process stratifications
+    for sel in strat_sels:
+        code = sel.get("code")
+        if not code:
+            continue
+        pkg = package_by_code.get(code)
+        if not pkg:
+            continue
+        strat_entry = {
+            "code": pkg.get("PACKAGE CODE", ""),
+            "name": pkg.get("PACKAGE NAME", "")[:80],
+            "rate": pkg.get("RATE", 0),
+            "specialty": pkg.get("SPECIALITY", ""),
+            "package_category": pkg.get("PACKAGE CATEGORY", ""),
+            "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", ""),
+            "claim_document": pkg.get("CLAIM DOCUMENT", ""),
+        }
+        if result["stratification_package"] is None:
+            result["stratification_package"] = strat_entry
+        else:
+            result["selected_packages"].append(strat_entry)
 
+    # Process add-ons
     for selection in addon_sels:
         code = selection.get("code")
         if not code:
@@ -2283,6 +2332,12 @@ async def _build_final_recommendation(flow: Any, packages: List[Dict]) -> Dict:
             return result
 
         addon_pkgs = []
+        # Include other selected packages as combination targets
+        for sp in result["selected_packages"][1:]:
+            p = package_by_code.get(sp.get("code", ""))
+            if p:
+                addon_pkgs.append(p)
+
         stratification_result = result.get("stratification_package")
         if isinstance(stratification_result, dict):
             strat_pkg = package_by_code.get(

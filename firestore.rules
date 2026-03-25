@@ -55,15 +55,21 @@ service cloud.firestore {
     match /feedback/{feedbackId} {
       // Create: Any signed-in user can submit feedback
       allow create: if isSignedIn() 
-        && request.resource.data.keys().hasAll(['userId', 'message', 'createdAt'])
-        && request.resource.data.userId == request.auth.uid;
+        && request.resource.data.uid == request.auth.uid;
       
       // Read: User can read own feedback, Admins can read all
       allow read: if isSignedIn() 
-        && (resource.data.userId == request.auth.uid || isAdmin());
+        && (resource.data.uid == request.auth.uid || isAdmin());
       
       // No update or delete for regular users
       allow update, delete: if isAdmin();
+    }
+
+    // Global settings used by AI usage reset flow
+    match /settings/{settingId} {
+      // Signed-in users need to read reset signal; only admins can write it.
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
     }
 
     // DENY all other collections by default (no wildcard admin rule)

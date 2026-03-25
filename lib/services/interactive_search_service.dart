@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import '../config/app_config.dart';
 import 'ai_usage_tracker_service.dart';
 
 /// Models for interactive search flow
@@ -288,7 +289,7 @@ class InteractiveSearchService extends ChangeNotifier {
         return false;
       }
 
-      final url = Uri.parse('${apiBaseUrl ?? 'https://medi-packages-server--claimsureadmin.replit.app'}/interactive-search/start');
+      final url = Uri.parse('${apiBaseUrl ?? AppConfig.baseUrl}/interactive-search/start');
       
       final body = {
         'query': query,
@@ -361,7 +362,7 @@ class InteractiveSearchService extends ChangeNotifier {
 
     try {
       final url = Uri.parse(
-        '${apiBaseUrl ?? 'https://medi-packages-server--claimsureadmin.replit.app'}/interactive-search/$_currentSessionId/step',
+        '${apiBaseUrl ?? AppConfig.baseUrl}/interactive-search/$_currentSessionId/step',
       );
 
       final response = await _httpClient.get(url).timeout(const Duration(seconds: 15));
@@ -410,7 +411,7 @@ class InteractiveSearchService extends ChangeNotifier {
 
     try {
       final url = Uri.parse(
-        '${apiBaseUrl ?? 'https://medi-packages-server--claimsureadmin.replit.app'}/interactive-search/$_currentSessionId/select',
+        '${apiBaseUrl ?? AppConfig.baseUrl}/interactive-search/$_currentSessionId/select',
       );
 
       final body = {
@@ -476,7 +477,7 @@ class InteractiveSearchService extends ChangeNotifier {
 
     try {
       final url = Uri.parse(
-        '${apiBaseUrl ?? 'https://medi-packages-server--claimsureadmin.replit.app'}/interactive-search/$_currentSessionId/status',
+        '${apiBaseUrl ?? AppConfig.baseUrl}/interactive-search/$_currentSessionId/status',
       );
 
       final response = await _httpClient.get(url).timeout(const Duration(seconds: 15));

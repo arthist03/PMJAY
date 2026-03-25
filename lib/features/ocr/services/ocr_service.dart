@@ -4,13 +4,14 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
 import '../models/ocr_result.dart';
 import '../../../services/ai_usage_tracker_service.dart';
+import '../../../config/app_config.dart';
 
 class OcrService {
   // Use 10.0.2.2 for Android Emulator → your PC
-  static const String _baseUrl = 'http://10.0.2.2:8000';
-  static const String _extractUrl = '$_baseUrl/extract';
-  static const String _feedbackUrl = '$_baseUrl/feedback';
-  static const String _retryUrl = '$_baseUrl/retry';
+  static final String _baseUrl = AppConfig.baseUrl;
+  static final String _extractUrl = '$_baseUrl/extract';
+  static final String _feedbackUrl = '$_baseUrl/feedback';
+  static final String _retryUrl = '$_baseUrl/retry';
   static const String _apiKey = 'maa_yojana_secret_token_123'; // Replace with env variable in production
 
   /// Phase A: OCR → AI Doctor → pending_review

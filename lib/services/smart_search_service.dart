@@ -2,13 +2,40 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:fuzzy_bolt/fuzzy_bolt.dart';
 import '../models/smart_search_result.dart';
+import '../config/app_config.dart';
 import 'ai_usage_tracker_service.dart';
 import '../utils/dev_http_client.dart';
 
+/// Represents a parsed implant or stratification reference from the package data
+class ParsedPackageReference {
+  final String code;
+  final String name;
+  final String description;
+  final String procedureType;
+  final String implantType;
+  final double rate;
+  final int? maxQuantity;
+
+  ParsedPackageReference({
+    required this.code,
+    required this.name,
+    required this.description,
+    required this.procedureType,
+    required this.implantType,
+    required this.rate,
+    this.maxQuantity,
+  });
+
+  @override
+  String toString() =>
+      'ParsedPackageReference(code: $code, name: $name, rate: $rate, type: $implantType, max: $maxQuantity)';
+}
+
 class SmartSearchService extends ChangeNotifier {
   // Server URL for AI-powered search
-  static const String _defaultBaseUrl = 'https://medi-packages-server--claimsureadmin.replit.app';
+  static const String _defaultBaseUrl = AppConfig.baseUrl;
   static const Set<String> _genericMedicalTerms = {
     'surgery',
     'surgeries',
@@ -32,6 +59,9 @@ class SmartSearchService extends ChangeNotifier {
   String _error = '';
   String _baseUrl;
   late final http.Client _httpClient;
+  
+  // Vocabulary for spell correction
+  final Set<String> _vocabulary = {};
 
   // Combined search inputs
   String _procedure = '';
@@ -120,10 +150,109 @@ class SmartSearchService extends ChangeNotifier {
 
       _isLoaded = true;
       debugPrint('Loaded ${_maaPackages.length} MAA + ${_roboticPackages.length} robotic packages');
+      _buildVocabulary();
     } catch (e) {
-      debugPrint('Error loading packages: $e');
       _error = 'Failed to load packages';
     }
+  }
+
+  void _buildVocabulary() {
+    _vocabulary.clear();
+    
+    // Helper to add terms from a string
+    void addTerms(String? text) {
+      if (text == null || text.isEmpty) return;
+      // Split by common delimiters and filter out tiny words/generic terms
+      final words = text.toLowerCase().split(RegExp(r'[^a-zA-Z0-9]'));
+      for (var word in words) {
+        if (word.length > 2 && !_genericMedicalTerms.contains(word)) {
+          _vocabulary.add(word);
+        }
+      }
+    }
+
+    for (var pkg in _maaPackages) {
+      addTerms(pkg['PACKAGE NAME'] ?? pkg['Package Name']);
+      addTerms(pkg['SPECIALITY'] ?? pkg['Speciality']);
+    }
+    for (var pkg in _roboticPackages) {
+      addTerms(pkg['PACKAGE NAME'] ?? pkg['Package Name']);
+      addTerms(pkg['SPECIALITY NAME'] ?? pkg['Speciality']);
+    }
+  }
+
+  /// Checks the spelling of a query string.
+  /// Returns a suggestion if a typo is found, or null if it's correct/not found.
+  Future<String?> checkSpelling(String query) async {
+    if (query.isEmpty || _vocabulary.isEmpty) return null;
+
+    final queryWords = query.toLowerCase().split(RegExp(r'[^a-zA-Z0-9]')).where((w) => w.length > 2).toList();
+    if (queryWords.isEmpty) return null;
+
+    final suggestions = <String, String>{}; // original -> corrected
+    bool foundSomething = false;
+
+    final vocabList = _vocabulary.toList();
+
+    for (var word in queryWords) {
+      if (_vocabulary.contains(word)) {
+        foundSomething = true;
+        continue;
+      }
+
+      final results = await FuzzyBolt.searchWithScores<String>(
+        vocabList,
+        word,
+        selectors: [(String s) => s],
+        strictThreshold: 0.85,
+        typeThreshold: 0.70,
+        maxResults: 1,
+      );
+
+      if (results.isNotEmpty) {
+        final bestMatch = results.first;
+        if (bestMatch.score > 0.85) {
+          suggestions[word] = bestMatch.item;
+          foundSomething = true;
+        }
+      }
+    }
+
+    if (!foundSomething) return null;
+
+    if (suggestions.isNotEmpty) {
+      String correctedQuery = query;
+      suggestions.forEach((old, corrected) {
+        correctedQuery = correctedQuery.replaceAll(RegExp('\\b$old\\b', caseSensitive: false), corrected);
+      });
+      return correctedQuery == query ? null : correctedQuery;
+    }
+
+    return null;
+  }
+
+  /// Returns true if the query has at least one word that exists in the clinical database
+  Future<bool> isTermInDatabase(String query) async {
+    if (query.isEmpty) return true;
+    final queryWords = query.toLowerCase().split(RegExp(r'[^a-zA-Z0-9]')).where((w) => w.length > 2).toList();
+    
+    final vocabList = _vocabulary.toList();
+
+    for (var word in queryWords) {
+      if (_vocabulary.contains(word)) return true;
+      
+      final results = await FuzzyBolt.searchWithScores<String>(
+        vocabList,
+        word,
+        selectors: [(String s) => s],
+        strictThreshold: 0.85,
+        typeThreshold: 0.70,
+        maxResults: 1,
+      );
+      
+      if (results.isNotEmpty && results.first.score > 0.8) return true;
+    }
+    return false;
   }
 
   String _getModeString() {
@@ -133,11 +262,11 @@ class SmartSearchService extends ChangeNotifier {
       case SearchMode.smart:
         return 'smart';
     }
+    return 'normal';
   }
 
   /// Main search method - routes to local or AI based on mode
   Future<SmartSearchResult?> search(String query) async {
-    // For smart mode, allow search even with empty query if procedure/disease is set
     final hasInput = query.trim().isNotEmpty || _procedure.isNotEmpty || _disease.isNotEmpty;
 
     if (!hasInput) {
@@ -153,10 +282,8 @@ class SmartSearchService extends ChangeNotifier {
 
     try {
       if (_searchMode == SearchMode.normal) {
-        // LOCAL SEARCH - No AI needed
         _result = await _searchLocal(query);
       } else {
-        // Smart mode keeps AI recommendations, but always merges full local matches for complete package listing.
         final aiResult = await _searchWithAI(query);
         final localResult = await _searchLocal(query);
         _result = _mergeSmartAndLocalResults(aiResult, localResult, query);
@@ -187,7 +314,7 @@ class SmartSearchService extends ChangeNotifier {
         'procedure': _procedure,
         'disease': _disease,
         'symptoms': _symptoms,
-        'limit': 10,
+        'limit': 100,
       };
 
       final response = await _httpClient.post(
@@ -195,15 +322,14 @@ class SmartSearchService extends ChangeNotifier {
         headers: {
           'Content-Type': 'application/json',
           'X-API-Key': 'maa_yojana_secret_token_123',
-          'ngrok-skip-browser-warning': 'true', // Skip ngrok browser warning
-          'User-Agent': 'MaaYojanaApp/1.0', // Required for ngrok
+          'ngrok-skip-browser-warning': 'true',
+          'User-Agent': 'MaaYojanaApp/1.0',
         },
         body: jsonEncode(requestPayload),
       ).timeout(const Duration(seconds: 30));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-
         final usage = _extractUsageFromResponse(data);
         final fallbackPromptText = '${requestPayload['query']} | ${requestPayload['procedure']} | ${requestPayload['disease']} | ${(_symptoms).join(' ')}';
         final fallbackCompletionText = '${data['doctor_reasoning'] ?? ''} ${response.body}';
@@ -238,32 +364,30 @@ class SmartSearchService extends ChangeNotifier {
     if (data is! Map<String, dynamic>) {
       return {'promptTokens': null, 'completionTokens': null};
     }
-
     dynamic usage = data['usage'] ?? data['token_usage'];
     if (usage == null && data['meta'] is Map<String, dynamic>) {
       usage = (data['meta'] as Map<String, dynamic>)['usage'];
     }
-
     if (usage is! Map<String, dynamic>) {
       return {'promptTokens': null, 'completionTokens': null};
     }
-
     int? asInt(dynamic value) {
       final parsed = int.tryParse(value?.toString() ?? '');
       if (parsed == null || parsed < 0) return null;
       return parsed;
     }
-
     return {
       'promptTokens': asInt(usage['prompt_tokens'] ?? usage['promptTokens'] ?? usage['input_tokens'] ?? usage['inputTokens']),
       'completionTokens': asInt(usage['completion_tokens'] ?? usage['completionTokens'] ?? usage['output_tokens'] ?? usage['outputTokens']),
     };
   }
 
+  /// Expose local search for offline validation before Interactive AI search
+  Future<SmartSearchResult?> searchLocal(String query) => _searchLocal(query);
+
   /// Local search from JSON files (for Normal mode)
   Future<SmartSearchResult?> _searchLocal(String query) async {
     await loadPackages();
-
     final allPackages = [..._maaPackages, ..._roboticPackages];
     final queryLower = query.toLowerCase().trim();
     final intent = _parseIntentQuery(queryLower);
@@ -272,7 +396,6 @@ class SmartSearchService extends ChangeNotifier {
     final secondaryTerms = intent['secondaryTerms'] as Set<String>;
     final primaryPhrase = intent['primaryPhrase'] as String;
 
-    // Search and score packages
     List<Map<String, dynamic>> matchedPackages = allPackages.where((pkg) {
       final name = (pkg['PACKAGE NAME'] ?? pkg['Package Name'] ?? '').toString().toLowerCase();
       final code = (pkg['PACKAGE CODE'] ?? '').toString().toLowerCase();
@@ -282,52 +405,24 @@ class SmartSearchService extends ChangeNotifier {
       final stratification = (pkg['PACKAGE STRATIFICATION'] ?? pkg['STRATIFICATION PACKAGE'] ?? '').toString().toLowerCase();
       final searchableText = '$name $code $speciality $category $implant $stratification';
 
-      if (queryLower.isNotEmpty && searchableText.contains(queryLower)) {
-        return true;
-      }
-
+      if (queryLower.isNotEmpty && searchableText.contains(queryLower)) return true;
       return _matchesSearchTerms(searchableText, allTerms);
     }).toList();
 
-    // Score and sort
     matchedPackages.sort((a, b) {
       final exactA = _exactMatchPriority(a, queryLower);
       final exactB = _exactMatchPriority(b, queryLower);
-      if (exactA != exactB) {
-        return exactB.compareTo(exactA);
-      }
+      if (exactA != exactB) return exactB.compareTo(exactA);
 
-      final scoreA = _calculateScore(
-        a,
-        queryLower,
-        allTerms,
-        primaryTerms,
-        secondaryTerms,
-        primaryPhrase,
-      );
-      final scoreB = _calculateScore(
-        b,
-        queryLower,
-        allTerms,
-        primaryTerms,
-        secondaryTerms,
-        primaryPhrase,
-      );
+      final scoreA = _calculateScore(a, queryLower, allTerms, primaryTerms, secondaryTerms, primaryPhrase);
+      final scoreB = _calculateScore(b, queryLower, allTerms, primaryTerms, secondaryTerms, primaryPhrase);
       return scoreB.compareTo(scoreA);
     });
 
-    // Return all matched results
     return _buildSearchResult(matchedPackages, query);
   }
 
-  int _calculateScore(
-    Map<String, dynamic> pkg,
-    String query,
-    Set<String> terms,
-    Set<String> primaryTerms,
-    Set<String> secondaryTerms,
-    String primaryPhrase,
-  ) {
+  int _calculateScore(Map<String, dynamic> pkg, String query, Set<String> terms, Set<String> primaryTerms, Set<String> secondaryTerms, String primaryPhrase) {
     int score = 0;
     final name = (pkg['PACKAGE NAME'] ?? pkg['Package Name'] ?? '').toString().toLowerCase();
     final code = (pkg['PACKAGE CODE'] ?? '').toString().toLowerCase();
@@ -344,36 +439,24 @@ class SmartSearchService extends ChangeNotifier {
 
     for (final term in terms) {
       if (term.length < 2) continue;
-
       final isPrimary = primaryTerms.contains(term);
       final isSecondary = secondaryTerms.contains(term);
       final weightBoost = isPrimary ? 2 : (isSecondary ? 1 : 0);
 
-      if (name.contains(term)) {
-        score += 28 + (12 * weightBoost);
-      } else if (speciality.contains(term) || category.contains(term)) {
-        score += 18 + (8 * weightBoost);
-      } else if (searchableText.contains(term)) {
-        score += 10 + (5 * weightBoost);
-      }
+      if (name.contains(term)) score += 28 + (12 * weightBoost);
+      else if (speciality.contains(term) || category.contains(term)) score += 18 + (8 * weightBoost);
+      else if (searchableText.contains(term)) score += 10 + (5 * weightBoost);
 
-      if (_hasPrefixTokenMatch(name, term)) {
-        score += 10 + (4 * weightBoost);
-      }
+      if (_hasPrefixTokenMatch(name, term)) score += 10 + (4 * weightBoost);
     }
-
     return score;
   }
 
   int _exactMatchPriority(Map<String, dynamic> pkg, String query) {
     if (query.isEmpty) return 0;
-
     final name = (pkg['PACKAGE NAME'] ?? pkg['Package Name'] ?? '').toString().toLowerCase().trim();
     final code = (pkg['PACKAGE CODE'] ?? '').toString().toLowerCase().trim();
-    final speciality = (pkg['SPECIALITY'] ?? pkg['Speciality'] ?? pkg['SPECIALITY NAME'] ?? '')
-        .toString()
-        .toLowerCase()
-        .trim();
+    final speciality = (pkg['SPECIALITY'] ?? pkg['Speciality'] ?? pkg['SPECIALITY NAME'] ?? '').toString().toLowerCase().trim();
     final q = query.trim();
 
     final nameTokens = name.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toSet();
@@ -389,421 +472,354 @@ class SmartSearchService extends ChangeNotifier {
   }
 
   Map<String, Object> _parseIntentQuery(String queryLower) {
-    final segments = queryLower
-        .split(RegExp(r'[,;|]+'))
-        .map((s) => s.trim())
-        .where((s) => s.isNotEmpty)
-        .toList();
-
+    final segments = queryLower.split(RegExp(r'[,;|]+')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
     final primaryPhrase = segments.isNotEmpty ? segments.first : queryLower;
     final secondaryPhrase = segments.length > 1 ? segments.skip(1).join(' ') : '';
-
     final primaryTerms = _preferSpecificTerms(_expandQueryTerms(primaryPhrase));
     final secondaryTerms = _preferSpecificTerms(_expandQueryTerms(secondaryPhrase));
     final allTerms = <String>{...primaryTerms, ...secondaryTerms};
     final primaryCorePhrase = _buildCorePhrase(primaryPhrase);
-
-    if (allTerms.isEmpty && queryLower.isNotEmpty) {
-      allTerms.addAll(_expandQueryTerms(queryLower));
-    }
-
-    return {
-      'primaryPhrase': primaryCorePhrase,
-      'primaryTerms': primaryTerms,
-      'secondaryTerms': secondaryTerms,
-      'allTerms': allTerms,
-    };
+    if (allTerms.isEmpty && queryLower.isNotEmpty) allTerms.addAll(_expandQueryTerms(queryLower));
+    return {'primaryPhrase': primaryCorePhrase, 'primaryTerms': primaryTerms, 'secondaryTerms': secondaryTerms, 'allTerms': allTerms};
   }
 
-  bool _isGenericMedicalTerm(String term) {
-    return _genericMedicalTerms.contains(term);
-  }
+  bool _isGenericMedicalTerm(String term) => _genericMedicalTerms.contains(term);
 
   Set<String> _preferSpecificTerms(Set<String> terms) {
     if (terms.isEmpty) return terms;
-
     final specificTerms = terms.where((term) => !_isGenericMedicalTerm(term)).toSet();
     return specificTerms.isNotEmpty ? specificTerms : terms;
   }
 
   String _buildCorePhrase(String phrase) {
-    final tokens = phrase
-        .split(RegExp(r'[^a-z0-9]+'))
-        .where((t) => t.isNotEmpty)
-        .toList();
-
+    final tokens = phrase.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toList();
     if (tokens.isEmpty) return phrase;
-
     final specificTokens = tokens.where((t) => !_isGenericMedicalTerm(t)).toList();
     return (specificTokens.isNotEmpty ? specificTokens : tokens).join(' ').trim();
   }
 
   Set<String> _expandQueryTerms(String queryLower) {
-    final baseTerms = queryLower
-        .split(RegExp(r'[^a-z0-9]+'))
-        .where((t) => t.length >= 2)
-        .toSet();
-
+    final baseTerms = queryLower.split(RegExp(r'[^a-z0-9]+')).where((t) => t.length >= 2).toSet();
     final expanded = <String>{...baseTerms};
-
     for (final term in baseTerms) {
-      if (term.endsWith('ies') && term.length > 3) {
-        expanded.add('${term.substring(0, term.length - 3)}y');
-      }
-      if (term.endsWith('es') && term.length > 3) {
-        expanded.add(term.substring(0, term.length - 2));
-      }
-      if (term.endsWith('s') && term.length > 3) {
-        expanded.add(term.substring(0, term.length - 1));
-      } else if (term.length > 2) {
-        expanded.add('${term}s');
-      }
-      if (term.endsWith('ing') && term.length > 5) {
-        expanded.add(term.substring(0, term.length - 3));
-      }
-      if (term.endsWith('ed') && term.length > 4) {
-        expanded.add(term.substring(0, term.length - 2));
-      }
+      if (term.endsWith('ies') && term.length > 4) expanded.add('${term.substring(0, term.length - 3)}y');
+      if (term.endsWith('es') && term.length > 4) expanded.add(term.substring(0, term.length - 2));
+      if (term.endsWith('s') && term.length > 4) expanded.add(term.substring(0, term.length - 1));
+      else if (term.length > 2) expanded.add('${term}s');
     }
-
     return expanded;
   }
 
   bool _matchesSearchTerms(String searchableText, Set<String> terms) {
     if (terms.isEmpty) return false;
-
-    final tokens = searchableText
-        .split(RegExp(r'[^a-z0-9]+'))
-        .where((t) => t.length >= 2)
-        .toList();
-
+    final tokens = searchableText.split(RegExp(r'[^a-z0-9]+')).where((t) => t.length >= 2).toList();
     for (final term in terms) {
-      if (searchableText.contains(term)) {
-        return true;
-      }
-
+      if (searchableText.contains(term)) return true;
       for (final token in tokens) {
-        if (term.length >= 3 && token.length >= 3) {
-          if (token.startsWith(term) || term.startsWith(token)) {
-            return true;
-          }
-        }
+        if (term.length >= 3 && token.length >= 3 && (token.startsWith(term) || term.startsWith(token))) return true;
       }
     }
-
     return false;
   }
 
   bool _hasPrefixTokenMatch(String searchableText, String term) {
     if (term.length < 3) return false;
-
-    final tokens = searchableText
-        .split(RegExp(r'[^a-z0-9]+'))
-        .where((t) => t.length >= 3);
-
+    final tokens = searchableText.split(RegExp(r'[^a-z0-9]+')).where((t) => t.length >= 3);
     for (final token in tokens) {
-      if (token.startsWith(term) || term.startsWith(token)) {
-        return true;
-      }
+      if (token.startsWith(term) || term.startsWith(token)) return true;
     }
-
     return false;
   }
 
-  SmartSearchResult _mergeSmartAndLocalResults(
-    SmartSearchResult? aiResult,
-    SmartSearchResult? localResult,
-    String query,
-  ) {
-    if (aiResult == null) {
-      return localResult ??
-          SmartSearchResult(
-            doctorReasoning: 'No packages found for "$query". Try different keywords.',
-            rawPackages: const [],
-          );
-    }
-
-    if (localResult == null || localResult.rawPackages.isEmpty) {
-      return aiResult;
-    }
-
+  SmartSearchResult _mergeSmartAndLocalResults(SmartSearchResult? aiResult, SmartSearchResult? localResult, String query) {
+    if (aiResult == null) return localResult ?? SmartSearchResult(doctorReasoning: 'No packages found.', rawPackages: const []);
+    if (localResult == null || localResult.rawPackages.isEmpty) return aiResult;
     final mergedRaw = _mergeRawPackages(aiResult.rawPackages, localResult.rawPackages, query);
-
     return SmartSearchResult(
       mainPackage: aiResult.mainPackage ?? localResult.mainPackage,
       autoImplant: aiResult.autoImplant ?? localResult.autoImplant,
-      suggestedAddons: aiResult.suggestedAddons.isNotEmpty
-          ? aiResult.suggestedAddons
-          : localResult.suggestedAddons,
+      suggestedAddons: aiResult.suggestedAddons.isNotEmpty ? aiResult.suggestedAddons : localResult.suggestedAddons,
       blockedRules: aiResult.blockedRules,
-      doctorReasoning: aiResult.doctorReasoning.isNotEmpty
-          ? aiResult.doctorReasoning
-          : localResult.doctorReasoning,
+      doctorReasoning: aiResult.doctorReasoning.isNotEmpty ? aiResult.doctorReasoning : localResult.doctorReasoning,
       rawPackages: mergedRaw,
-      approvalLikelihood: aiResult.approvalLikelihood.isNotEmpty
-          ? aiResult.approvalLikelihood
-          : localResult.approvalLikelihood,
+      approvalLikelihood: aiResult.approvalLikelihood.isNotEmpty ? aiResult.approvalLikelihood : localResult.approvalLikelihood,
     );
   }
 
-  List<RawPackage> _mergeRawPackages(
-    List<RawPackage> primary,
-    List<RawPackage> secondary,
-    String query,
-  ) {
+  List<RawPackage> _mergeRawPackages(List<RawPackage> primary, List<RawPackage> secondary, String query) {
     final byCode = <String, RawPackage>{};
-
-    for (final item in primary) {
-      byCode[item.code] = item;
-    }
-
-    for (final item in secondary) {
-      byCode.putIfAbsent(item.code, () => item);
-    }
-
+    for (final item in primary) byCode[item.code] = item;
+    for (final item in secondary) byCode.putIfAbsent(item.code, () => item);
     final merged = byCode.values.toList();
     final queryLower = query.toLowerCase().trim();
-
     merged.sort((a, b) {
       final exactA = _rawExactMatchPriority(a, queryLower);
       final exactB = _rawExactMatchPriority(b, queryLower);
-      if (exactA != exactB) return exactB.compareTo(exactA);
-      return 0;
+      return exactB.compareTo(exactA);
     });
-
     return merged;
   }
 
   int _rawExactMatchPriority(RawPackage pkg, String queryLower) {
     if (queryLower.isEmpty) return 0;
-
     final name = pkg.name.toLowerCase().trim();
     final code = pkg.code.toLowerCase().trim();
-    final speciality = pkg.speciality.toLowerCase().trim();
-    final queryTokens = queryLower
-        .split(RegExp(r'[^a-z0-9]+'))
-        .where((t) => t.isNotEmpty)
-        .toList();
-
-    final nameTokens = name.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toSet();
-    final codeTokens = code.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toSet();
-    final specTokens = speciality.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toSet();
-
     if (code == queryLower) return 6;
     if (name == queryLower) return 5;
-
-    if (queryTokens.length == 1) {
-      final token = queryTokens.first;
-      if (nameTokens.contains(token)) return 5;
-      if (codeTokens.contains(token)) return 4;
-      if (specTokens.contains(token)) return 3;
-    }
-
-    if (' $name '.contains(' $queryLower ')) return 4;
-    if (' $speciality '.contains(' $queryLower ')) return 2;
     return 0;
   }
 
-  /// Helper to identify package type based on name and rate
-  Map<String, bool> _identifyPackageType(String name, double rate, String implantField) {
+  Map<String, bool> _identifyPackageType(String name, double rate, String implantField, [String stratificationField = '']) {
     final nameUpper = name.toUpperCase();
-    final isImplant = implantField.toUpperCase().contains('IMPLANT') &&
-                     !implantField.toUpperCase().contains('NO IMPLANT');
+    final isImplant = implantField.toUpperCase().contains('IMPLANT') && !implantField.toUpperCase().contains('NO IMPLANT');
+    final hasStrat = stratificationField.trim().isNotEmpty && !['NO','NONE','NA','N/A','NO STRATIFICATION'].contains(stratificationField.toUpperCase().trim());
+    
+    final isMedicalManagementText = nameUpper.contains('MEDICAL MANAGEMENT');
+    final isStandalone = nameUpper.contains('[STAND-ALONE]') || nameUpper.contains('[STAND ALONE]');
+    final isAddon = nameUpper.contains('[ADD-ON') || nameUpper.contains('[ADD ON') || nameUpper.contains('ADDON');
+    final isExtendedLOS = nameUpper.contains('EXTENDED LOS');
+
+    final isMedicalManagement = isMedicalManagementText || (rate == 0 && !isStandalone && !isAddon && !isImplant && !hasStrat);
+    final isSurgical = !isMedicalManagement && !isAddon && !isImplant && !isStandalone && (rate > 0 || hasStrat);
 
     return {
-      'isSurgical': rate > 0 && nameUpper.contains('[REGULAR PROCEDURE]'),
-      'isMedicalManagement': rate == 0 && !nameUpper.contains('[ADD'),
-      'isStandalone': nameUpper.contains('[STAND-ALONE]') || nameUpper.contains('[STAND ALONE]'),
-      'isAddon': nameUpper.contains('[ADD-ON') || nameUpper.contains('[ADD ON') || nameUpper.contains('ADDON'),
+      'isSurgical': isSurgical,
+      'isMedicalManagement': isMedicalManagement,
+      'isStandalone': isStandalone,
+      'isAddon': isAddon,
       'isImplant': isImplant,
-      'isExtendedLOS': nameUpper.contains('EXTENDED LOS'),
+      'isExtendedLOS': isExtendedLOS,
     };
   }
 
-  /// Validate if two packages can be combined based on booking rules
-  String? _validatePackageCombination(
-    Map<String, bool> mainType,
-    Map<String, bool> candidateType,
-    String candidateCode,
-  ) {
-    // Rule 2: Stand-alone packages cannot be booked with any other package
-    if (candidateType['isStandalone'] == true) {
-      return 'Rule 2: $candidateCode is Stand-alone - cannot combine with any other package';
-    }
+  String? _validatePackageCombination(Map<String, bool> mainType, Map<String, bool> candidateType, String candidateCode) {
+    if (candidateType['isStandalone'] == true) return 'Rule 2: $candidateCode is Stand-alone';
+    if (mainType['isStandalone'] == true) return 'Rule 2: Main package is Stand-alone';
+    if (mainType['isSurgical'] == true && candidateType['isMedicalManagement'] == true) return 'Rule 1: Surgical + Medical Management';
+    if (mainType['isMedicalManagement'] == true && candidateType['isSurgical'] == true) return 'Rule 1: Medical Management + Surgical';
+    if (candidateType['isExtendedLOS'] == true && mainType['isSurgical'] != true) return 'Rule 5: Extended LOS requires surgery';
+    return null;
+  }
 
-    if (mainType['isStandalone'] == true) {
-      return 'Rule 2: Main package is Stand-alone - cannot add $candidateCode';
-    }
+  List<ParsedPackageReference> _parsePackageReferences(String fieldValue) {
+    if (fieldValue.trim().isEmpty || ['no','none','na','n/a','no implant','no stratification'].contains(fieldValue.toLowerCase().trim())) return [];
+    return fieldValue.split(';').map((s) => _parseSingleReference(s.trim())).whereType<ParsedPackageReference>().toList();
+  }
 
-    // Rule 1: Surgical and medical management packages cannot be booked together
-    if (mainType['isSurgical'] == true && candidateType['isMedicalManagement'] == true) {
-      return 'Rule 1: Cannot combine surgical package with medical management ($candidateCode)';
-    }
+  ParsedPackageReference? _parseSingleReference(String entry) {
+    if (entry.isEmpty) return null;
+    final normalized = entry.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final codeMatch = RegExp(r'^(\d{4}\s*-\s*[A-Z0-9]+\s*-\s*(?:IMP|STR)\s*-?\s*\d+)', caseSensitive: false).firstMatch(normalized);
+    if (codeMatch == null) return null;
+    final code = codeMatch.group(1)!.toUpperCase().replaceAll(' ', '');
+    final segments = normalized.substring(codeMatch.end).split('|').map((s) => s.trim()).toList();
+    double rate = 0.0;
+    int? maxQ;
+    final descriptionSegments = <String>[];
+    
+    for (int i = 0; i < segments.length; i++) {
+      String seg = segments[i].trim();
+      final isRate = RegExp(r'\(RATE\s*:', caseSensitive: false).hasMatch(seg);
+      final isMax = RegExp(r'MAX\s*:', caseSensitive: false).hasMatch(seg);
+      if (isRate) {
+        final rm = RegExp(r'\(RATE\s*:\s*(\d+)\)', caseSensitive: false).firstMatch(seg);
+        if (rm != null) {
+          rate = double.tryParse(rm.group(1)!) ?? 0.0;
+        }
+        seg = seg.replaceAll(RegExp(r'\s*\(RATE\s*:\s*\d+\)\s*', caseSensitive: false), '').trim();
+      } else if (isMax) {
+        final mqm = RegExp(r'MAX\s*:\s*(\d+)', caseSensitive: false).firstMatch(seg);
+        if (mqm != null) maxQ = int.tryParse(mqm.group(1)!);
+        seg = seg.replaceAll(RegExp(r'\s*MAX\s*:\s*\d+\s*', caseSensitive: false), '').trim();
+      } 
 
-    if (mainType['isMedicalManagement'] == true && candidateType['isSurgical'] == true) {
-      return 'Rule 1: Cannot combine medical management package with surgical ($candidateCode)';
+      if (i > 0 || (segments.length == 1 && seg.isNotEmpty)) {
+        // Cleanup repetitive base name
+        final baseNameClean = (segments.isNotEmpty ? segments.first : code).replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toLowerCase();
+        final segClean = seg.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '').toLowerCase();
+        if (baseNameClean.isNotEmpty && segClean == baseNameClean) continue;
+        
+        // Remove [REGULAR PROCEDURE]
+        if (seg.toUpperCase() == '[REGULAR PROCEDURE]' || seg.toUpperCase() == 'REGULAR PROCEDURE') continue;
+        
+        // Strip embedded rate suffix (e.g. " 7500" or "-4700" from "[ICU (WITH VENTILATOR) 7500]")
+        if (rate > 0) {
+          final rStr = rate.toInt().toString();
+          seg = seg.replaceAll(RegExp(r'\s*-?\s*' + rStr + r'(?=\s*\]|\s*$)'), '').trim();
+        }
+        
+        // Remove empty brackets
+        seg = seg.replaceAll(RegExp(r'\[\s*\]'), '').trim();
+        
+        if (seg.isNotEmpty && (i > 0 || segments.length == 1)) {
+          descriptionSegments.add(seg);
+        }
+      }
     }
+    
+    return ParsedPackageReference(
+      code: code, 
+      name: segments.isNotEmpty ? segments.first : code, 
+      description: descriptionSegments.join(' • '), 
+      procedureType: '', 
+      implantType: '', 
+      rate: rate, 
+      maxQuantity: maxQ
+    );
+  }
 
-    // Rule 5: Extended length of stay can ONLY be booked with surgery packages
-    if (candidateType['isExtendedLOS'] == true && mainType['isSurgical'] != true) {
-      return 'Rule 5: Extended LOS ($candidateCode) can only be booked with surgery packages';
+  Map<String, dynamic>? _lookupPackageByCode(String code, List<Map<String, dynamic>> allPackages) {
+    final target = code.toUpperCase().replaceAll(' ', '');
+    for (final pkg in allPackages) {
+      final pkgCode = (pkg['PACKAGE CODE'] ?? pkg['PACKAGE_CODE'] ?? '').toString().toUpperCase().replaceAll(' ', '');
+      if (pkgCode == target) return pkg;
     }
+    return null;
+  }
 
-    return null; // Valid combination
+  List<PackageResult> _resolveImplantPackages(String field, List<Map<String, dynamic>> allPackages) {
+    return _parsePackageReferences(field).map((ref) {
+      final fullPkg = _lookupPackageByCode(ref.code, allPackages);
+      
+      String extraContext = ref.description;
+      if (fullPkg != null && extraContext.isEmpty) {
+         extraContext = (fullPkg['PACKAGE STRATIFICATION'] ?? fullPkg['STRATIFICATION PACKAGE'] ?? fullPkg['PACKAGE CATEGORY'] ?? '').toString().trim();
+      }
+
+      return PackageResult(
+        packageCode: ref.code,
+        packageName: fullPkg != null ? (fullPkg['PACKAGE NAME'] ?? fullPkg['Package Name'] ?? ref.name).toString().split('\n').first.trim() : ref.name,
+        rate: fullPkg != null ? ((fullPkg['RATE'] ?? fullPkg['Rate']) as num).toDouble() : ref.rate,
+        speciality: fullPkg != null ? (fullPkg['SPECIALITY'] ?? fullPkg['Speciality'] ?? '').toString() : '',
+        category: 'Implant',
+        implantType: extraContext,
+        isImplant: true,
+        maxQuantity: ref.maxQuantity,
+      );
+    }).toList();
+  }
+
+  List<PackageResult> _resolveStratificationPackages(String field, List<Map<String, dynamic>> allPackages) {
+    return _parsePackageReferences(field).map((ref) {
+      final fullPkg = _lookupPackageByCode(ref.code, allPackages);
+      
+      String extraContext = ref.description;
+      if (fullPkg != null && extraContext.isEmpty) {
+         extraContext = (fullPkg['PACKAGE STRATIFICATION'] ?? fullPkg['STRATIFICATION PACKAGE'] ?? fullPkg['PACKAGE CATEGORY'] ?? '').toString().trim();
+      }
+
+      return PackageResult(
+        packageCode: ref.code,
+        packageName: fullPkg != null ? (fullPkg['PACKAGE NAME'] ?? fullPkg['Package Name'] ?? ref.name).toString().split('\n').first.trim() : ref.name,
+        rate: fullPkg != null ? ((fullPkg['RATE'] ?? fullPkg['Rate']) as num).toDouble() : ref.rate,
+        speciality: fullPkg != null ? (fullPkg['SPECIALITY'] ?? fullPkg['Speciality'] ?? '').toString() : '',
+        category: 'Stratification',
+        implantType: extraContext,
+        isStratification: true,
+        maxQuantity: ref.maxQuantity,
+      );
+    }).toList();
+  }
+
+  Map<String, dynamic>? getPackageByCode(String code) {
+    if (!_isLoaded) return null;
+    return _lookupPackageByCode(code, [..._maaPackages, ..._roboticPackages]);
+  }
+
+  Map<String, List<PackageResult>> resolveImplantsAndStratifications(String code) {
+    final all = [..._maaPackages, ..._roboticPackages];
+    final pkg = _lookupPackageByCode(code, all);
+    if (pkg == null) return {'implants': [], 'stratifications': []};
+    return {
+      'implants': _resolveImplantPackages((pkg['IMPLANT PACKAGE'] ?? '').toString(), all),
+      'stratifications': _resolveStratificationPackages((pkg['PACKAGE STRATIFICATION'] ?? pkg['STRATIFICATION PACKAGE'] ?? '').toString(), all),
+    };
   }
 
   SmartSearchResult _buildSearchResult(List<Map<String, dynamic>> packages, String query) {
-    if (packages.isEmpty) {
-      return SmartSearchResult(
-        doctorReasoning: 'No packages found for "$query". Try different keywords.',
-        rawPackages: [],
-      );
-    }
-
-    PackageResult? mainPackage;
-    Map<String, bool>? mainPackageType;
-    PackageResult? autoImplant;
-    List<PackageResult> addons = [];
-    List<String> blockedRules = [];
-    List<RawPackage> rawPackages = [];
+    if (packages.isEmpty) return SmartSearchResult(doctorReasoning: 'No packages found.', rawPackages: []);
+    PackageResult? main;
+    Map<String, bool>? mainType;
+    PackageResult? autoImp;
+    List<PackageResult> imps = [], strats = [], addons = [];
+    List<String> blocked = [];
+    List<RawPackage> raw = [];
 
     for (final pkg in packages) {
       final name = (pkg['PACKAGE NAME'] ?? pkg['Package Name'] ?? '').toString();
       final code = (pkg['PACKAGE CODE'] ?? '').toString();
-      final rate = pkg['RATE'] ?? pkg['Rate'] ?? 0;
-      final speciality = (pkg['SPECIALITY'] ?? pkg['Speciality'] ?? pkg['SPECIALITY NAME'] ?? '').toString();
-      final category = (pkg['PACKAGE CATEGORY'] ?? pkg['PACKAGE TYPE'] ?? '').toString();
-      final implantField = (pkg['IMPLANT PACKAGE'] ?? '').toString();
+      final rateNum = ((pkg['RATE'] ?? pkg['Rate'] ?? 0) as num).toDouble();
+      final pType = _identifyPackageType(name, rateNum, (pkg['IMPLANT PACKAGE'] ?? '').toString(), (pkg['STRATIFICATION PACKAGE'] ?? '').toString());
+      raw.add(RawPackage(code: code, name: name.split('\n').first, rate: rateNum, speciality: (pkg['SPECIALITY'] ?? '').toString()));
 
-      final rateNum = rate is num ? rate.toDouble() : double.tryParse(rate.toString()) ?? 0;
-      final packageType = _identifyPackageType(name, rateNum, implantField);
-
-      // Add to raw packages
-      rawPackages.add(RawPackage(
-        code: code,
-        name: name.split('\n').first,
-        rate: rateNum,
-        speciality: speciality,
-      ));
-
-      // Select main package (first non-addon, non-implant package)
-      if (mainPackage == null && !packageType['isAddon']! && !packageType['isImplant']!) {
-        mainPackage = PackageResult(
-          packageCode: code,
-          packageName: name,
-          rate: rateNum,
-          speciality: speciality,
-          category: category,
-          isMain: true,
-        );
-        mainPackageType = packageType;
+      if (main == null && !pType['isAddon']! && !pType['isImplant']!) {
+        main = PackageResult(packageCode: code, packageName: name, rate: rateNum, speciality: (pkg['SPECIALITY'] ?? '').toString(), category: (pkg['PACKAGE CATEGORY'] ?? '').toString(), isMain: true);
+        mainType = pType;
         continue;
       }
+      if (main == null) continue;
+      if (pType['isAddon']!) {
+        final err = _validatePackageCombination(mainType!, pType, code);
+        if (err == null) addons.add(PackageResult(packageCode: code, packageName: name, rate: rateNum, speciality: '', category: '', isAddon: true));
+        else blocked.add(err);
+      }
+    }
 
-      // Skip if no main package yet
-      if (mainPackage == null || mainPackageType == null) continue;
+    if (main != null) {
+      final all = [..._maaPackages, ..._roboticPackages];
+      final mData = _lookupPackageByCode(main.packageCode, all);
+      if (mData != null) {
+        imps = _resolveImplantPackages((mData['IMPLANT PACKAGE'] ?? '').toString(), all);
+        strats = _resolveStratificationPackages((mData['STRATIFICATION PACKAGE'] ?? mData['PACKAGE STRATIFICATION'] ?? '').toString(), all);
+        if (imps.isNotEmpty) autoImp = imps.first;
+      }
+    }
 
-      // Rule 4: Auto-suggest implant packages with compatible procedures
-      if (packageType['isImplant']! && autoImplant == null) {
-        final validationError = _validatePackageCombination(mainPackageType, packageType, code);
-        if (validationError == null) {
-          autoImplant = PackageResult(
-            packageCode: code,
-            packageName: name,
-            rate: rateNum,
-            speciality: speciality,
-            category: category,
-            isImplant: true,
-            medicalReason: 'Rule 4: Auto-suggested implant for procedure',
-          );
-        } else {
-          blockedRules.add(validationError);
+    final reason = StringBuffer('📋 Results for "$query"\n');
+    if (main != null) reason.writeln('\n✅ MAIN: ${main.packageCode} (${main.rate == 0 ? '₹____' : '₹${main.rate.toInt()}'})');
+    if (autoImp != null) reason.writeln('💎 IMPLANT: ${autoImp.packageCode}');
+
+    // Rule 1 Verification: Distinct terms for Surgical + Medical Management (₹0)
+    final intent = _parseIntentQuery(query.toLowerCase());
+    final allTerms = intent['allTerms'] as Set<String>;
+    
+    bool hasDistinctSurgicalTerm = false;
+    bool hasDistinctMedicalTerm = false;
+
+    for (final term in allTerms) {
+      if (term.length <= 2) continue;
+      
+      int surgicalCount = 0;
+      int medicalCount = 0;
+      
+      for (final p in raw) {
+        final searchableText = '${p.name} ${p.speciality}'.toLowerCase();
+        if (searchableText.contains(term)) {
+          final type = _identifyPackageType(p.name, p.rate.toDouble(), '');
+          if (type['isSurgical'] == true) surgicalCount++;
+          if (type['isMedicalManagement'] == true && p.rate == 0) medicalCount++;
         }
-        continue;
       }
 
-      // Rule 3: Add-on packages can be booked with regular packages (with validation)
-      if (packageType['isAddon']! && addons.length < 5) {
-        final validationError = _validatePackageCombination(mainPackageType, packageType, code);
-        if (validationError == null) {
-          addons.add(PackageResult(
-            packageCode: code,
-            packageName: name,
-            rate: rateNum,
-            speciality: speciality,
-            category: category,
-            isAddon: true,
-            medicalReason: 'Rule 3: Compatible add-on package',
-          ));
-        } else {
-          blockedRules.add(validationError);
-        }
+      if (surgicalCount > 0 && surgicalCount > medicalCount) {
+        hasDistinctSurgicalTerm = true;
+      } else if (medicalCount > 0 && medicalCount >= surgicalCount) {
+        hasDistinctMedicalTerm = true;
       }
     }
 
-    // Generate reasoning with business rules explanation
-    final reasoning = StringBuffer();
-    reasoning.writeln('📋 Smart Search Results for "$query"');
-    reasoning.writeln('─' * 50);
-
-    if (mainPackage != null) {
-      final pkgType = mainPackageType!['isSurgical']! ? 'Surgical' :
-                     mainPackageType['isMedicalManagement']! ? 'Medical Management' :
-                     mainPackageType['isStandalone']! ? 'Stand-alone' : 'Regular';
-      reasoning.writeln('\n✅ PRIMARY PACKAGE:');
-      reasoning.writeln('   Code: ${mainPackage.packageCode}');
-      reasoning.writeln('   Type: $pkgType');
-      reasoning.writeln('   Rate: ₹${mainPackage.rate.toStringAsFixed(0)}');
+    if (hasDistinctSurgicalTerm && hasDistinctMedicalTerm) {
+      final medicalCode = raw.firstWhere((p) => 
+        _identifyPackageType(p.name, p.rate.toDouble(), '')['isMedicalManagement'] == true && p.rate == 0,
+        orElse: () => raw.first,
+      ).code;
+      blocked.add('Rule 1 Violation: Found both Surgical and ₹____ Medical Management packages ($medicalCode). These cannot be used together.');
     }
 
-    if (autoImplant != null) {
-      reasoning.writeln('\n💎 AUTO-SUGGESTED IMPLANT:');
-      reasoning.writeln('   Code: ${autoImplant.packageCode}');
-      reasoning.writeln('   Rate: ₹${autoImplant.rate.toStringAsFixed(0)}');
-    }
-
-    if (addons.isNotEmpty) {
-      reasoning.writeln('\n➕ COMPATIBLE ADD-ONS (${addons.length}):');
-      for (final addon in addons.take(3)) {
-        final addonTypeDesc = addon.packageName.toUpperCase().contains('EXTENDED LOS')
-            ? 'Extended LOS' : 'Add-on';
-        reasoning.writeln('   • ${addon.packageCode} ($addonTypeDesc)');
-      }
-    }
-
-    if (blockedRules.isNotEmpty) {
-      reasoning.writeln('\n⚠️ BLOCKED COMBINATIONS:');
-      for (final rule in blockedRules.take(5)) {
-        reasoning.writeln('   • $rule');
-      }
-    }
-
-    reasoning.writeln('\n💡 Business Rules Applied:');
-    reasoning.writeln('   1. Surgical ⚔️ Medical Management packages');
-    reasoning.writeln('   2. Stand-alone packages cannot combine');
-    reasoning.writeln('   3. Add-ons can combine with regular packages');
-    reasoning.writeln('   4. Implants auto-suggested with procedures');
-    reasoning.writeln('   5. Extended LOS only with surgery packages');
-
-    return SmartSearchResult(
-      mainPackage: mainPackage,
-      autoImplant: autoImplant,
-      suggestedAddons: addons,
-      blockedRules: blockedRules,
-      doctorReasoning: reasoning.toString(),
-      rawPackages: rawPackages,
-    );
+    return SmartSearchResult(mainPackage: main, autoImplant: autoImp, compatibleImplants: imps, compatibleStratifications: strats, suggestedAddons: addons, blockedRules: blocked, doctorReasoning: reason.toString(), rawPackages: raw);
   }
 
-  void clearResult() {
-    _result = null;
-    _error = '';
-    notifyListeners();
-  }
-
+  void clearResult() { _result = null; _error = ''; notifyListeners(); }
   @override
-  void dispose() {
-    _httpClient.close();
-    super.dispose();
-  }
+  void dispose() { _httpClient.close(); super.dispose(); }
 }

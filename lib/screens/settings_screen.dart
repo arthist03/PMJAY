@@ -353,6 +353,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 textColor: theme.textTheme.bodySmall?.color ?? (isDark ? Colors.white70 : Colors.black54),
                 gridColor: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
               ),
+              const SizedBox(height: 6),
+              Text(
+                'AI usage limits reset automatically every day at 12:00 AM IST.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: theme.textTheme.bodySmall?.color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
         );
@@ -489,7 +498,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  _AiUsageView _extractUsage(Map<String, dynamic> userData, int rangeDays) {
+  _AiUsageView _extractUsage(Map<String, dynamic> rawData, int rangeDays) {
+    Map<String, dynamic> unflatten(Map<String, dynamic> source) {
+      final res = <String, dynamic>{...source};
+      source.forEach((k, v) {
+        if (k.contains('.')) {
+          final parts = k.split('.');
+          Map<String, dynamic> cur = res;
+          for (int i = 0; i < parts.length - 1; i++) {
+            if (cur[parts[i]] is! Map<String, dynamic>) {
+              cur[parts[i]] = <String, dynamic>{};
+            }
+            cur = cur[parts[i]] as Map<String, dynamic>;
+          }
+          cur[parts.last] = v;
+        }
+      });
+      return res;
+    }
+
+    final userData = unflatten(rawData);
     final usage = (userData['aiUsage'] is Map<String, dynamic>)
         ? userData['aiUsage'] as Map<String, dynamic>
         : <String, dynamic>{};
@@ -497,7 +525,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     int readInt(List<dynamic> values) {
       for (final value in values) {
         final parsed = int.tryParse((value ?? '').toString());
-        if (parsed != null) return parsed;
+        if (parsed != null && parsed > 0) return parsed;
       }
       return 0;
     }
@@ -516,8 +544,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final baseLimit = 100;
     final resetCount = readInt([usage['resetCount'], userData['aiResetCount']]);
 
-    final totalTokens = readInt([usage['totalTokens'], usage['total_tokens'], userData['aiTokensTotal'], userData['ai_tokens_total']]);
-    final totalRequests = readInt([
+    final dailyMap = (usage['daily'] is Map<String, dynamic>) ? usage['daily'] as Map<String, dynamic> : <String, dynamic>{};
+    final hourlyRoot = (usage['hourly'] is Map<String, dynamic>) ? usage['hourly'] as Map<String, dynamic> : <String, dynamic>{};
+    
+    // Calculate aggregate fallbacks across all historical days
+    int sumDaily(String metric) {
+      int sum = 0;
+      dailyMap.forEach((k, v) {
+        if (v is Map) sum += (int.tryParse((v[metric] ?? 0).toString()) ?? 0);
+      });
+      return sum;
+    }
+
+    int totalTokens = readInt([usage['totalTokens'], usage['total_tokens'], userData['aiTokensTotal'], userData['ai_tokens_total']]);
+    if (totalTokens <= 0) totalTokens = sumDaily('tokens');
+
+    int totalRequests = readInt([
       usage['totalRequests'],
       usage['total_requests'],
       userData['aiRequestCount'],
@@ -525,30 +567,47 @@ class _SettingsScreenState extends State<SettingsScreen> {
       userData['smartSearchCount'],
       userData['smart_search_count'],
     ]);
-    final completionTokens = readInt([usage['completionTokens'], usage['completion_tokens'], userData['aiCompletionTokens'], userData['ai_completion_tokens']]);
-    final smartSearchRequests = readInt([usage['smartSearchRequests'], usage['smart_search_requests'], userData['aiSmartSearchCount'], userData['ai_smart_search_count']]);
-    final ocrRequests = readInt([usage['ocrRequests'], usage['ocr_requests'], userData['aiOcrCount'], userData['ai_ocr_count']]);
+    if (totalRequests <= 0) totalRequests = sumDaily('requests');
+
+    int completionTokens = readInt([usage['completionTokens'], usage['completion_tokens'], userData['aiCompletionTokens'], userData['ai_completion_tokens']]);
+    if (completionTokens <= 0) completionTokens = sumDaily('completionTokens');
+
+    int smartSearchRequests = readInt([usage['smartSearchRequests'], usage['smart_search_requests'], userData['aiSmartSearchCount'], userData['ai_smart_search_count']]);
+    if (smartSearchRequests <= 0) smartSearchRequests = sumDaily('smartSearchRequests');
+
+    int ocrRequests = readInt([usage['ocrRequests'], usage['ocr_requests'], userData['aiOcrCount'], userData['ai_ocr_count']]);
+    if (ocrRequests <= 0) ocrRequests = sumDaily('ocrRequests');
+
     final lastAiActivity = readDate([usage['lastUsedAt'], usage['last_used_at'], userData['aiLastUsedAt'], userData['ai_last_used_at']]);
 
-    final dailyMap = (usage['daily'] is Map<String, dynamic>) ? usage['daily'] as Map<String, dynamic> : <String, dynamic>{};
-    final hourlyRoot = (usage['hourly'] is Map<String, dynamic>) ? usage['hourly'] as Map<String, dynamic> : <String, dynamic>{};
     final now = DateTime.now();
     final todayKey = AiUsageTrackerService.getUsageDayKey(now);
     final todayNode = (dailyMap[todayKey] is Map<String, dynamic>) ? dailyMap[todayKey] as Map<String, dynamic> : <String, dynamic>{};
-    final bonusLimit = readInt([todayNode['bonusRequests']]);
+    final bonusLimit = 0;
     final points = <_UsagePoint>[];
     int todayRequests = 0;
     if (rangeDays == 1) {
       final hourlyMap = (hourlyRoot[todayKey] is Map<String, dynamic>) ? hourlyRoot[todayKey] as Map<String, dynamic> : <String, dynamic>{};
+      int cumulative = 0;
       for (int hour = 0; hour < 24; hour++) {
         final hourKey = hour.toString().padLeft(2, '0');
         final hourNode = (hourlyMap[hourKey] is Map<String, dynamic>) ? hourlyMap[hourKey] as Map<String, dynamic> : <String, dynamic>{};
         final requests = int.tryParse((hourNode['requests'] ?? 0).toString()) ?? 0;
+        cumulative += requests;
         points.add(_UsagePoint(
           day: DateTime(now.year, now.month, now.day, hour),
-          tokens: requests,
+          tokens: cumulative,
         ));
-        todayRequests += requests;
+      }
+      todayRequests = cumulative;
+      // Fallback when hourly buckets are missing but daily request bucket exists.
+      if (todayRequests == 0) {
+        todayRequests = readInt([todayNode['requests']]);
+        if (todayRequests > 0) {
+          for (int i = 0; i < points.length; i++) {
+            points[i] = _UsagePoint(day: points[i].day, tokens: todayRequests);
+          }
+        }
       }
     } else {
       for (int i = rangeDays - 1; i >= 0; i--) {
@@ -563,22 +622,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
       }
     }
 
-    // Backward-compatible fallback for users with total counters but no daily bucket yet.
-    final effectiveTotalRequests = totalRequests > 0 ? totalRequests : (smartSearchRequests + ocrRequests);
-    if (todayRequests == 0 && effectiveTotalRequests > 0 && lastAiActivity != null) {
-      final lastDay = AiUsageTrackerService.getUsageDayKey(lastAiActivity);
-      final todayKey = AiUsageTrackerService.getUsageDayKey(now);
-      if (lastDay == todayKey) {
-        todayRequests = effectiveTotalRequests;
-        if (points.isNotEmpty && rangeDays == 1 && now.hour >= 0 && now.hour < points.length) {
-          points[now.hour] = _UsagePoint(day: points[now.hour].day, tokens: effectiveTotalRequests);
-        } else if (points.isNotEmpty) {
-          points[points.length - 1] = _UsagePoint(day: points.last.day, tokens: effectiveTotalRequests);
+    // Final fallback for legacy records:
+    // when daily/hourly buckets are absent, but totalRequests + last activity
+    // indicate usage happened today, reflect that in today's counter.
+    if (todayRequests == 0 &&
+        totalRequests > 0 &&
+        lastAiActivity != null &&
+        AiUsageTrackerService.getUsageDayKey(lastAiActivity) == todayKey) {
+      todayRequests = totalRequests;
+      if (rangeDays == 1 && points.isNotEmpty) {
+        for (int i = 0; i < points.length; i++) {
+          points[i] = _UsagePoint(day: points[i].day, tokens: todayRequests);
         }
       }
     }
 
-    final todayLimit = baseLimit + bonusLimit;
+    // Daily bucket system handles daily resets automatically
+    // Each new day gets a fresh counter starting at 0
+
+    final todayLimit = baseLimit;
     final todayRemaining = (todayLimit - todayRequests).clamp(0, 1 << 30);
 
     return _AiUsageView(
@@ -1211,7 +1273,8 @@ class _UsageLineChart extends StatelessWidget {
     }
 
     final maxY = points.map((e) => e.tokens).fold<int>(0, (a, b) => a > b ? a : b);
-    final chartMax = maxY <= 0 ? 10.0 : (maxY * 1.2).toDouble();
+    double chartMax = maxY <= 0 ? 10.0 : (maxY * 1.2).toDouble();
+    if (chartMax < 10.0) chartMax = 10.0;
 
     return Container(
       height: 190,

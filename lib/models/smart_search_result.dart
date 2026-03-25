@@ -3,9 +3,12 @@ enum SearchMode {
   smart,  // Combined AI Selector (procedure + disease together)
 }
 
+
 class SmartSearchResult {
   final PackageResult? mainPackage;
   final PackageResult? autoImplant;
+  final List<PackageResult> compatibleImplants;
+  final List<PackageResult> compatibleStratifications;
   final List<PackageResult> suggestedAddons;
   final List<String> blockedRules;
   final String doctorReasoning;
@@ -15,6 +18,8 @@ class SmartSearchResult {
   SmartSearchResult({
     this.mainPackage,
     this.autoImplant,
+    this.compatibleImplants = const [],
+    this.compatibleStratifications = const [],
     this.suggestedAddons = const [],
     this.blockedRules = const [],
     this.doctorReasoning = '',
@@ -22,30 +27,38 @@ class SmartSearchResult {
     this.approvalLikelihood = '',
   });
 
-  factory SmartSearchResult.fromJson(Map<String, dynamic> json) {
-    return SmartSearchResult(
-      mainPackage: json['main_package'] != null
+      factory SmartSearchResult.fromJson(Map<String, dynamic> json) {
+      return SmartSearchResult(
+        mainPackage: json['main_package'] != null
           ? PackageResult.fromJson(json['main_package'])
           : null,
-      autoImplant: json['auto_implant'] != null
+        autoImplant: json['auto_implant'] != null
           ? PackageResult.fromJson(json['auto_implant'])
           : null,
-      suggestedAddons: (json['suggested_addons'] as List<dynamic>?)
-              ?.map((e) => PackageResult.fromJson(e))
-              .toList() ??
+        compatibleImplants: (json['compatible_implants'] as List<dynamic>?)
+            ?.map((e) => PackageResult.fromJson(e))
+            .toList() ??
           [],
-      blockedRules: (json['blocked_rules'] as List<dynamic>?)
-              ?.map((e) => e.toString())
-              .toList() ??
+        compatibleStratifications: (json['compatible_stratifications'] as List<dynamic>?)
+            ?.map((e) => PackageResult.fromJson(e))
+            .toList() ??
           [],
-      doctorReasoning: json['doctor_reasoning'] ?? '',
-      rawPackages: (json['raw_packages'] as List<dynamic>?)
-              ?.map((e) => RawPackage.fromJson(e))
-              .toList() ??
+        suggestedAddons: (json['suggested_addons'] as List<dynamic>?)
+            ?.map((e) => PackageResult.fromJson(e))
+            .toList() ??
           [],
-      approvalLikelihood: json['approval_likelihood'] ?? '',
-    );
-  }
+        blockedRules: (json['blocked_rules'] as List<dynamic>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+          [],
+        doctorReasoning: json['doctor_reasoning'] ?? '',
+        rawPackages: (json['raw_packages'] as List<dynamic>?)
+            ?.map((e) => RawPackage.fromJson(e))
+            .toList() ??
+          [],
+        approvalLikelihood: json['approval_likelihood'] ?? '',
+      );
+      }
 }
 
 class PackageResult {
@@ -57,7 +70,10 @@ class PackageResult {
   final bool isMain;
   final bool isAddon;
   final bool isImplant;
+  final bool isStratification;
   final String? medicalReason;
+  final String? implantType; // e.g., "BARE METAL", "DRUG ELUTING", etc.
+  final int? maxQuantity; // Max quantity allowed for implant
 
   PackageResult({
     required this.packageCode,
@@ -68,7 +84,10 @@ class PackageResult {
     this.isMain = false,
     this.isAddon = false,
     this.isImplant = false,
+    this.isStratification = false,
     this.medicalReason,
+    this.implantType,
+    this.maxQuantity,
   });
 
   factory PackageResult.fromJson(Map<String, dynamic> json) {
@@ -81,7 +100,43 @@ class PackageResult {
       isMain: json['is_main'] ?? false,
       isAddon: json['is_addon'] ?? false,
       isImplant: json['is_implant'] ?? false,
+      isStratification: json['is_stratification'] ?? false,
       medicalReason: json['medical_reason'],
+      implantType: json['implant_type'],
+      maxQuantity: json['max_quantity'] != null
+          ? (json['max_quantity'] as num).toInt()
+          : null,
+    );
+  }
+
+  /// Create a copy with modified fields
+  PackageResult copyWith({
+    String? packageCode,
+    String? packageName,
+    double? rate,
+    String? speciality,
+    String? category,
+    bool? isMain,
+    bool? isAddon,
+    bool? isImplant,
+    bool? isStratification,
+    String? medicalReason,
+    String? implantType,
+    int? maxQuantity,
+  }) {
+    return PackageResult(
+      packageCode: packageCode ?? this.packageCode,
+      packageName: packageName ?? this.packageName,
+      rate: rate ?? this.rate,
+      speciality: speciality ?? this.speciality,
+      category: category ?? this.category,
+      isMain: isMain ?? this.isMain,
+      isAddon: isAddon ?? this.isAddon,
+      isImplant: isImplant ?? this.isImplant,
+      isStratification: isStratification ?? this.isStratification,
+      medicalReason: medicalReason ?? this.medicalReason,
+      implantType: implantType ?? this.implantType,
+      maxQuantity: maxQuantity ?? this.maxQuantity,
     );
   }
 }

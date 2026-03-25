@@ -305,10 +305,10 @@ class OcrPackagesScreen extends StatelessWidget {
               ),
 
               // ── Rate ──
-              if (pkgMap['rate'] != null && pkgMap['rate'] != 0) ...[
+              if (pkgMap['rate'] != null) ...[
                 const SizedBox(height: 6),
                 Text(
-                  '₹ ${pkgMap['rate']}',
+                  '₹ ${pkgMap['rate'] == 0 ? '____' : pkgMap['rate']}',
                   style: OcrTheme.headline(context).copyWith(fontSize: 16, color: Colors.green),
                 ),
               ],

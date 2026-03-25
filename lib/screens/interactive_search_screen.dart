@@ -2,9 +2,14 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import '../config/app_config.dart';
 import '../services/interactive_search_service.dart';
 import '../services/cart_service.dart';
+import '../services/ai_usage_tracker_service.dart';
 import '../models/medical_package.dart';
+import '../models/smart_search_result.dart';
+import '../services/smart_search_service.dart';
+import '../widgets/implant_stratification_selector.dart';
 import 'cart_screen.dart';
 
 enum _ManualSelectionMode { main, addon }
@@ -32,6 +37,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   bool _initialized = false;
   List<MedicalPackage> _manualSearchPool = [];
   bool _manualSearchLoaded = false;
+  List<Map<String, dynamic>> _selectedImplantsInFlow = [];
+  List<Map<String, dynamic>> _selectedStratificationsInFlow = [];
   bool _standaloneSelectedInFlow = false;
   bool _primarySelectedInFlow = false;
   bool _aiLimitDialogVisible = false;
@@ -314,7 +321,145 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   bool _isImplantStep(SearchStep step) {
     final name = step.stepName.toLowerCase();
     final description = step.description.toLowerCase();
-    return name.contains('implant') || description.contains('implant');
+    return name.contains('implant') ||
+        description.contains('implant') ||
+        name.contains('stratification') ||
+        description.contains('stratification');
+  }
+
+  bool _isMainProcedureStep(SearchStep step) {
+    final name = step.stepName.toLowerCase();
+    final description = step.description.toLowerCase();
+    return name.contains('main procedure') ||
+        name.contains('approach') ||
+        description.contains('main package') ||
+        description.contains('main procedure');
+  }
+
+  String _normalizeCode(String value) {
+    return value
+        .toUpperCase()
+        .replaceAll(RegExp(r'\s+'), '')
+        .replaceAll(RegExp(r'[^A-Z0-9\-]'), '')
+        .replaceAll(RegExp(r'-{2,}'), '-')
+        .replaceAll(RegExp(r'^-|-$'), '');
+  }
+
+  Map<String, dynamic> _packageResultToSummaryMap(
+    PackageResult result, {
+    required String categoryLabel,
+  }) {
+    return {
+      'code': result.packageCode,
+      'name': result.packageName,
+      'rate': result.rate,
+      'category': categoryLabel,
+      'specialty': result.speciality,
+      'stratification': result.implantType ?? '',
+    };
+  }
+
+  PackageResult _toPackageResult(SearchOption option, {required bool isMain}) {
+    final optionCode = (option.code ?? '').trim().isNotEmpty
+        ? (option.code ?? '').trim()
+        : _codeFromOptionId(option.id);
+
+    return PackageResult(
+      packageCode: optionCode,
+      packageName: option.label.trim().isEmpty ? 'Selected Package' : option.label.trim(),
+      rate: option.rate ?? 0,
+      speciality: option.specialty ?? '',
+      category: option.description,
+      isMain: isMain,
+    );
+  }
+
+  Future<void> _openImplantStratificationSelectorIfNeeded(
+    BuildContext context,
+    SearchOption selectedOption,
+  ) async {
+    final mainCode = (selectedOption.code ?? '').trim().isNotEmpty
+        ? (selectedOption.code ?? '').trim()
+        : _codeFromOptionId(selectedOption.id);
+    if (mainCode.isEmpty) return;
+
+    final smartSearchService = context.read<SmartSearchService>();
+    await smartSearchService.loadPackages();
+    if (!mounted) return;
+
+    final resolved = smartSearchService.resolveImplantsAndStratifications(mainCode);
+    final implantOptions = resolved['implants'] ?? const <PackageResult>[];
+    final stratificationOptions = resolved['stratifications'] ?? const <PackageResult>[];
+    if (implantOptions.isEmpty && stratificationOptions.isEmpty) return;
+
+    final selectedImplantIds = <String>{};
+    final selectedStratificationIds = <String>{};
+    final selectedImplantPackages = <PackageResult>[];
+    final selectedStratificationPackages = <PackageResult>[];
+
+    await ImplantStratificationSelector.show(
+      context: context,
+      mainPackage: _toPackageResult(selectedOption, isMain: true),
+      implantOptions: implantOptions,
+      stratificationOptions: stratificationOptions,
+      onConfirm: (_, selectedImplants, selectedStratifications) {
+        selectedImplantIds
+          ..clear()
+          ..addAll(selectedImplants.map((e) => _normalizeCode(e.packageCode)));
+        selectedStratificationIds
+          ..clear()
+          ..addAll(selectedStratifications.map((e) => _normalizeCode(e.packageCode)));
+        selectedImplantPackages
+          ..clear()
+          ..addAll(selectedImplants);
+        selectedStratificationPackages
+          ..clear()
+          ..addAll(selectedStratifications);
+      },
+    );
+
+    if (!mounted) return;
+    setState(() {
+      _selectedImplantsInFlow = selectedImplantPackages
+          .map((p) => _packageResultToSummaryMap(p, categoryLabel: 'Implant'))
+          .toList();
+      _selectedStratificationsInFlow = selectedStratificationPackages
+          .map((p) => _packageResultToSummaryMap(p, categoryLabel: 'Stratification'))
+          .toList();
+    });
+
+    bool canSelect(SearchOption option) {
+      final code = (option.code ?? '').trim().isNotEmpty
+          ? (option.code ?? '').trim()
+          : _codeFromOptionId(option.id);
+      if (code.isEmpty) return false;
+      final normalizedCode = _normalizeCode(code);
+      if (normalizedCode.isEmpty) return false;
+      final idLower = option.id.toLowerCase();
+      final labelLower = option.label.toLowerCase();
+      if (idLower.contains('implant') || labelLower.contains('implant')) {
+        return selectedImplantIds.contains(normalizedCode);
+      }
+      if (idLower.contains('strat') || labelLower.contains('strat')) {
+        return selectedStratificationIds.contains(normalizedCode);
+      }
+      return false;
+    }
+
+    // Continue while we keep getting matching implant/stratification steps.
+    for (int hop = 0; hop < 8; hop++) {
+      final currentOptions = List<SearchOption>.from(_service.currentOptions);
+      final option = currentOptions.cast<SearchOption?>().firstWhere(
+            (o) => o != null && canSelect(o),
+            orElse: () => null,
+          );
+      if (option == null) break;
+
+      final ok = await _service.submitSelection(option.id);
+      if (!ok || !mounted || _service.finalRecommendation != null) {
+        break;
+      }
+    }
   }
 
   String _stepTitleWithCount(SearchStep step) {
@@ -397,7 +542,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   void initState() {
     super.initState();
     _service = InteractiveSearchService(
-      apiBaseUrl: 'https://medi-packages-server--claimsureadmin.replit.app',
+      apiBaseUrl: AppConfig.baseUrl,
     );
     _startSearch();
   }
@@ -405,6 +550,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   Future<void> _startSearch() async {
     _primarySelectedInFlow = false;
     _standaloneSelectedInFlow = false;
+    _selectedImplantsInFlow = [];
+    _selectedStratificationsInFlow = [];
     final success = await _service.startSearch(
       query: widget.initialQuery,
       procedure: widget.procedure,
@@ -858,6 +1005,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final appliedRules = _deriveAppliedRules(recommendation);
+    final displayedTotal = _computeDisplayedSelectionTotal(recommendation);
 
     return SingleChildScrollView(
       child: Column(
@@ -906,7 +1054,35 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           ],
 
           // Implant
-          if (recommendation.implantPackage != null) ...[
+          if (_selectedImplantsInFlow.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Selected Implant Packages (${_selectedImplantsInFlow.length})',
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: Colors.orange[800],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final implant in _selectedImplantsInFlow)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _buildPackageCard(
+                        context,
+                        'IMPLANT',
+                        implant,
+                        Colors.orange,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ] else if (recommendation.implantPackage != null) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: _buildPackageCard(
@@ -920,7 +1096,35 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           ],
 
           // Stratification
-          if (recommendation.stratificationPackage != null) ...[
+          if (_selectedStratificationsInFlow.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Selected Stratification Packages (${_selectedStratificationsInFlow.length})',
+                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: const Color(0xFF6D28D9),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  for (final stratification in _selectedStratificationsInFlow)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _buildPackageCard(
+                        context,
+                        'STRATIFICATION',
+                        stratification,
+                        const Color(0xFF7C3AED),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+          ] else if (recommendation.stratificationPackage != null) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: _buildPackageCard(
@@ -1076,7 +1280,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '₹${recommendation.totalCost.toStringAsFixed(0)}',
+                    '₹${displayedTotal.toStringAsFixed(0)}',
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: Colors.green,
@@ -1120,6 +1324,42 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         ],
       ),
     );
+  }
+
+  double _rateFromPackageMap(Map<String, dynamic> package) {
+    final raw = package['rate'] ?? package['RATE'] ?? package['Rate'];
+    if (raw is num) return raw.toDouble();
+    return double.tryParse((raw ?? '').toString().replaceAll(',', '').trim()) ?? 0.0;
+  }
+
+  double _computeDisplayedSelectionTotal(FinalPackageRecommendation recommendation) {
+    double total = 0.0;
+
+    if (recommendation.mainPackage != null) {
+      total += _rateFromPackageMap(recommendation.mainPackage!);
+    }
+
+    if (_selectedImplantsInFlow.isNotEmpty) {
+      for (final pkg in _selectedImplantsInFlow) {
+        total += _rateFromPackageMap(pkg);
+      }
+    } else if (recommendation.implantPackage != null) {
+      total += _rateFromPackageMap(recommendation.implantPackage!);
+    }
+
+    if (_selectedStratificationsInFlow.isNotEmpty) {
+      for (final pkg in _selectedStratificationsInFlow) {
+        total += _rateFromPackageMap(pkg);
+      }
+    } else if (recommendation.stratificationPackage != null) {
+      total += _rateFromPackageMap(recommendation.stratificationPackage!);
+    }
+
+    for (final addon in recommendation.addonPackages) {
+      total += _rateFromPackageMap(addon);
+    }
+
+    return total;
   }
 
   Widget _buildPackageCard(
@@ -1524,6 +1764,13 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       if (pickedPrimary) {
         _primarySelectedInFlow = true;
       }
+
+      if (pickedPrimary && selectedOption != null) {
+        await _openImplantStratificationSelectorIfNeeded(
+          context,
+          selectedOption,
+        );
+      }
     }
 
     if (!success && mounted) {
@@ -1892,16 +2139,36 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     FinalPackageRecommendation recommendation,
   ) async {
     final cartService = context.read<CartService>();
-
-    final packagesToSave = <MedicalPackage>[];
-    if (recommendation.mainPackage != null) {
-      packagesToSave.add(_toMedicalPackage(recommendation.mainPackage!));
+    if (!cartService.isLoaded) {
+      await cartService.loadCarts();
     }
-    if (recommendation.implantPackage != null) {
-      packagesToSave.add(_toMedicalPackage(recommendation.implantPackage!));
+
+    final packagePayloads = <Map<String, dynamic>>[];
+    if (recommendation.mainPackage != null) {
+      packagePayloads.add(recommendation.mainPackage!);
+    }
+    if (_selectedImplantsInFlow.isNotEmpty) {
+      packagePayloads.addAll(_selectedImplantsInFlow);
+    } else if (recommendation.implantPackage != null) {
+      packagePayloads.add(recommendation.implantPackage!);
+    }
+    if (_selectedStratificationsInFlow.isNotEmpty) {
+      packagePayloads.addAll(_selectedStratificationsInFlow);
+    } else if (recommendation.stratificationPackage != null) {
+      packagePayloads.add(recommendation.stratificationPackage!);
     }
     for (final addon in recommendation.addonPackages) {
-      packagesToSave.add(_toMedicalPackage(addon));
+      packagePayloads.add(addon);
+    }
+
+    final packagesToSave = <MedicalPackage>[];
+    final seenCodes = <String>{};
+    for (final payload in packagePayloads) {
+      final code = _extractPackageCode(payload).toUpperCase();
+      if (code.isNotEmpty && !seenCodes.add(code)) {
+        continue;
+      }
+      packagesToSave.add(_toMedicalPackage(payload));
     }
 
     int addedCount = 0;
@@ -1937,9 +2204,15 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       SnackBar(content: Text(message)),
     );
 
+    // Count final "Use This Selection" as one smart-search usage event.
+    await AiUsageTrackerService.recordSmartSearch(
+      promptTokens: 1,
+      completionTokens: 1,
+    );
+
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const CartScreen()),
-      (route) => route.isFirst,
+      (_) => false,
     );
   }
 
@@ -1954,14 +2227,14 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
     return MedicalPackage.fromJson({
       'SR NO': '',
-      'PACKAGE CATEGORY': (pkg['package_category'] ?? 'Interactive Selection').toString(),
+      'PACKAGE CATEGORY': (pkg['package_category'] ?? pkg['category'] ?? 'Interactive Selection').toString(),
       'SPECIALITY': (pkg['specialty'] ?? '').toString(),
-      'PACKAGE CODE': (pkg['code'] ?? '').toString(),
+      'PACKAGE CODE': _extractPackageCode(pkg),
       'PACKAGE NAME': (pkg['name'] ?? pkg['label'] ?? 'Selected Package').toString(),
       'RATE': parseRate(pkg['rate'] ?? pkg['RATE']),
       'GOVT RESERVE': 'NO',
       'IMPLANT': 'NO IMPLANT',
-      'STRATIFICATION PACKAGE': '',
+      'STRATIFICATION PACKAGE': (pkg['stratification'] ?? '').toString(),
       'PRE AUTH DOCUMENT': (pkg['pre_auth_document'] ?? pkg['preAuthDocument'] ?? '').toString(),
       'CLAIM DOCUMENT': (pkg['claim_document'] ?? pkg['claimDocument'] ?? '').toString(),
     });

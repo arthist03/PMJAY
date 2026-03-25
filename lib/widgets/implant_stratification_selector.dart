@@ -1,0 +1,563 @@
+import 'package:flutter/material.dart';
+import '../models/smart_search_result.dart';
+
+/// A dialog that allows users to select implants and stratifications
+/// for a main package before adding to cart.
+class ImplantStratificationSelector extends StatefulWidget {
+  final PackageResult mainPackage;
+  final List<PackageResult> implantOptions;
+  final List<PackageResult> stratificationOptions;
+  final Function(
+    PackageResult mainPackage,
+    List<PackageResult> selectedImplants,
+    List<PackageResult> selectedStratifications,
+  ) onConfirm;
+  final VoidCallback? onCancel;
+
+  const ImplantStratificationSelector({
+    Key? key,
+    required this.mainPackage,
+    required this.implantOptions,
+    required this.stratificationOptions,
+    required this.onConfirm,
+    this.onCancel,
+  }) : super(key: key);
+
+  /// Show the selector as a full screen route
+  static Future<void> show({
+    required BuildContext context,
+    required PackageResult mainPackage,
+    required List<PackageResult> implantOptions,
+    required List<PackageResult> stratificationOptions,
+    required Function(
+      PackageResult mainPackage,
+      List<PackageResult> selectedImplants,
+      List<PackageResult> selectedStratifications,
+    ) onConfirm,
+    VoidCallback? onCancel,
+  }) async {
+    final hasOptions = implantOptions.isNotEmpty || stratificationOptions.isNotEmpty;
+
+    if (!hasOptions) {
+      // No options available, just confirm with main package
+      onConfirm(mainPackage, [], []);
+      return;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (context) => ImplantStratificationSelector(
+          mainPackage: mainPackage,
+          implantOptions: implantOptions,
+          stratificationOptions: stratificationOptions,
+          onConfirm: onConfirm,
+          onCancel: onCancel,
+        ),
+      ),
+    );
+  }
+
+  @override
+  State<ImplantStratificationSelector> createState() =>
+      _ImplantStratificationSelectorState();
+}
+
+class _ImplantStratificationSelectorState
+    extends State<ImplantStratificationSelector> {
+  final Set<String> _selectedImplantCodes = {};
+  final Set<String> _selectedStratificationCodes = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final hasImplants = widget.implantOptions.isNotEmpty;
+    final hasStratifications = widget.stratificationOptions.isNotEmpty;
+
+    return WillPopScope(
+      onWillPop: () async {
+        widget.onCancel?.call();
+        return true;
+      },
+      child: Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        appBar: AppBar(
+          leading: IconButton(
+            onPressed: () {
+              Navigator.pop(context);
+              widget.onCancel?.call();
+            },
+            icon: const Icon(Icons.arrow_back_ios_new_rounded),
+          ),
+          titleSpacing: 0,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Package Options',
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Text(
+                'Select implants and stratifications',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: isDark ? Colors.white70 : Colors.black54,
+                ),
+              ),
+            ],
+          ),
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+              child: _buildMainPackageSummary(theme, isDark),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (hasImplants) ...[
+                      const SizedBox(height: 10),
+                      _buildSectionHeader(
+                        theme,
+                        'Implant Options',
+                        Icons.hardware,
+                        Colors.orange,
+                        widget.implantOptions.length,
+                      ),
+                      const SizedBox(height: 8),
+                      ..._buildSelectionCards(
+                        widget.implantOptions,
+                        _selectedImplantCodes,
+                        Colors.orange,
+                        isImplant: true,
+                      ),
+                    ],
+                    if (hasStratifications) ...[
+                      const SizedBox(height: 12),
+                      _buildSectionHeader(
+                        theme,
+                        'Add On Stratification (If Any)',
+                        Icons.layers,
+                        const Color(0xFF7C3AED),
+                        widget.stratificationOptions.length,
+                      ),
+                      const SizedBox(height: 8),
+                      ..._buildSelectionCards(
+                        widget.stratificationOptions,
+                        _selectedStratificationCodes,
+                        const Color(0xFF7C3AED),
+                        isImplant: false,
+                      ),
+                    ],
+                    const SizedBox(height: 16),
+                  ],
+                ),
+              ),
+            ),
+            _buildBottomActionBar(theme),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMainPackageSummary(ThemeData theme, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.green.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.green.withOpacity(0.3)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.green.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const Text(
+              'PRIMARY',
+              style: TextStyle(
+                color: Colors.green,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  widget.mainPackage.packageCode,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  widget.mainPackage.packageName.split('\n').first,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          Text(
+            widget.mainPackage.rate == 0 ? '₹____' : '₹${widget.mainPackage.rate.toStringAsFixed(0)}',
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: Colors.green,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(
+    ThemeData theme,
+    String title,
+    IconData icon,
+    Color color,
+    int count,
+  ) {
+    return Row(
+      children: [
+        Icon(icon, size: 20, color: color),
+        const SizedBox(width: 8),
+        Text(
+          title,
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.15),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            '$count options',
+            style: TextStyle(
+              fontSize: 11,
+              color: color,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        const Spacer(),
+        TextButton(
+          onPressed: () {
+            setState(() {
+              if (icon == Icons.hardware) {
+                _selectedImplantCodes.clear();
+              } else {
+                _selectedStratificationCodes.clear();
+              }
+            });
+          },
+          child: const Text('Clear'),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _buildSelectionCards(
+    List<PackageResult> options,
+    Set<String> selectedCodes,
+    Color accentColor, {
+    required bool isImplant,
+  }) {
+    return options.map((option) {
+      final isSelected = selectedCodes.contains(option.packageCode);
+
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: InkWell(
+          onTap: () {
+            setState(() {
+              if (isSelected) {
+                selectedCodes.remove(option.packageCode);
+              } else {
+                selectedCodes.add(option.packageCode);
+              }
+            });
+          },
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? accentColor.withOpacity(0.12)
+                  : Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isSelected
+                    ? accentColor
+                    : Colors.grey.withOpacity(0.3),
+                width: isSelected ? 2 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                // Checkbox
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: isSelected ? accentColor : Colors.transparent,
+                    border: Border.all(
+                      color: isSelected ? accentColor : Colors.grey,
+                      width: 2,
+                    ),
+                  ),
+                  child: isSelected
+                      ? const Icon(Icons.check, size: 16, color: Colors.white)
+                      : null,
+                ),
+                const SizedBox(width: 12),
+
+                // Package details
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withOpacity(0.1),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              option.packageCode,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        option.packageName.split('\n').first,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (option.implantType != null && option.implantType!.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          option.implantType!,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: isSelected ? accentColor.withOpacity(0.8) : Colors.grey[700],
+                            fontStyle: FontStyle.italic,
+                            height: 1.3,
+                          ),
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                      if (option.maxQuantity != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'Max quantity: ${option.maxQuantity}',
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                const SizedBox(width: 8),
+                // Rate
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 64, maxWidth: 86),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        option.rate == 0 ? '₹____' : '₹${option.rate.toStringAsFixed(0)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: accentColor,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      if (option.maxQuantity != null && option.maxQuantity! > 1)
+                        Text(
+                          'per unit',
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Colors.grey[500],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }).toList();
+  }
+
+  Widget _buildBottomActionBar(ThemeData theme) {
+    final selectedImplants = widget.implantOptions
+        .where((o) => _selectedImplantCodes.contains(o.packageCode))
+        .toList();
+    final selectedStratifications = widget.stratificationOptions
+        .where((o) => _selectedStratificationCodes.contains(o.packageCode))
+        .toList();
+
+    final implantTotal = selectedImplants.fold<double>(
+      0,
+      (sum, item) => sum + item.rate,
+    );
+    final stratTotal = selectedStratifications.fold<double>(
+      0,
+      (sum, item) => sum + item.rate,
+    );
+    final grandTotal = widget.mainPackage.rate + implantTotal + stratTotal;
+
+    final totalSelections = selectedImplants.length + selectedStratifications.length;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.cardColor,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.1),
+            blurRadius: 10,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Selection summary
+            if (totalSelections > 0) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '$totalSelections option${totalSelections == 1 ? '' : 's'} selected',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: Colors.grey[600],
+                    ),
+                  ),
+                  if (implantTotal > 0 || stratTotal > 0)
+                    Text(
+                      '+₹${(implantTotal + stratTotal).toStringAsFixed(0)}',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+
+            // Total and action buttons
+            Row(
+              children: [
+                // Total cost
+                Expanded(
+                  flex: 2,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Total Package Cost',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: Colors.grey[600],
+                        ),
+                      ),
+                      Text(
+                        grandTotal == 0 ? '₹____' : '₹${grandTotal.toStringAsFixed(0)}',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          color: Colors.green,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // Skip button
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    widget.onConfirm(widget.mainPackage, [], []);
+                  },
+                  child: const Text('Skip'),
+                ),
+                const SizedBox(width: 8),
+
+                // Confirm button
+                ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(context);
+                    widget.onConfirm(
+                      widget.mainPackage,
+                      selectedImplants,
+                      selectedStratifications,
+                    );
+                  },
+                  icon: const Icon(Icons.check_circle, size: 20),
+                  label: const Text('Confirm'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: theme.colorScheme.primary,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

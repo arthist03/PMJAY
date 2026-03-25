@@ -12,6 +12,7 @@ class AiLimitStatus {
   final int remaining;
   final int resetCount;
   final String role;
+  final String dayKey;
 
   const AiLimitStatus({
     required this.allowed,
@@ -22,6 +23,7 @@ class AiLimitStatus {
     required this.remaining,
     required this.resetCount,
     required this.role,
+    this.dayKey = '',
   });
 
   String get message => 'AI usage limit reached today ($usedToday/$limit) for $role account.';
@@ -39,11 +41,16 @@ class AiUsageTrackerService {
   }
 
   static String getUsageDayKey([DateTime? now]) {
-    return DateFormat('yyyy-MM-dd').format(_toIst(now ?? DateTime.now()));
+    final ist = _toIst(now ?? DateTime.now());
+    final y = ist.year.toString().padLeft(4, '0');
+    final m = ist.month.toString().padLeft(2, '0');
+    final d = ist.day.toString().padLeft(2, '0');
+    return '$y-$m-$d';
   }
 
   static String getUsageHourKey([DateTime? now]) {
-    return DateFormat('HH').format(_toIst(now ?? DateTime.now()));
+    final ist = _toIst(now ?? DateTime.now());
+    return ist.hour.toString().padLeft(2, '0');
   }
 
   static Future<AiLimitStatus> getLimitStatus() async {
@@ -64,45 +71,7 @@ class AiUsageTrackerService {
     try {
       final doc = await _firestore.collection('users').doc(currentUser.uid).get();
       final data = doc.data() ?? const <String, dynamic>{};
-      final usage = (data['aiUsage'] is Map<String, dynamic>) ? data['aiUsage'] as Map<String, dynamic> : const <String, dynamic>{};
-
-      final role = (data['role'] ?? 'user').toString();
-      final baseLimit = _defaultDailyLimit;
-      final resetCount = _asInt(usage['resetCount']) ?? _asInt(data['aiResetCount']) ?? 0;
-
-      final dayKey = getUsageDayKey();
-      final dailyMap = (usage['daily'] is Map<String, dynamic>) ? usage['daily'] as Map<String, dynamic> : const <String, dynamic>{};
-      final todayNode = (dailyMap[dayKey] is Map<String, dynamic>) ? dailyMap[dayKey] as Map<String, dynamic> : const <String, dynamic>{};
-      int usedToday = _asInt(todayNode['requests']) ?? 0;
-      final bonusLimit = _asInt(todayNode['bonusRequests']) ?? 0;
-
-      // Backward-compatible fallback for users who have total counters but no daily buckets yet.
-      if (usedToday == 0) {
-        final totalRequests =
-            _asInt(usage['totalRequests']) ??
-            _asInt(data['aiRequestCount']) ??
-            _asInt(data['smartSearchCount']) ??
-            _asInt(data['aiSmartSearchCount']) ??
-            _asInt(data['aiOcrCount']) ??
-            0;
-        final lastUsedAt = _asDate(usage['lastUsedAt']) ?? _asDate(data['aiLastUsedAt']);
-        if (totalRequests > 0 && lastUsedAt != null && getUsageDayKey(lastUsedAt) == dayKey) {
-          usedToday = totalRequests;
-        }
-      }
-      final limit = baseLimit + bonusLimit;
-      final remaining = (limit - usedToday).clamp(0, 1 << 30);
-
-      return AiLimitStatus(
-        allowed: usedToday < limit,
-        usedToday: usedToday,
-        baseLimit: baseLimit,
-        bonusLimit: bonusLimit,
-        limit: limit,
-        remaining: remaining,
-        resetCount: resetCount,
-        role: role,
-      );
+      return _statusFromUserData(data);
     } catch (e) {
       debugPrint('Failed to read AI limit status: $e');
       return const AiLimitStatus(
@@ -118,17 +87,77 @@ class AiUsageTrackerService {
     }
   }
 
+  static Stream<AiLimitStatus> watchLimitStatus() {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) {
+      return Stream.value(
+        const AiLimitStatus(
+          allowed: false,
+          usedToday: 0,
+          baseLimit: _defaultDailyLimit,
+          bonusLimit: 0,
+          limit: _defaultDailyLimit,
+          remaining: 0,
+          resetCount: 0,
+          role: 'user',
+        ),
+      );
+    }
+
+    return _firestore
+        .collection('users')
+        .doc(currentUser.uid)
+        .snapshots(includeMetadataChanges: true)
+        .map((doc) {
+          final data = doc.data() ?? const <String, dynamic>{};
+          return _statusFromUserData(data);
+        })
+        .handleError((error, stack) {
+          debugPrint('Failed to watch AI limit status: $error');
+        });
+  }
+
+  static AiLimitStatus _statusFromUserData(Map<String, dynamic> data) {
+    final usage = (data['aiUsage'] is Map<String, dynamic>)
+        ? data['aiUsage'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+
+    final role = (data['role'] ?? 'user').toString();
+    final baseLimit = _defaultDailyLimit;
+    final resetCount = _asInt(usage['resetCount']) ?? _asInt(data['aiResetCount']) ?? 0;
+    final dayKey = getUsageDayKey();
+
+    final dailyMap = (usage['daily'] is Map<String, dynamic>)
+        ? usage['daily'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    final todayNode = (dailyMap[dayKey] is Map<String, dynamic>)
+        ? dailyMap[dayKey] as Map<String, dynamic>
+        : const <String, dynamic>{};
+
+    int usedToday = _asInt(todayNode['requests']) ?? 0;
+    final bonusLimit = 0;
+    final limit = baseLimit; // Strict per-user daily limit
+    final remaining = (limit - usedToday).clamp(0, 1 << 30);
+
+    return AiLimitStatus(
+      allowed: usedToday < limit,
+      usedToday: usedToday,
+      baseLimit: baseLimit,
+      bonusLimit: bonusLimit,
+      limit: limit,
+      remaining: remaining,
+      resetCount: resetCount,
+      role: role,
+      dayKey: dayKey,
+    );
+  }
+
   static int? _asInt(dynamic value) {
     final parsed = int.tryParse((value ?? '').toString());
     return parsed;
   }
 
-  static DateTime? _asDate(dynamic value) {
-    if (value == null) return null;
-    if (value is Timestamp) return value.toDate();
-    if (value is DateTime) return value;
-    return DateTime.tryParse(value.toString());
-  }
+
 
   static Future<void> recordSmartSearch({
     required int promptTokens,
@@ -168,35 +197,36 @@ class AiUsageTrackerService {
       final safeCompletion = completionTokens < 0 ? 0 : completionTokens;
       final totalTokens = safePrompt + safeCompletion;
 
-      final updatePayload = <String, dynamic>{
-        'aiUsage.totalRequests': FieldValue.increment(1),
-        'aiUsage.totalTokens': FieldValue.increment(totalTokens),
-        'aiUsage.promptTokens': FieldValue.increment(safePrompt),
-        'aiUsage.completionTokens': FieldValue.increment(safeCompletion),
-        'aiUsage.smartSearchRequests': FieldValue.increment(smartSearchRequests),
-        'aiUsage.ocrRequests': FieldValue.increment(ocrRequests),
-        'aiUsage.lastUsedAt': FieldValue.serverTimestamp(),
-        // Flat mirrors for backward compatibility with admin dashboards.
-        'aiRequestCount': FieldValue.increment(1),
-        'aiTokensTotal': FieldValue.increment(totalTokens),
-        'aiPromptTokens': FieldValue.increment(safePrompt),
-        'aiCompletionTokens': FieldValue.increment(safeCompletion),
-        'aiSmartSearchCount': FieldValue.increment(smartSearchRequests),
-        'aiOcrCount': FieldValue.increment(ocrRequests),
-        'aiLastUsedAt': FieldValue.serverTimestamp(),
-      };
-
       final dayKey = getUsageDayKey();
       final hourKey = getUsageHourKey();
-      updatePayload['aiUsage.daily.$dayKey.requests'] = FieldValue.increment(1);
-      updatePayload['aiUsage.daily.$dayKey.tokens'] = FieldValue.increment(totalTokens);
-      updatePayload['aiUsage.daily.$dayKey.completionTokens'] = FieldValue.increment(safeCompletion);
-      updatePayload['aiUsage.daily.$dayKey.smartSearchRequests'] = FieldValue.increment(smartSearchRequests);
-      updatePayload['aiUsage.daily.$dayKey.ocrRequests'] = FieldValue.increment(ocrRequests);
-      updatePayload['aiUsage.hourly.$dayKey.$hourKey.requests'] = FieldValue.increment(1);
-      updatePayload['aiUsage.hourly.$dayKey.$hourKey.tokens'] = FieldValue.increment(totalTokens);
+      final userRef = _firestore.collection('users').doc(currentUser.uid);
 
-      await _firestore.collection('users').doc(currentUser.uid).set(updatePayload, SetOptions(merge: true));
+      final updatePayload = <Object, dynamic>{
+        // Daily bucket - used for daily limits
+        FieldPath(['aiUsage', 'daily', dayKey, 'requests']): FieldValue.increment(1),
+        FieldPath(['aiUsage', 'daily', dayKey, 'tokens']): FieldValue.increment(totalTokens),
+        FieldPath(['aiUsage', 'daily', dayKey, 'completionTokens']): FieldValue.increment(safeCompletion),
+        FieldPath(['aiUsage', 'daily', dayKey, 'smartSearchRequests']): FieldValue.increment(smartSearchRequests),
+        FieldPath(['aiUsage', 'daily', dayKey, 'ocrRequests']): FieldValue.increment(ocrRequests),
+        // Hourly bucket
+        FieldPath(['aiUsage', 'hourly', dayKey, hourKey, 'requests']): FieldValue.increment(1),
+        FieldPath(['aiUsage', 'hourly', dayKey, hourKey, 'tokens']): FieldValue.increment(totalTokens),
+        // Totals
+        FieldPath(['aiUsage', 'totalRequests']): FieldValue.increment(1),
+        FieldPath(['aiUsage', 'totalTokens']): FieldValue.increment(totalTokens),
+        FieldPath(['aiUsage', 'promptTokens']): FieldValue.increment(safePrompt),
+        FieldPath(['aiUsage', 'completionTokens']): FieldValue.increment(safeCompletion),
+        FieldPath(['aiUsage', 'smartSearchRequests']): FieldValue.increment(smartSearchRequests),
+        FieldPath(['aiUsage', 'ocrRequests']): FieldValue.increment(ocrRequests),
+        FieldPath(['aiUsage', 'lastUsedAt']): FieldValue.serverTimestamp(),
+      };
+
+      try {
+        await userRef.update(updatePayload);
+      } catch (_) {
+        await userRef.set(<String, dynamic>{'aiUsage': <String, dynamic>{}}, SetOptions(merge: true));
+        await userRef.update(updatePayload);
+      }
     } catch (e) {
       debugPrint('AI usage tracking failed: $e');
     }

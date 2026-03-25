@@ -4,6 +4,7 @@ import 'package:animate_do/animate_do.dart';
 import '../services/cart_service.dart';
 import '../models/cart_item_model.dart';
 import 'checklist_screen.dart';
+import 'home_screen.dart';
 
 class CartScreen extends StatefulWidget {
   const CartScreen({super.key});
@@ -98,6 +99,19 @@ class _CartScreenState extends State<CartScreen> {
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_rounded),
+          onPressed: () {
+            if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            } else {
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(builder: (_) => const HomeScreen()),
+                (route) => false,
+              );
+            }
+          },
+        ),
         title: Text('My Package Lists', style: TextStyle(fontWeight: FontWeight.w700, color: theme.colorScheme.onSurface)),
         centerTitle: true,
         backgroundColor: theme.scaffoldBackgroundColor,
@@ -127,8 +141,32 @@ class _CartScreenState extends State<CartScreen> {
                     const SizedBox(height: 8),
                     Text(
                       'Add a package from the home screen\nand a list will be created automatically!',
-                      style: TextStyle(color: theme.hintColor),
                       textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 24),
+                    SizedBox(
+                      width: 200,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          if (Navigator.canPop(context)) {
+                            Navigator.pop(context);
+                          } else {
+                            Navigator.of(context).pushAndRemoveUntil(
+                              MaterialPageRoute(builder: (_) => const HomeScreen()),
+                              (route) => false,
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                        label: const Text('Go Back', style: TextStyle(fontWeight: FontWeight.bold)),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: theme.colorScheme.primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          elevation: 0,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -348,7 +386,7 @@ class _CartScreenState extends State<CartScreen> {
                         const SizedBox(width: 6),
                         // Price
                         Text(
-                          isZero ? '₹ --' : '₹${pkg.rate.toStringAsFixed(0)}',
+                          isZero ? '₹____' : '₹${pkg.rate.toStringAsFixed(0)}',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -382,7 +420,7 @@ class _CartScreenState extends State<CartScreen> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          'Some packages show ₹0 — please check Package Stratification for actual rates.',
+                          'Some packages show ₹____ — please check Package Stratification for actual rates.',
                           style: TextStyle(fontSize: 11, color: Colors.amber.shade700, fontWeight: FontWeight.w500),
                         ),
                       ),
@@ -412,7 +450,7 @@ class _CartScreenState extends State<CartScreen> {
                         ),
                       ),
                       Text(
-                        '₹${totalPrice.toStringAsFixed(0)}',
+                        totalPrice == 0 ? '₹____' : '₹${totalPrice.toStringAsFixed(0)}',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
@@ -493,4 +531,4 @@ class _CartScreenState extends State<CartScreen> {
       ),
     );
   }
-}
+} 

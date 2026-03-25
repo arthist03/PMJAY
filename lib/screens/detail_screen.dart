@@ -3,11 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:animate_do/animate_do.dart';
 import '../models/medical_package.dart';
+import '../models/smart_search_result.dart';
 import '../utils/animations.dart';
 import '../widgets/custom_snackbar.dart';
+import '../widgets/implant_stratification_selector.dart';
 import 'package:provider/provider.dart';
 import '../services/data_service.dart';
 import '../services/cart_service.dart';
+import '../services/smart_search_service.dart';
 
 class DetailScreen extends StatelessWidget {
   final MedicalPackage package;
@@ -32,7 +35,7 @@ MAA YOJANA Package Details
 --------------------------
 Code: ${package.packageCode}
 Name: ${package.packageName}
-Rate: ₹${package.rate}
+Rate: ${package.rate == 0 ? '₹____' : '₹${package.rate}'}
 ${isRobotic ? 'Speciality Name' : 'Speciality'}: ${isRobotic ? package.specialityName : package.speciality}
 ${isRobotic ? 'Package Type' : 'Package Category'}: ${package.packageCategory}
 SR NO: ${package.srNo}
@@ -71,6 +74,36 @@ ${package.claimDocument}
     return decision ?? false;
   }
 
+  /// Convert a PackageResult to MedicalPackage by looking up full details
+  MedicalPackage? _packageResultToMedicalPackage(
+    PackageResult result,
+    SmartSearchService smartSearchService,
+  ) {
+    // Try to get full package data from the service
+    final fullPkgData = smartSearchService.getPackageByCode(result.packageCode);
+
+    if (fullPkgData != null) {
+      return MedicalPackage.fromJson(fullPkgData);
+    }
+
+    // Fallback: create a minimal MedicalPackage from PackageResult
+    return MedicalPackage(
+      srNo: '',
+      packageCategory: result.category,
+      speciality: result.speciality,
+      packageCode: result.packageCode,
+      packageName: result.packageName,
+      rate: result.rate,
+      govtReserve: '',
+      implant: result.isImplant ? 'YES' : 'NO IMPLANT',
+      packageStratification: result.isStratification
+          ? (result.implantType ?? 'STRATIFICATION')
+          : 'NO STRATIFICATION',
+      preAuthDocument: '',
+      claimDocument: '',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -106,13 +139,35 @@ ${package.claimDocument}
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-        child: Column(
-          children: [
+        child: Consumer<SmartSearchService>(
+          builder: (context, smartSearchService, _) {
+            final resolved = smartSearchService.resolveImplantsAndStratifications(
+              package.packageCode,
+            );
+            final implantPackages = resolved['implants'] ?? const <PackageResult>[];
+            final stratificationPackages =
+                resolved['stratifications'] ?? const <PackageResult>[];
+
+            return Column(
+              children: [
             FadeInUp(duration: const Duration(milliseconds: 300), child: _buildHeroHeader(context, theme, isDark)),
             const SizedBox(height: 12),
             FadeInUp(duration: const Duration(milliseconds: 300), delay: const Duration(milliseconds: 80), child: _buildInfoCard(context, theme, isDark)),
             const SizedBox(height: 12),
-            if (package.implant.isNotEmpty &&
+            if (implantPackages.isNotEmpty) ...[
+              FadeInUp(
+                duration: const Duration(milliseconds: 300),
+                delay: const Duration(milliseconds: 120),
+                child: _buildSectionCard(
+                  context, theme, isDark,
+                  icon: Icons.settings_suggest_outlined,
+                  iconColor: Colors.purple,
+                  title: 'IMPLANT PACKAGE',
+                  child: _buildResolvedPackageList(implantPackages, theme, Colors.purple),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ] else if (package.implant.isNotEmpty &&
                 package.implant.toUpperCase() != 'NO IMPLANT' &&
                 package.implant.toUpperCase() != 'NO') ...[
               FadeInUp(
@@ -128,7 +183,20 @@ ${package.claimDocument}
               ),
               const SizedBox(height: 12),
             ],
-            if (package.packageStratification.isNotEmpty &&
+            if (stratificationPackages.isNotEmpty) ...[
+              FadeInUp(
+                duration: const Duration(milliseconds: 300),
+                delay: const Duration(milliseconds: 140),
+                child: _buildSectionCard(
+                  context, theme, isDark,
+                  icon: Icons.layers_outlined,
+                  iconColor: Colors.blue,
+                  title: package.packageList == 'Robotic' ? 'Procedure Type' : 'STRATIFICATION PACKAGE',
+                  child: _buildResolvedPackageList(stratificationPackages, theme, Colors.blue),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ] else if (package.packageStratification.isNotEmpty &&
                 package.packageStratification.toUpperCase() != 'NO STRATIFICATION') ...[
               FadeInUp(
                 duration: const Duration(milliseconds: 300),
@@ -164,11 +232,13 @@ ${package.claimDocument}
                 accentColor: const Color(0xFF00897B),
               ),
             ),
-          ],
+              ],
+            );
+          },
         ),
       ),
-      floatingActionButton: Consumer<CartService>(
-        builder: (context, cartService, _) {
+      floatingActionButton: Consumer2<CartService, SmartSearchService>(
+        builder: (context, cartService, smartSearchService, _) {
           final activeCart = cartService.activeCart;
           final isAlreadyInList = activeCart != null &&
               activeCart.packages.any((p) => p.packageCode == package.packageCode);
@@ -177,26 +247,100 @@ ${package.claimDocument}
             onPressed: isAlreadyInList
                 ? null
                 : () async {
-                    final added = await cartService.addPackageToCart(package);
-                    if (context.mounted) {
-                      final cart = cartService.activeCart;
-                      final failureMessage = cartService.lastAddError ?? 'Unable to add package';
+                    // Check for implants and stratifications
+                    await smartSearchService.loadPackages();
+                    final resolved = smartSearchService.resolveImplantsAndStratifications(package.packageCode);
+                    final implantOptions = resolved['implants'] ?? [];
+                    final stratificationOptions = resolved['stratifications'] ?? [];
+                    final hasOptions = implantOptions.isNotEmpty || stratificationOptions.isNotEmpty;
 
-                      if (!added && cartService.lastAddWasRuleViolation) {
-                        final proceed = await _confirmRuleViolation(context, failureMessage);
-                        if (!context.mounted) return;
-                        if (proceed) {
-                          final forced = await cartService.forceAddPackageToCart(package);
+                    if (hasOptions && context.mounted) {
+                      // Show the implant/stratification selector
+                      final mainPkgResult = PackageResult(
+                        packageCode: package.packageCode,
+                        packageName: package.packageName,
+                        rate: package.rate.toDouble(),
+                        speciality: package.speciality.isNotEmpty ? package.speciality : package.specialityName,
+                        category: package.packageCategory,
+                        isMain: true,
+                      );
+
+                      await ImplantStratificationSelector.show(
+                        context: context,
+                        mainPackage: mainPkgResult,
+                        implantOptions: implantOptions,
+                        stratificationOptions: stratificationOptions,
+                        onConfirm: (main, selectedImplants, selectedStratifications) async {
+                          // Add main package first
+                          bool addedMain = await cartService.addPackageToCart(package);
+                          if (!addedMain && cartService.lastAddWasRuleViolation) {
+                            if (!context.mounted) return;
+                            final proceed = await _confirmRuleViolation(context, cartService.lastAddError ?? 'Rule violation');
+                            if (proceed && context.mounted) {
+                              addedMain = await cartService.forceAddPackageToCart(package);
+                            }
+                          }
+
+                          if (!addedMain) {
+                            if (context.mounted) {
+                              CustomSnackBar.show(context, cartService.lastAddError ?? 'Unable to add package');
+                            }
+                            return;
+                          }
+
+                          // Add selected implants
+                          int implantCount = 0;
+                          for (final implant in selectedImplants) {
+                            final implantPkg = _packageResultToMedicalPackage(implant, smartSearchService);
+                            if (implantPkg != null) {
+                              final addedImplant = await cartService.addPackageToCart(implantPkg);
+                              if (addedImplant) implantCount++;
+                            }
+                          }
+
+                          // Add selected stratifications
+                          int stratCount = 0;
+                          for (final strat in selectedStratifications) {
+                            final stratPkg = _packageResultToMedicalPackage(strat, smartSearchService);
+                            if (stratPkg != null) {
+                              final addedStrat = await cartService.addPackageToCart(stratPkg);
+                              if (addedStrat) stratCount++;
+                            }
+                          }
+
+                          if (context.mounted) {
+                            final cart = cartService.activeCart;
+                            final totalAdded = 1 + implantCount + stratCount;
+                            CustomSnackBar.show(
+                              context,
+                              'Added $totalAdded package${totalAdded > 1 ? 's' : ''} to ${cart?.number ?? "Package List"}',
+                            );
+                          }
+                        },
+                      );
+                    } else {
+                      // No implant/stratification options, add directly
+                      final added = await cartService.addPackageToCart(package);
+                      if (context.mounted) {
+                        final cart = cartService.activeCart;
+                        final failureMessage = cartService.lastAddError ?? 'Unable to add package';
+
+                        if (!added && cartService.lastAddWasRuleViolation) {
+                          final proceed = await _confirmRuleViolation(context, failureMessage);
                           if (!context.mounted) return;
-                          CustomSnackBar.show(
-                            context,
-                            forced ? 'Added to ${cart?.number ?? "Package List"}' : (cartService.lastAddError ?? failureMessage),
-                          );
-                          return;
+                          if (proceed) {
+                            final forced = await cartService.forceAddPackageToCart(package);
+                            if (!context.mounted) return;
+                            CustomSnackBar.show(
+                              context,
+                              forced ? 'Added to ${cart?.number ?? "Package List"}' : (cartService.lastAddError ?? failureMessage),
+                            );
+                            return;
+                          }
                         }
-                      }
 
-                      CustomSnackBar.show(context, added ? 'Added to ${cart?.number ?? "Package List"}' : failureMessage);
+                        CustomSnackBar.show(context, added ? 'Added to ${cart?.number ?? "Package List"}' : failureMessage);
+                      }
                     }
                   },
             icon: Icon(isAlreadyInList ? Icons.check : Icons.playlist_add),
@@ -279,7 +423,7 @@ ${package.claimDocument}
                     border: Border.all(color: theme.colorScheme.secondary.withOpacity(0.3)),
                   ),
                   child: Text(
-                    '₹${package.rate}',
+                    package.rate == 0 ? '₹____' : '₹${package.rate}',
                     style: TextStyle(
                       fontSize: 20,
                       fontWeight: FontWeight.w900,
@@ -344,7 +488,7 @@ ${package.claimDocument}
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   fontSize: 14,
                                   height: 1.5,
-                                  color: theme.colorScheme.onBackground.withOpacity(0.75),
+                                  color: theme.colorScheme.onSurface.withOpacity(0.75),
                                 ),
                               ),
                             ),
@@ -678,6 +822,71 @@ ${package.claimDocument}
         value,
         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: theme.colorScheme.primary),
       ),
+    );
+  }
+
+  Widget _buildResolvedPackageList(
+    List<PackageResult> packages,
+    ThemeData theme,
+    Color accentColor,
+  ) {
+    return Column(
+      children: packages.map((pkg) {
+        return Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: accentColor.withOpacity(0.08),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: accentColor.withOpacity(0.22)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      pkg.packageCode,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: accentColor,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      pkg.packageName.split('\n').first,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (pkg.implantType != null && pkg.implantType!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        pkg.implantType!,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: accentColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                pkg.rate == 0 ? '₹____' : '₹${pkg.rate.toStringAsFixed(0)}',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: accentColor,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        );
+      }).toList(),
     );
   }
 }

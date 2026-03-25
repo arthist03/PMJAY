@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../config/app_config.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -10,6 +11,7 @@ import '../features/ocr/widgets/ocr_error_boundary.dart';
 import '../utils/page_transitions.dart';
 import 'dart:async';
 import '../services/data_service.dart';
+import '../config/app_config.dart';
 import '../models/medical_package.dart';
 import '../utils/animations.dart';
 import 'detail_screen.dart';
@@ -68,6 +70,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final ds = context.read<DataService>();
+      final ss = context.read<SmartSearchService>();
       final auth = context.read<AuthService>();
       final feedbackService = FeedbackService();
 
@@ -79,6 +82,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       }
 
       await ds.loadDataset('packages');
+      await ss.loadPackages();
 
       if (auth.currentUser != null && mounted) {
         feedbackService.checkAndShowFeedback(context);
@@ -170,7 +174,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     super.dispose();
   }
 
-  void _onSearchChanged(String query, DataService ds, SmartSearchService ss) {
+  void _onSearchChanged(String query) {
+    final ds = context.read<DataService>();
+    final ss = context.read<SmartSearchService>();
+
     if (_debounce?.isActive ?? false) _debounce!.cancel();
 
     if (_searchMode == SearchMode.normal) {
@@ -185,14 +192,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
     if (query.isEmpty) {
       _debounce = Timer(const Duration(milliseconds: 120), () async {
-        await ds.setSearch('');
-        ss.clearSearch();
+        if (!mounted) return;
+        context.read<DataService>().setSearch('');
+        context.read<SmartSearchService>().clearSearch();
       });
     }
   }
 
-  Future<void> _executeSearch(DataService ds, SmartSearchService ss) async {
+  Future<void> _executeSearch() async {
     final query = _searchController.text.trim();
+    final ds = context.read<DataService>();
+    final ss = context.read<SmartSearchService>();
 
     await ds.setSearch(query);
     ss.setSearchMode(_searchMode);
@@ -203,6 +213,140 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     }
 
     if (_searchMode == SearchMode.smart) {
+      final theme = Theme.of(context);
+      // 1. Check if term exists in database at all
+      if (!await ss.isTermInDatabase(query)) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Term not found in clinical database. Please check your spelling.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      // 2. Check for potential spelling correction
+      final suggestion = await ss.checkSpelling(query);
+      if (suggestion != null) {
+        if (!mounted) return;
+        final bool? useCorrection = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Did you mean?'),
+            content: Text('We found a better match for your search:\n\n"$suggestion"'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Search Original'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: theme.colorScheme.primary,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Yes, Correct it'),
+              ),
+            ],
+          ),
+        );
+
+        if (useCorrection == null) return; // User dismissed dialog
+
+        if (useCorrection) {
+          _searchController.text = suggestion;
+          // Re-call with new query
+          return _executeSearch();
+
+        }
+      }
+
+      // 3. Check for Rule 1 violations using offline data before going further
+      final localCheck = await ss.searchLocal(query);
+      if (localCheck != null && localCheck.blockedRules.isNotEmpty) {
+        if (!mounted) return;
+        final bool? proceed = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) {
+            final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
+            return Dialog(
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(20),
+                  color: isDark ? const Color(0xFF1E1B1B) : Colors.white,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.red.withOpacity(0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 48),
+                    ),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Package Rule Violation',
+                      style: Theme.of(dialogContext).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold,
+                        color: Colors.red,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'Surgical and medical management packages cannot be booked together.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.5,
+                        color: isDark ? Colors.white70 : Colors.grey[800],
+                      ),
+                    ),
+                    const SizedBox(height: 28),
+                    Column(
+                      children: [
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.red,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: () => Navigator.of(dialogContext).pop(true),
+                            child: const Text('Continue', style: TextStyle(fontWeight: FontWeight.w800)),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            onPressed: () => Navigator.of(dialogContext).pop(false),
+                            child: const Text('Go Back'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+        if (proceed != true) return;
+      }
+
       await _checkInternetStatus();
       if (!_hasInternet) {
         if (!mounted) return;
@@ -220,10 +364,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => InteractiveSearchScreen(initialQuery: query),
+          builder: (context) => InteractiveSearchScreen(initialQuery: _searchController.text),
         ),
       );
     }
+
   }
 
   @override
@@ -307,11 +452,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             'No packages available',
                             style: theme.textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.onBackground.withOpacity(0.6),
+                              color: theme.colorScheme.onSurface.withOpacity(0.6),
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text('Try a different search or check spelling', style: TextStyle(color: theme.colorScheme.onBackground.withOpacity(0.5))),
+                          Text('Try a different search or check spelling', style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.5))),
                         ],
                       ),
                     ),
@@ -506,13 +651,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     final user = auth.currentUser;
     if (user == null) return const SizedBox.shrink();
 
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
+    return StreamBuilder<AiLimitStatus>(
+      stream: AiUsageTrackerService.watchLimitStatus(),
       builder: (context, snapshot) {
-        final data = snapshot.data?.data() ?? const <String, dynamic>{};
-        final status = _readAiLimitStatus(data);
-        final usedToday = status['usedToday'] ?? 0;
-        final dailyLimit = status['limit'] ?? 20;
+        final live = snapshot.data;
+        final usedToday = live?.usedToday ?? 0;
+        final dailyLimit = live?.limit ?? 100;
         final remaining = (dailyLimit - usedToday).clamp(0, 1 << 30);
 
         if (remaining > 15 || usedToday >= dailyLimit) {
@@ -730,17 +874,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     style: TextStyle(
                       fontWeight: FontWeight.w800, 
                       fontSize: 18, 
-                      color: theme.colorScheme.onBackground,
+                      color: theme.colorScheme.onSurface,
                       letterSpacing: -0.5,
                     ),
                   ),
                   Text(
-                    'Smarter way to choose your healthcare packages',
+                    'Developed by ${AppConfig.institutionName}',
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 11, 
-                      color: theme.colorScheme.onBackground.withOpacity(0.5), 
-                      fontWeight: FontWeight.w500
+                      fontSize: 10,
+                      color: theme.colorScheme.onSurface.withOpacity(0.5),
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.2,
                     ),
                   ),
                 ],
@@ -768,19 +913,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.onBackground.withOpacity(0.08),
+                            color: theme.colorScheme.onSurface.withOpacity(0.08),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: theme.colorScheme.onBackground.withOpacity(0.15),
+                              color: theme.colorScheme.onSurface.withOpacity(0.15),
                               width: 1,
                             ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              MPAnimatedIcon(color: theme.colorScheme.onBackground, size: 22),
+                              MPAnimatedIcon(color: theme.colorScheme.onSurface, size: 22),
                               const SizedBox(width: 4),
-                              Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: theme.colorScheme.onBackground.withOpacity(0.6)),
+                              Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: theme.colorScheme.onSurface.withOpacity(0.6)),
                             ],
                           ),
                         ),
@@ -894,10 +1039,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             ),
             child: TextField(
               controller: _searchController,
-              onChanged: (val) => _onSearchChanged(val, dataService, smartSearchService),
-              onSubmitted: (_) => _executeSearch(dataService, smartSearchService),
+              onChanged: (val) => _onSearchChanged(val),
+              onSubmitted: (_) => _executeSearch(),
               onEditingComplete: () {
-                _executeSearch(dataService, smartSearchService);
+                _executeSearch();
+
                 FocusScope.of(context).unfocus();
               },
               textInputAction: TextInputAction.search,
@@ -913,7 +1059,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             icon: Icon(Icons.search_rounded, color: theme.colorScheme.primary),
                             onPressed: smartSearchService.isSearching
                                 ? null
-                                : () => _executeSearch(dataService, smartSearchService),
+                                : () => _executeSearch(),
+
                           ),
                           if (dataService.currentSearchQuery.isNotEmpty || _searchController.text.isNotEmpty || smartSearchService.isSearching)
                             ...[
@@ -1550,17 +1697,36 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             ),
           ],
 
-          if (result.autoImplant != null) ...[
+          if (result.compatibleImplants.isNotEmpty) ...[
             const SizedBox(height: 8),
-            _buildRecommendedPackageChip(
-              context: context,
-              label: 'IMPLANT',
-              code: result.autoImplant!.packageCode,
-              name: result.autoImplant!.packageName.split('\n').first,
-              rate: result.autoImplant!.rate,
-              color: const Color(0xFFF97316),
-              theme: theme,
-            ),
+            ...result.compatibleImplants.map((implant) => Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: _buildRecommendedPackageChip(
+                context: context,
+                label: 'IMPLANT',
+                code: implant.packageCode,
+                name: implant.packageName.split('\n').first,
+                rate: implant.rate,
+                color: const Color(0xFFF97316),
+                theme: theme,
+              ),
+            )).toList(),
+          ],
+
+          if (result.compatibleStratifications.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            ...result.compatibleStratifications.map((strat) => Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: _buildRecommendedPackageChip(
+                context: context,
+                label: 'STRATIFICATION',
+                code: strat.packageCode,
+                name: strat.packageName.split('\n').first,
+                rate: strat.rate,
+                color: const Color(0xFF7C3AED),
+                theme: theme,
+              ),
+            )).toList(),
           ],
 
           if (result.suggestedAddons.isNotEmpty) ...[
@@ -1649,76 +1815,97 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             final packageTypeColor = _packageTypeColor(packageType);
 
             return Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: color,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    code,
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 12,
-                      color: theme.colorScheme.primary,
-                    ),
-                  ),
-                  Text(
-                    name.length > 50 ? '${name.substring(0, 50)}...' : name,
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: theme.colorScheme.onSurface.withOpacity(0.7),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  if (packageType.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: packageTypeColor.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: packageTypeColor.withOpacity(0.35)),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: color.withOpacity(0.3),
+                        blurRadius: 4,
+                        offset: const Offset(0, 2),
                       ),
-                      child: Text(
-                        packageType,
+                    ],
+                  ),
+                  child: Text(
+                    label,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        code,
                         style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: packageTypeColor,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12.5,
+                          color: theme.colorScheme.primary,
+                          letterSpacing: -0.2,
                         ),
                       ),
+                      const SizedBox(height: 1),
+                      Text(
+                        name,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: theme.colorScheme.onSurface.withOpacity(0.85),
+                          fontWeight: FontWeight.w600,
+                          height: 1.2,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (packageType.isNotEmpty) ...[
+                        const SizedBox(height: 5),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: packageTypeColor.withOpacity(0.12),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: packageTypeColor.withOpacity(0.35)),
+                          ),
+                          child: Text(
+                            packageType,
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: packageTypeColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      rate == 0 ? '₹____' : '₹${rate.toStringAsFixed(0)}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                        color: color,
+                        letterSpacing: -0.4,
+                      ),
                     ),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: color.withOpacity(0.6)),
                   ],
-                ],
-              ),
-            ),
-            Text(
-              '₹${rate.toStringAsFixed(0)}',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-                color: color,
-              ),
-            ),
-            const SizedBox(width: 4),
-            Icon(Icons.chevron_right, size: 16, color: color),
+                ),
               ],
             );
           },
@@ -2020,7 +2207,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           ),
           child: Icon(
             icon,
-            color: isSelected ? Colors.white : theme.colorScheme.onBackground.withOpacity(0.6),
+            color: isSelected ? Colors.white : theme.colorScheme.onSurface.withOpacity(0.6),
             size: 20,
           ),
         ),
@@ -2243,7 +2430,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     required ThemeData theme,
     bool isDestructive = false,
   }) {
-    final color = isDestructive ? Colors.red : theme.colorScheme.onBackground;
+    final color = isDestructive ? Colors.red : theme.colorScheme.onSurface;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
@@ -2357,7 +2544,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     ),
                     const SizedBox(width: 16),
                     Text(
-                      '₹${pkg.rate}',
+                      pkg.rate == 0 ? '₹____' : '₹${pkg.rate}',
                       style: TextStyle(
                         fontWeight: FontWeight.bold, 
                         color: theme.colorScheme.primary,
@@ -2457,7 +2644,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                                     fontWeight: FontWeight.w400,
                                     fontSize: 14,
                                     height: 1.3,
-                                    color: theme.colorScheme.onBackground.withOpacity(0.82),
+                                    color: theme.colorScheme.onSurface.withOpacity(0.82),
                                   ),
                                 ),
                               );
@@ -2617,10 +2804,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                       const SizedBox(width: 8),
                       _buildMiniBadge('Govt Reserved', Colors.orange, theme),
                     ],
-                    if (pkg.implant.isNotEmpty && pkg.implant != 'No') ...[
+                    if (pkg.implant.isNotEmpty && 
+                        pkg.implant.toUpperCase() != 'NO IMPLANT' && 
+                        pkg.implant.toUpperCase() != 'NO' &&
+                        pkg.implant.toUpperCase() != 'NONE') ...[
                       const SizedBox(width: 8),
-                       _buildMiniBadge('Implant', Colors.purple, theme),
-                    ]
+                      _buildMiniBadge('Implant', Colors.purple, theme),
+                    ],
                   ],
                 ),
               ],
@@ -2679,7 +2869,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
            const SizedBox(width: 8),
            Text(
              '${dataService.totalRows} packages',
-             style: TextStyle(fontSize: 13, color: theme.colorScheme.onBackground, fontWeight: FontWeight.w600),
+             style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface, fontWeight: FontWeight.w600),
            ),
          ],
        ),
@@ -2697,7 +2887,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Sort Packages By', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: theme.colorScheme.onBackground)),
+              Text('Sort Packages By', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface)),
               const SizedBox(height: 16),
               ...['Rate', 'Code', 'Name', 'SrNo'].map((sort) {
                 final key = sort.toLowerCase() == 'srno' ? 'srNo' : sort.toLowerCase();
@@ -2709,7 +2899,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                       : Icons.sort,
                     color: isSelected ? theme.colorScheme.primary : theme.disabledColor,
                   ),
-                  title: Text(sort, style: TextStyle(color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onBackground, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
+                  title: Text(sort, style: TextStyle(color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurface, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal)),
                   onTap: () {
                     dataService.setSort(key);
                     Navigator.pop(context);
@@ -2746,7 +2936,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Filter by $label', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: theme.colorScheme.onBackground)),
+                          Text('Filter by $label', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface)),
                           IconButton(onPressed: () => Navigator.pop(context), icon: Icon(Icons.close, color: theme.disabledColor)),
                         ],
                       ),
@@ -2760,7 +2950,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                            final val = uniqueValues[index];
                            final isSelected = dataService.activeFilters[field]?.contains(val) ?? false;
                            return CheckboxListTile(
-                             title: Text(val, style: TextStyle(color: theme.colorScheme.onBackground, fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal)),
+                             title: Text(val, style: TextStyle(color: theme.colorScheme.onSurface, fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal)),
                              value: isSelected,
                              onChanged: (bool? v) {
                                dataService.toggleFilter(field, val);

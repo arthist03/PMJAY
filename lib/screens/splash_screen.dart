@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:math' as math;
+import '../config/app_config.dart';
 import '../services/auth_service.dart';
 import '../services/update_service.dart';
 import 'update_screen.dart';
@@ -23,6 +24,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   late AnimationController _mainController;
   late AnimationController _pulseController;
   late AnimationController _rotateController;
+  late AnimationController _rockController;
   bool _didPrecacheLogo = false;
 
   // Animations
@@ -39,6 +41,8 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   late Animation<double> _taglineOpacity;
   late Animation<double> _dotsOpacity;
   late Animation<double> _glowOpacity;
+  late Animation<double> _logoRock;
+  late Animation<double> _logoPulse;
 
   final List<_ParticleSpec> _particles = List.generate(12, (i) {
     final random = math.Random(42 + i);
@@ -60,13 +64,19 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
       duration: const Duration(milliseconds: 3000),
     );
 
-    // Infinite pulse for glow ring
+    // Pulse for root icon (matches pulse.xml: 1850ms)
     _pulseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2000),
+      duration: const Duration(milliseconds: 1850),
     )..repeat(reverse: true);
 
-    // Slow rotate for decorative ring
+    // Rocking for magnifier (matches magnifier_rock.xml: 1350ms)
+    _rockController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1350),
+    )..repeat(reverse: true);
+
+    // Placeholder for decorative rotate (kept from original)
     _rotateController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 8),
@@ -97,6 +107,14 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     // Phase 1c: Glow behind logo
     _glowOpacity = Tween<double>(begin: 0.0, end: 1.0).animate(
       CurvedAnimation(parent: _mainController, curve: const Interval(0.15, 0.35, curve: Curves.easeIn)),
+    );
+
+    // Native Animator Parity (matching pulse.xml & magnifier_rock.xml)
+    _logoPulse = Tween<double>(begin: 0.93, end: 1.07).animate(
+      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
+    );
+    _logoRock = Tween<double>(begin: -6.5 * (math.pi / 180), end: 6.5 * (math.pi / 180)).animate(
+      CurvedAnimation(parent: _rockController, curve: Curves.easeInOut),
     );
 
     // Phase 2: Title (500-1000ms)
@@ -246,6 +264,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     _mainController.dispose();
     _pulseController.dispose();
     _rotateController.dispose();
+    _rockController.dispose();
     super.dispose();
   }
 
@@ -358,19 +377,22 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                             child: SlideTransition(
                               position: _logoSlide,
                               child: Transform.scale(
-                                scale: _logoScale.value,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(30),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withOpacity(0.2),
-                                        blurRadius: 30,
-                                        offset: const Offset(0, 10),
-                                      ),
-                                    ],
+                                scale: _logoScale.value * _logoPulse.value,
+                                child: Transform.rotate(
+                                  angle: _logoRock.value,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(30),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withOpacity(0.2),
+                                          blurRadius: 30,
+                                          offset: const Offset(0, 10),
+                                        ),
+                                      ],
+                                    ),
+                                    child: const AppLogo(size: 100),
                                   ),
-                                  child: const AppLogo(size: 100),
                                 ),
                               ),
                             ),
@@ -430,14 +452,28 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                     // Subtitle
                     Opacity(
                       opacity: _subtitleOpacity.value,
-                      child: Text(
-                        'Your Healthcare Package Companion',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white.withOpacity(0.85),
-                          letterSpacing: 0.8,
-                        ),
+                      child: Column(
+                        children: [
+                          Text(
+                            'Your Healthcare Package Companion',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: Colors.white.withOpacity(0.85),
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Developed by Team MediPackages',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w400,
+                              color: Colors.white.withOpacity(0.6),
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
 
@@ -483,7 +519,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                         child: Column(
                           children: [
                             Text(
-                              'Powered by',
+                              'Presented by',
                               style: TextStyle(
                                 fontSize: 10,
                                 color: Colors.white.withOpacity(0.4),
@@ -492,7 +528,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'MediPackages',
+                              AppConfig.institutionName,
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
