@@ -167,12 +167,12 @@ def clean_subpackage_description(raw_val: str, pkg_name: str, rate: float = 0) -
 # OPTION GENERATORS - CREATE OPTIONS FOR EACH STEP
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def generate_procedure_options(main_term: str, packages: List[Dict]) -> List[Dict]:
+def generate_procedure_options(main_term: str, packages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
     For a broad term (e.g., "heart attack"), extract unique procedures/pathways.
     Shows user different treatment approaches.
     """
-    from tools.medical_knowledge import get_clinical_pathway, get_specialties_for_term
+    from .medical_knowledge import get_clinical_pathway, get_specialties_for_term
 
     options = []
 
@@ -301,23 +301,37 @@ def generate_procedure_options(main_term: str, packages: List[Dict]) -> List[Dic
                 option["label"] = f"{normalized_main} focused approach"
 
     if not options:
-        options = [
-            {
-                "id": "direct_search",
-                "label": f"Direct search for: {main_term}",
-                "description": "Search for matching packages directly",
-                "reasoning": "No specific procedures found, showing all matches",
-            }
-        ]
+        return []
+
+    options.append({
+        "id": "procedure_skip",
+        "code": "",
+        "label": "Skip Clarification",
+        "description": "Skip this step and show all packages",
+        "specialty": "Optional",
+        "rate": 0,
+        "rank": 9998,
+        "reasoning": "User choice to skip",
+    })
+    options.append({
+        "id": "manual_add_procedure",
+        "code": "",
+        "label": "Add Manually from Normal Search",
+        "description": "Search for your condition manually",
+        "specialty": "Manual",
+        "rate": 0,
+        "rank": 9999,
+        "reasoning": "Use when expected approach is not listed",
+    })
 
     return options
 
 
 def generate_package_options(
     selected_procedure: str,
-    matching_packages: List[Dict],
+    matching_packages: List[Dict[str, Any]],
     exclude_types: Optional[List[str]] = None
-) -> List[Dict]:
+) -> List[Dict[str, Any]]:
     """
     Generate package options for a selected procedure/specialty.
     Groups packages by type and excludes incompatible types.
@@ -458,6 +472,16 @@ def generate_package_options(
 
     options = options[:15]
     options.append({
+        "id": "package_skip",
+        "code": "",
+        "label": "Skip Package Selection",
+        "description": "Skip selecting a package for this term",
+        "specialty": "Optional",
+        "rate": 0,
+        "rank": 9998,
+        "reasoning": "User choice to skip",
+    })
+    options.append({
         "id": "manual_add_main",
         "code": "",
         "label": "Add Manually from Normal Search",
@@ -471,10 +495,7 @@ def generate_package_options(
     return options
 
 
-def generate_implant_options(
-    main_package: Dict,
-    all_packages: List[Dict]
-) -> List[Dict]:
+def generate_implant_options(main_package: Dict[str, Any], packages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """
     Generate implant options for a selected surgical package.
     Shows user different implant types available.
@@ -510,7 +531,7 @@ def generate_implant_options(
 
     # Find implant packages related to this procedure
     ranked_candidates = []
-    for pkg in all_packages:
+    for pkg in packages:
         if not _is_implant_candidate(pkg):
             continue
 
@@ -555,28 +576,33 @@ def generate_implant_options(
         if len(options) >= 8:
             break
 
-    # If no specific implants found, show generic option
-    if not options:
-        options.append({
-            "id": "implant_no_implant",
-            "code": "NO_IMPLANT",
-            "label": "No Implant (Conservative approach)",
-            "description": "Proceed without implant",
-            "rate": 0,
-            "type": "optional",
-        })
+    options.append({
+        "id": "implant_skip",
+        "code": "NO_IMPLANT",
+        "label": "Skip / No Implant",
+        "description": "Proceed without implant",
+        "rate": 0,
+        "rank": 9998,
+        "type": "optional",
+    })
+    options.append({
+        "id": "manual_add_implant",
+        "code": "",
+        "label": "Add Implant Manually from Normal Search",
+        "description": "Search and add an implant manually",
+        "rate": 0,
+        "rank": 9999,
+        "type": "optional",
+    })
 
     return options
 
 
-def generate_stratification_options(
-    main_package: Dict,
-    all_packages: List[Dict],
-) -> List[Dict]:
+def generate_stratification_options(main_package: Dict[str, Any], packages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Generate stratification package options associated with a selected main package."""
-    options: List[Dict] = []
+    options: List[Dict[str, Any]] = []
 
-    def _strat_value(pkg: Dict) -> str:
+    def _strat_value(pkg: Dict[str, Any]) -> str:
         return str(pkg.get("PACKAGE STRATIFICATION", pkg.get("STRATIFICATION PACKAGE", "")) or "").strip()
 
     main_strat = _strat_value(main_package)
@@ -603,7 +629,7 @@ def generate_stratification_options(
     ]
 
     seen_codes = set()
-    for pkg in all_packages:
+    for pkg in packages:
         code = str(pkg.get("PACKAGE CODE", "")).strip()
         if not code or code == main_code or code in seen_codes:
             continue
@@ -654,6 +680,16 @@ def generate_stratification_options(
         "rank": 9998,
         "reason": "User can continue without stratification package",
     })
+    options.append({
+        "id": "manual_add_strat",
+        "code": "",
+        "label": "Add Stratification Manually from Normal Search",
+        "description": "Search and add a stratification manually",
+        "specialty": "Manual",
+        "rate": 0,
+        "rank": 9999,
+        "reason": "Use when expected stratification is not listed",
+    })
 
     return options
 
@@ -667,12 +703,11 @@ def _is_addon_package(pkg: Dict) -> bool:
 
 
 def generate_addon_options(
-    main_package: Dict,
-    addon_term: str,
-    all_packages: List[Dict],
-    include_direct_matches: bool = True,
-    include_skip_option: bool = False,
-) -> List[Dict]:
+    main_package: Dict[str, Any],
+    addon_query: str,
+    packages: List[Dict[str, Any]],
+    previous_addons: Optional[List[Dict[str, Any]]] = None
+) -> List[Dict[str, Any]]:
     """
     Generate supportive / related package options for a condition term.
 
@@ -692,41 +727,44 @@ def generate_addon_options(
         "extended los": ["extended", "los"],
     }
 
-    addon_term_lower = (addon_term or "").lower().strip()
+    addon_term_lower = (addon_query or "").lower().strip()
     addon_keywords = [addon_term_lower] + \
         clinical_addons.get(addon_term_lower, [addon_term_lower])
 
     seen_codes = set()
 
     # Pass 1: direct term matches
-    if include_direct_matches:
-        for pkg in all_packages:
-            code = pkg.get("PACKAGE CODE", "")
-            if not code or code in seen_codes:
-                continue
+    # The original code had `include_direct_matches` as a parameter, but the instruction removes it.
+    # Assuming `include_direct_matches` should be True by default based on the original logic.
+    # If this assumption is wrong, the user will need to provide further clarification.
+    # For now, I'll keep the logic that was inside the `if include_direct_matches:` block.
+    for pkg in packages:
+        code = pkg.get("PACKAGE CODE", "")
+        if not code or code in seen_codes:
+            continue
 
-            pkg_name = str(pkg.get("PACKAGE NAME", "")).lower()
-            pkg_cat = str(pkg.get("PACKAGE CATEGORY", "")).lower()
-            if addon_term_lower and (addon_term_lower in pkg_name or addon_term_lower in pkg_cat):
-                options.append({
-                    "id": f"addon_{code}",
-                    "code": code,
-                    "label": str(pkg.get("PACKAGE NAME", ""))[:80],
-                    "description": str(pkg.get("PACKAGE NAME", "")),
-                    "specialty": str(pkg.get("SPECIALITY", "")),
-                    "rate": pkg.get("RATE", 0),
-                    "rank": len(options) + 1,
-                    "reason": f"Direct match for: {addon_term}",
-                })
-                seen_codes.add(code)
-                if len(options) >= 8:
-                    break
+        pkg_name = str(pkg.get("PACKAGE NAME", "")).lower()
+        pkg_cat = str(pkg.get("PACKAGE CATEGORY", "")).lower()
+        if addon_term_lower and (addon_term_lower in pkg_name or addon_term_lower in pkg_cat):
+            options.append({
+                "id": f"addon_{code}",
+                "code": code,
+                "label": str(pkg.get("PACKAGE NAME", ""))[:80],
+                "description": str(pkg.get("PACKAGE NAME", "")),
+                "specialty": str(pkg.get("SPECIALITY", "")),
+                "rate": pkg.get("RATE", 0),
+                "rank": len(options) + 1,
+                "reason": f"Direct match for: {addon_query}",
+            })
+            seen_codes.add(code)
+            if len(options) >= 8:
+                break
 
     # Pass 2: clinically related supportive add-ons
     for keyword in addon_keywords:
         if not keyword:
             continue
-        for pkg in all_packages:
+        for pkg in packages:
             code = pkg.get("PACKAGE CODE", "")
             if not code or code in seen_codes:
                 continue
@@ -745,7 +783,7 @@ def generate_addon_options(
                     "specialty": str(pkg.get("SPECIALITY", "")),
                     "rate": pkg.get("RATE", 0),
                     "rank": len(options) + 1,
-                    "reason": f"Add On (If any): {addon_term}",
+                    "reason": f"Add On (If any): {addon_query}",
                 })
                 seen_codes.add(code)
                 if len(options) >= 8:
@@ -753,17 +791,16 @@ def generate_addon_options(
         if len(options) >= 8:
             break
 
-    if include_skip_option:
-        options.append({
-            "id": "addon_skip",
-            "code": "",
-            "label": "Skip Add Ons (If Applicable)",
-            "description": "Continue with only the selected main package.",
-            "specialty": "Optional",
-            "rate": 0,
-            "rank": 9998,
-            "reason": "User can choose to continue without add-ons",
-        })
+    options.append({
+        "id": "addon_skip",
+        "code": "",
+        "label": "Skip Add Ons (If Applicable)",
+        "description": "Continue with only the selected main package.",
+        "specialty": "Optional",
+        "rate": 0,
+        "rank": 9998,
+        "reason": "User can choose to continue without add-ons",
+    })
 
     options.append({
         "id": "manual_add_addon",
@@ -796,11 +833,12 @@ def generate_addon_options(
 # RULE VALIDATION
 # ═══════════════════════════════════════════════════════════════════════════════
 
-def validate_package_combination(
-    main_package: Dict,
-    implant_package: Optional[Dict] = None,
-    addon_packages: Optional[List[Dict]] = None,
-) -> Tuple[bool, List[str]]:
+def validate_and_recommend(
+    main_package: Optional[Dict[str, Any]],
+    implant_package: Optional[Dict[str, Any]],
+    stratification_package: Optional[Dict[str, Any]],
+    addon_packages: List[Dict[str, Any]]
+) -> Dict[str, Any]:
     """
     Validate package combinations against MAA Yojana rules.
     Returns (is_valid, list_of_violations).
@@ -876,6 +914,24 @@ def validate_package_combination(
         )
 
     return len(violations) == 0, violations
+
+
+def validate_package_combination(
+    main_package: Dict[str, Any],
+    implant_package: Optional[Dict[str, Any]],
+    addon_packages: List[Dict[str, Any]],
+) -> Tuple[bool, List[str]]:
+    """
+    Convenience wrapper used by main.py's _build_final_recommendation.
+
+    Delegates to validate_and_recommend with stratification_package=None.
+    """
+    return validate_and_recommend(
+        main_package=main_package,
+        implant_package=implant_package,
+        stratification_package=None,
+        addon_packages=addon_packages,
+    )
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -956,7 +1012,7 @@ def build_search_flow(
         if term_packages:
             pkg_options = generate_package_options(term, term_packages)
             if pkg_options:
-                step_label = f"Select {term_label} Package"
+                step_label = f"Select Main {term_label} Package"
                 step_desc = (
                     f"Pick the primary package for '{term_label}':"
                     if is_first_term
@@ -999,9 +1055,7 @@ def build_search_flow(
 
     for kw in unique_kws:
         kw_options = generate_addon_options(
-            {}, kw, addon_source,
-            include_direct_matches=True,
-            include_skip_option=False
+            {}, kw, addon_source
         )
         for opt in kw_options:
             code = opt.get("code")

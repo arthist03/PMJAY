@@ -478,6 +478,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         name == 'supportive suggestions for:') {
       return 'Add Ons (If Applicable):';
     }
+    if (name.contains('stratification') || name.contains('implant')) {
+      return 'Add on Stratification';
+    }
     return step.stepName;
   }
 
@@ -732,12 +735,21 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     final accentColor = _isAddonStep(step)
         ? const Color(0xFF0EA5E9)
         : Theme.of(context).colorScheme.primary;
+    final isMainStep = !_isAddonStep(step) && !_isImplantStep(step);
     final topActions = service.currentOptions
-        .where((o) => _isSkipOption(o) || _isManualOption(o))
+        .where((o) {
+          if (_isSkipOption(o) && isMainStep) return false;
+          return _isSkipOption(o) || _isManualOption(o);
+        })
         .toList();
     final regularOptions = service.currentOptions
         .where((o) => !_isSkipOption(o) && !_isManualOption(o))
         .toList();
+
+    // Inject manual add-on button if addon step has no manual option
+    final hasManualAddonOption = topActions.any((o) => _isManualOption(o)) ||
+        service.currentOptions.any((o) => _isManualOption(o));
+    final showManualAddonButton = _isAddonStep(step) && !hasManualAddonOption;
 
     return SingleChildScrollView(
       child: Column(
@@ -795,9 +807,20 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               child: Wrap(
                 spacing: 10,
                 runSpacing: 8,
-                children: topActions
-                    .map((option) => _buildQuickActionButton(context, service, option))
-                    .toList(),
+                children: [
+                  ...topActions
+                      .map((option) => _buildQuickActionButton(context, service, option)),
+                  if (showManualAddonButton)
+                    _buildQuickActionButton(
+                      context,
+                      service,
+                      SearchOption(
+                        id: 'manual_add_addon',
+                        label: 'Add Manually from Normal Search',
+                        description: 'Pick add-on package manually',
+                      ),
+                    ),
+                ],
               ),
             ),
 
@@ -926,7 +949,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   if (option.rate != null) ...[
                     const SizedBox(width: 8),
                     Text(
-                      '₹${option.rate!.toStringAsFixed(0)}',
+                      option.rate == 0 ? '₹____' : '₹${option.rate!.toStringAsFixed(0)}',
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: Colors.green,
                         fontWeight: FontWeight.w700,
@@ -1040,8 +1063,27 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             ),
           ),
 
-          // Main package
-          if (recommendation.mainPackage != null) ...[
+          // Main package(s)
+          if (recommendation.selectedPackages.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (int i = 0; i < recommendation.selectedPackages.length; i++)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: i < recommendation.selectedPackages.length - 1 ? 12 : 16),
+                      child: _buildPackageCard(
+                        context,
+                        'PRIMARY PACKAGE',
+                        recommendation.selectedPackages[i],
+                        Colors.green,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ] else if (recommendation.mainPackage != null) ...[
             Padding(
               padding: const EdgeInsets.all(16),
               child: _buildPackageCard(
@@ -1280,7 +1322,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '₹${displayedTotal.toStringAsFixed(0)}',
+                    displayedTotal == 0 ? '₹____' : '₹${displayedTotal.toStringAsFixed(0)}',
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: Colors.green,
@@ -1335,7 +1377,11 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   double _computeDisplayedSelectionTotal(FinalPackageRecommendation recommendation) {
     double total = 0.0;
 
-    if (recommendation.mainPackage != null) {
+    if (recommendation.selectedPackages.isNotEmpty) {
+      for (final pkg in recommendation.selectedPackages) {
+        total += _rateFromPackageMap(pkg);
+      }
+    } else if (recommendation.mainPackage != null) {
       total += _rateFromPackageMap(recommendation.mainPackage!);
     }
 
@@ -1440,7 +1486,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   ),
                 ),
                 Text(
-                  '₹$packageRate',
+                  packageRate == 0 ? '₹____' : '₹$packageRate',
                   style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: accentColor,
                     fontWeight: FontWeight.bold,
@@ -2093,7 +2139,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                                             crossAxisAlignment: CrossAxisAlignment.end,
                                             children: [
                                               Text(
-                                                '₹${pkg.rate.toStringAsFixed(0)}',
+                                                pkg.rate == 0 ? '₹____' : '₹${pkg.rate.toStringAsFixed(0)}',
                                                 style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
                                                   color: Colors.green,
                                                   fontWeight: FontWeight.bold,
@@ -2144,7 +2190,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     }
 
     final packagePayloads = <Map<String, dynamic>>[];
-    if (recommendation.mainPackage != null) {
+    if (recommendation.selectedPackages.isNotEmpty) {
+      packagePayloads.addAll(recommendation.selectedPackages);
+    } else if (recommendation.mainPackage != null) {
       packagePayloads.add(recommendation.mainPackage!);
     }
     if (_selectedImplantsInFlow.isNotEmpty) {

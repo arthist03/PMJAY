@@ -108,6 +108,7 @@ class InteractiveSearchStartResponse {
 
 class FinalPackageRecommendation {
   final Map<String, dynamic>? mainPackage;
+  final List<Map<String, dynamic>> selectedPackages;
   final Map<String, dynamic>? implantPackage;
   final Map<String, dynamic>? stratificationPackage;
   final List<Map<String, dynamic>> addonPackages;
@@ -117,6 +118,7 @@ class FinalPackageRecommendation {
 
   FinalPackageRecommendation({
     this.mainPackage,
+    this.selectedPackages = const [],
     this.implantPackage,
     this.stratificationPackage,
     this.addonPackages = const [],
@@ -128,6 +130,7 @@ class FinalPackageRecommendation {
   factory FinalPackageRecommendation.fromJson(Map<String, dynamic> json) {
     return FinalPackageRecommendation(
       mainPackage: json['main_package'],
+      selectedPackages: List<Map<String, dynamic>>.from(json['selected_packages'] ?? []),
       implantPackage: json['implant_package'],
       stratificationPackage: json['stratification_package'],
       addonPackages: List<Map<String, dynamic>>.from(json['addon_packages'] ?? []),
@@ -148,7 +151,14 @@ class FinalPackageRecommendation {
       return 0;
     }
 
-    double total = asRate(mainPackage);
+    double total = 0;
+    if (selectedPackages.isNotEmpty) {
+      for (var pkg in selectedPackages) {
+        total += asRate(pkg);
+      }
+    } else {
+      total += asRate(mainPackage);
+    }
     total += asRate(implantPackage);
     total += asRate(stratificationPackage);
     for (var addon in addonPackages) {

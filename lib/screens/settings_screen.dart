@@ -524,8 +524,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     int readInt(List<dynamic> values) {
       for (final value in values) {
-        final parsed = int.tryParse((value ?? '').toString());
-        if (parsed != null && parsed > 0) return parsed;
+        if (value == null) continue;
+        final str = value.toString().trim();
+        if (str.isEmpty) continue;
+        final parsed = int.tryParse(str);
+        if (parsed != null && parsed >= 0) return parsed;
       }
       return 0;
     }

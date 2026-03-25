@@ -439,7 +439,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                       child: CircularProgressIndicator(color: theme.colorScheme.primary),
                     ),
                   )
-                else if (dataService.filteredData.isEmpty && _searchMode == SearchMode.normal)
+                else if (dataService.filteredData.isEmpty && _searchMode == SearchMode.normal && dataService.currentSearchQuery.isNotEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,
                     child: Center(
