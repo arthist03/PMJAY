@@ -1051,7 +1051,11 @@ def build_search_flow(
     addon_source = all_pkgs
     consolidated_addons: List[Dict] = []
     seen_addon_codes: set = set()
+    
     unique_kws = list(dict.fromkeys([k for k in addon_keywords if k]))
+    if not unique_kws:
+        # If no specific clinical addons were triggered, just use the original terms to find loose additive matches
+        unique_kws = [t.lower().strip() for t in all_intent_terms]
 
     for kw in unique_kws:
         kw_options = generate_addon_options(
@@ -1062,6 +1066,13 @@ def build_search_flow(
             if code and code not in seen_addon_codes:
                 consolidated_addons.append(opt)
                 seen_addon_codes.add(code)
+                
+    # Always ensure we have the Add-on step even if we found no specific packages,
+    # so the user has the option to "Add Manually" or "Skip", unless they chose a standalone package.
+    if not consolidated_addons:
+        dummy_options = generate_addon_options({}, "", [])
+        for opt in dummy_options:
+            consolidated_addons.append(opt)
 
     if consolidated_addons:
         filtered_addons: List[Dict] = []
