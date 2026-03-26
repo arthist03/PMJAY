@@ -1192,25 +1192,7 @@ def process_step_selection(
 
     # Find selected option from current step's options
     selected_option = None
-    for opt in current_step.options:
-        if opt.get("id") == selected_id:
-            selected_option = opt
-            break
-
-    if not selected_option:
-        return False, "Invalid selection"
-
-    # Block selecting standalone when other packages already selected
-    if _is_package_selection_id(selected_id) and _is_standalone_option(selected_option):
-        has_other_packages = any(
-            (str(sel.get("id", "")).startswith("package_") or str(sel.get("id", "")).startswith("addon_"))
-            and not _is_skip_selection_id(str(sel.get("id")))
-            for sel in flow.selections.values()
-            if isinstance(sel, dict)
-        )
-        if has_other_packages:
-            return False, "This is a stand-alone package and cannot be combined with your existing selections. Please start a new search for this package."
-
+    
     # Manual-add path
     if selected_id.startswith("manual_add"):
         manual_pkg = selection.get("manual_package") or {}
@@ -1238,6 +1220,27 @@ def process_step_selection(
             "reason": "Added manually from normal search",
             "is_manual": True,
         }
+    else:
+        for opt in current_step.options:
+            if opt.get("id") == selected_id:
+                selected_option = opt
+                break
+
+    if not selected_option:
+        return False, "Invalid selection"
+
+    actual_id = str(selected_option.get("id", selected_id))
+
+    # Block selecting standalone when other packages already selected
+    if _is_package_selection_id(actual_id) and _is_standalone_option(selected_option):
+        has_other_packages = any(
+            (str(sel.get("id", "")).startswith("package_") or str(sel.get("id", "")).startswith("addon_"))
+            and not _is_skip_selection_id(str(sel.get("id")))
+            for sel in flow.selections.values()
+            if isinstance(sel, dict)
+        )
+        if has_other_packages:
+            return False, "This is a stand-alone package and cannot be combined with your existing selections. Please start a new search for this package."
 
     # Store selection
     flow.set_selection(flow.current_step, selected_option)
@@ -1332,8 +1335,9 @@ def process_step_selection(
     is_term_selection = current_step.context.get("is_term_selection", False)
     # Also support legacy is_primary_selection flag
     is_primary = current_step.context.get("is_primary_selection", False)
+    is_addon_selection = current_step.context.get("is_addon_selection", False)
 
-    if is_term_selection or is_primary:
+    if is_term_selection or is_primary or is_addon_selection:
         pkg_code = selected_option.get("code")
         sel_pkg = None
         for pkg in all_packages:
@@ -1350,6 +1354,9 @@ def process_step_selection(
             # Dynamic implant/strat insertion
             insert_idx = flow.current_step + 1
             intent_term = current_step.context.get("intent_term", "")
+            if not intent_term:
+                # Use the package name if intent_term is empty (e.g., for add-ons)
+                intent_term = str(sel_pkg.get("PACKAGE NAME", sel_pkg.get("Package Name", ""))).split('|')[0][:30].strip()
 
             strat_options = generate_stratification_options(sel_pkg, all_packages)
             # Use unique step names per term to allow multiple terms with strat/implant

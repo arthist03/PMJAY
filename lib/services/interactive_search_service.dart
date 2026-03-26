@@ -110,7 +110,9 @@ class FinalPackageRecommendation {
   final Map<String, dynamic>? mainPackage;
   final List<Map<String, dynamic>> selectedPackages;
   final Map<String, dynamic>? implantPackage;
+  final List<Map<String, dynamic>> implantPackages;
   final Map<String, dynamic>? stratificationPackage;
+  final List<Map<String, dynamic>> stratificationPackages;
   final List<Map<String, dynamic>> addonPackages;
   final List<String> blockedRules;
   final String approvalLikelihood;
@@ -120,7 +122,9 @@ class FinalPackageRecommendation {
     this.mainPackage,
     this.selectedPackages = const [],
     this.implantPackage,
+    this.implantPackages = const [],
     this.stratificationPackage,
+    this.stratificationPackages = const [],
     this.addonPackages = const [],
     this.blockedRules = const [],
     this.approvalLikelihood = 'MEDIUM',
@@ -130,10 +134,12 @@ class FinalPackageRecommendation {
   factory FinalPackageRecommendation.fromJson(Map<String, dynamic> json) {
     return FinalPackageRecommendation(
       mainPackage: json['main_package'],
-      selectedPackages: List<Map<String, dynamic>>.from(json['selected_packages'] ?? []),
+      selectedPackages: (json['selected_packages'] as List?)?.map((e) => e as Map<String, dynamic>).toList() ?? [],
       implantPackage: json['implant_package'],
+      implantPackages: (json['implant_packages'] as List?)?.map((e) => e as Map<String, dynamic>).toList() ?? [],
       stratificationPackage: json['stratification_package'],
-      addonPackages: List<Map<String, dynamic>>.from(json['addon_packages'] ?? []),
+      stratificationPackages: (json['stratification_packages'] as List?)?.map((e) => e as Map<String, dynamic>).toList() ?? [],
+      addonPackages: (json['addon_packages'] as List?)?.map((e) => e as Map<String, dynamic>).toList() ?? [],
       blockedRules: List<String>.from(json['blocked_rules'] ?? []),
       approvalLikelihood: json['approval_likelihood'] ?? 'MEDIUM',
       doctorReasoning: json['doctor_reasoning'] ?? '',
@@ -159,8 +165,18 @@ class FinalPackageRecommendation {
     } else {
       total += asRate(mainPackage);
     }
-    total += asRate(implantPackage);
-    total += asRate(stratificationPackage);
+    if (implantPackages.isNotEmpty) {
+      for (var pkg in implantPackages) total += asRate(pkg);
+    } else if (implantPackage != null) {
+      total += asRate(implantPackage);
+    }
+
+    if (stratificationPackages.isNotEmpty) {
+      for (var pkg in stratificationPackages) total += asRate(pkg);
+    } else if (stratificationPackage != null) {
+      total += asRate(stratificationPackage);
+    }
+
     for (var addon in addonPackages) {
       total += asRate(addon);
     }

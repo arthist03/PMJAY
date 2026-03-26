@@ -1,8 +1,6 @@
 class AppConfig {
   /// The base URL for all AI Search and Interactive Search services.
-  /// Currently using Cloudflare Tunnel for connectivity.
-  static const String baseUrl = 'http://10.0.2.2:8000'; // Default for emulator. Change to tunnel URL if needed.
-
+  static const String baseUrl = 'https://metropolitan-kingston-extras-something.trycloudflare.com'; // Cloudflare tunnel
   /// Institution Branding
   static const String developedBy = 'Developed by Team MediPackages';
   static const String institutionName = 'AIIMS Jodhpur';

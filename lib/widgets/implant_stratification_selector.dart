@@ -67,6 +67,7 @@ class _ImplantStratificationSelectorState
     extends State<ImplantStratificationSelector> {
   final Set<String> _selectedImplantCodes = {};
   final Set<String> _selectedStratificationCodes = {};
+  final Set<String> _expandedDescriptions = {};
 
   @override
   Widget build(BuildContext context) {
@@ -378,15 +379,50 @@ class _ImplantStratificationSelectorState
                       ),
                       if (option.implantType != null && option.implantType!.isNotEmpty) ...[
                         const SizedBox(height: 4),
-                        Text(
-                          option.implantType!,
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: isSelected ? accentColor.withOpacity(0.8) : Colors.grey[700],
-                            fontStyle: FontStyle.italic,
-                            height: 1.3,
-                          ),
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
+                        Builder(
+                          builder: (context) {
+                            final isExpanded = _expandedDescriptions.contains(option.packageCode);
+                            final bool isLong = option.implantType!.length > 80;
+                            
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  option.implantType!,
+                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                    color: isSelected ? accentColor.withOpacity(0.8) : Colors.grey[700],
+                                    fontStyle: FontStyle.italic,
+                                    height: 1.3,
+                                  ),
+                                  maxLines: isExpanded ? null : 3,
+                                  overflow: isExpanded ? null : TextOverflow.ellipsis,
+                                ),
+                                if (isLong)
+                                  InkWell(
+                                    onTap: () {
+                                      setState(() {
+                                        if (isExpanded) {
+                                          _expandedDescriptions.remove(option.packageCode);
+                                        } else {
+                                          _expandedDescriptions.add(option.packageCode);
+                                        }
+                                      });
+                                    },
+                                    child: Padding(
+                                      padding: const EdgeInsets.only(top: 4, bottom: 2, right: 8),
+                                      child: Text(
+                                        isExpanded ? 'Show less' : 'Read more',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: accentColor,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          }
                         ),
                       ],
                       if (option.maxQuantity != null) ...[

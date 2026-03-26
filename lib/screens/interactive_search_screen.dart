@@ -45,6 +45,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   bool _aiLimitDialogVisible = false;
   bool _flowCompleted = false;
   final Set<String> _shownRuleViolationMessages = <String>{};
+  final Set<String> _expandedOptionDescriptions = {};
 
   void _showRuleViolationWarningOnce(BuildContext context, String message) {
     final normalized = message.trim();
@@ -962,11 +963,47 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 ],
               ),
               const SizedBox(height: 6),
-              Text(
-                option.description,
-                style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey[700]),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              Builder(
+                builder: (context) {
+                  final isExpanded = _expandedOptionDescriptions.contains(option.code ?? option.id);
+                  final isLong = (option.description.length) > 80;
+                  
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        option.description,
+                        style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey[700]),
+                        maxLines: isExpanded ? null : 2,
+                        overflow: isExpanded ? null : TextOverflow.ellipsis,
+                      ),
+                      if (isLong)
+                        InkWell(
+                          onTap: () {
+                            setState(() {
+                              final key = option.code ?? option.id;
+                              if (isExpanded) {
+                                _expandedOptionDescriptions.remove(key);
+                              } else {
+                                _expandedOptionDescriptions.add(key);
+                              }
+                            });
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 4, bottom: 2, right: 8),
+                            child: Text(
+                              isExpanded ? 'Show less' : 'Read more',
+                              style: TextStyle(
+                                fontSize: 10,
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                }
               ),
               const SizedBox(height: 8),
               Container(
@@ -1099,21 +1136,21 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           ],
 
           // Implant
-          if (_selectedImplantsInFlow.isNotEmpty) ...[
+          if (recommendation.implantPackages.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Selected Implant Packages (${_selectedImplantsInFlow.length})',
+                    'Selected Implant Packages (${recommendation.implantPackages.length})',
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: Colors.orange[800],
                     ),
                   ),
                   const SizedBox(height: 8),
-                  for (final implant in _selectedImplantsInFlow)
+                  for (final implant in recommendation.implantPackages)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: _buildPackageCard(
@@ -1127,35 +1164,24 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               ),
             ),
             const SizedBox(height: 8),
-          ] else if (recommendation.implantPackage != null) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _buildPackageCard(
-                context,
-                'IMPLANT',
-                recommendation.implantPackage!,
-                Colors.orange,
-              ),
-            ),
-            const SizedBox(height: 8),
           ],
 
           // Stratification
-          if (_selectedStratificationsInFlow.isNotEmpty) ...[
+          if (recommendation.stratificationPackages.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Selected Stratification Packages (${_selectedStratificationsInFlow.length})',
+                    'Selected Stratification Packages (${recommendation.stratificationPackages.length})',
                     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: const Color(0xFF6D28D9),
                     ),
                   ),
                   const SizedBox(height: 8),
-                  for (final stratification in _selectedStratificationsInFlow)
+                  for (final stratification in recommendation.stratificationPackages)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 8),
                       child: _buildPackageCard(
@@ -1166,17 +1192,6 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                       ),
                     ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 8),
-          ] else if (recommendation.stratificationPackage != null) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: _buildPackageCard(
-                context,
-                'STRATIFICATION',
-                recommendation.stratificationPackage!,
-                const Color(0xFF7C3AED),
               ),
             ),
             const SizedBox(height: 8),
