@@ -68,7 +68,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(20.0),
                     child: const Text(
-                      "This application has not yet been officially released. All searched data remains strictly confidential within your system and is not shared externally. All information is securely stored within the institute. The app is developed exclusively to streamline clinical workflows. No data leaves the institution’s servers. In particular, we do not collect, store, or share any type of patient data. Suggestions in the app are AI-generated, so please verify them yourself with proper guidelines.",
+                      "All searched data remains strictly confidential within your system and is not shared externally. All information is securely stored within the institute. The app is developed exclusively to streamline clinical workflows. No data leaves the institution’s servers. In particular, we do not collect, store, or share any type of patient data. \n\n Suggestions in the app are AI-generated, so please verify them yourself with proper guidelines.",
                       style: TextStyle(
                         fontSize: 15,
                         height: 1.5,

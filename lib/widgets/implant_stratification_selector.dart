@@ -67,6 +67,7 @@ class _ImplantStratificationSelectorState
     extends State<ImplantStratificationSelector> {
   final Set<String> _selectedImplantCodes = {};
   final Set<String> _selectedStratificationCodes = {};
+  final Map<String, int> _stratificationDays = {};
   final Set<String> _expandedDescriptions = {};
 
   @override
@@ -269,6 +270,7 @@ class _ImplantStratificationSelectorState
                 _selectedImplantCodes.clear();
               } else {
                 _selectedStratificationCodes.clear();
+                _stratificationDays.clear();
               }
             });
           },
@@ -296,7 +298,9 @@ class _ImplantStratificationSelectorState
                 selectedCodes.remove(option.packageCode);
               } else {
                 selectedCodes.clear(); // Enforce single selection
+                if (!isImplant) _stratificationDays.clear();
                 selectedCodes.add(option.packageCode);
+                if (!isImplant) _stratificationDays[option.packageCode] = 1;
               }
             });
           },
@@ -444,6 +448,69 @@ class _ImplantStratificationSelectorState
                           ),
                         ),
                       ],
+                      if (!isImplant && isSelected) ...[
+                        const SizedBox(height: 12),
+                        Row(
+                          children: [
+                            Text(
+                              'Number of days:',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Colors.grey[700],
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              height: 28,
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).scaffoldBackgroundColor,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: Colors.grey.withOpacity(0.4)),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  InkWell(
+                                    onTap: () {
+                                      final current = _stratificationDays[option.packageCode] ?? 1;
+                                      if (current > 1) {
+                                        setState(() {
+                                          _stratificationDays[option.packageCode] = current - 1;
+                                        });
+                                      }
+                                    },
+                                    child: const Padding(
+                                      padding: EdgeInsets.symmetric(horizontal: 10),
+                                      child: Icon(Icons.remove, size: 14),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    constraints: const BoxConstraints(minWidth: 20),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      '${_stratificationDays[option.packageCode] ?? 1}',
+                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                                    ),
+                                  ),
+                                  InkWell(
+                                    onTap: () {
+                                      final current = _stratificationDays[option.packageCode] ?? 1;
+                                      setState(() {
+                                        _stratificationDays[option.packageCode] = current + 1;
+                                      });
+                                    },
+                                    child: const Padding(
+                                      padding: EdgeInsets.symmetric(horizontal: 10),
+                                      child: Icon(Icons.add, size: 14),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -456,7 +523,9 @@ class _ImplantStratificationSelectorState
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        option.rate == 0 ? '₹____' : '₹${option.rate.toStringAsFixed(0)}',
+                        option.rate == 0
+                            ? '₹____'
+                            : '₹${(option.rate * (!isImplant && isSelected ? (_stratificationDays[option.packageCode] ?? 1) : 1)).toStringAsFixed(0)}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -464,7 +533,15 @@ class _ImplantStratificationSelectorState
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-                      if (option.maxQuantity != null && option.maxQuantity! > 1)
+                      if (!isImplant && isSelected && (_stratificationDays[option.packageCode] ?? 1) > 1)
+                        Text(
+                          '₹${option.rate.toStringAsFixed(0)} / day',
+                          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                            color: Colors.grey[500],
+                            fontSize: 9,
+                          ),
+                        )
+                      else if (option.maxQuantity != null && option.maxQuantity! > 1)
                         Text(
                           'per unit',
                           style: Theme.of(context).textTheme.labelSmall?.copyWith(
@@ -496,7 +573,7 @@ class _ImplantStratificationSelectorState
     );
     final stratTotal = selectedStratifications.fold<double>(
       0,
-      (sum, item) => sum + item.rate,
+      (sum, item) => sum + (item.rate * (_stratificationDays[item.packageCode] ?? 1)),
     );
     final grandTotal = widget.mainPackage.rate + implantTotal + stratTotal;
 
@@ -582,10 +659,23 @@ class _ImplantStratificationSelectorState
                 ElevatedButton.icon(
                   onPressed: () {
                     Navigator.pop(context);
+                    
+                    // Adjust stratification rates and names based on selected days
+                    final adjustedStratifications = selectedStratifications.map((s) {
+                      final days = _stratificationDays[s.packageCode] ?? 1;
+                      if (days > 1) {
+                        return s.copyWith(
+                          rate: s.rate * days,
+                          packageName: '${s.packageName} ($days Days)',
+                        );
+                      }
+                      return s;
+                    }).toList();
+
                     widget.onConfirm(
                       widget.mainPackage,
                       selectedImplants,
-                      selectedStratifications,
+                      adjustedStratifications,
                     );
                   },
                   icon: const Icon(Icons.check_circle, size: 20),
