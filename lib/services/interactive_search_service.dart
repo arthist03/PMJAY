@@ -106,6 +106,32 @@ class InteractiveSearchStartResponse {
   }
 }
 
+class TermGroup {
+  final String term;
+  final Map<String, dynamic>? mainPackage;
+  final List<Map<String, dynamic>> implantPackages;
+  final List<Map<String, dynamic>> stratificationPackages;
+  final double subtotal;
+
+  TermGroup({
+    required this.term,
+    this.mainPackage,
+    this.implantPackages = const [],
+    this.stratificationPackages = const [],
+    this.subtotal = 0,
+  });
+
+  factory TermGroup.fromJson(Map<String, dynamic> json) {
+    return TermGroup(
+      term: json['term'] ?? '',
+      mainPackage: json['main_package'],
+      implantPackages: (json['implant_packages'] as List?)?.map((e) => e as Map<String, dynamic>).toList() ?? [],
+      stratificationPackages: (json['stratification_packages'] as List?)?.map((e) => e as Map<String, dynamic>).toList() ?? [],
+      subtotal: (json['subtotal'] is num) ? (json['subtotal'] as num).toDouble() : 0,
+    );
+  }
+}
+
 class FinalPackageRecommendation {
   final Map<String, dynamic>? mainPackage;
   final List<Map<String, dynamic>> selectedPackages;
@@ -114,6 +140,7 @@ class FinalPackageRecommendation {
   final Map<String, dynamic>? stratificationPackage;
   final List<Map<String, dynamic>> stratificationPackages;
   final List<Map<String, dynamic>> addonPackages;
+  final List<TermGroup> termGroups;
   final List<String> blockedRules;
   final String approvalLikelihood;
   final String doctorReasoning;
@@ -126,6 +153,7 @@ class FinalPackageRecommendation {
     this.stratificationPackage,
     this.stratificationPackages = const [],
     this.addonPackages = const [],
+    this.termGroups = const [],
     this.blockedRules = const [],
     this.approvalLikelihood = 'MEDIUM',
     this.doctorReasoning = '',
@@ -140,6 +168,7 @@ class FinalPackageRecommendation {
       stratificationPackage: json['stratification_package'],
       stratificationPackages: (json['stratification_packages'] as List?)?.map((e) => e as Map<String, dynamic>).toList() ?? [],
       addonPackages: (json['addon_packages'] as List?)?.map((e) => e as Map<String, dynamic>).toList() ?? [],
+      termGroups: (json['term_groups'] as List?)?.map((e) => TermGroup.fromJson(e as Map<String, dynamic>)).toList() ?? [],
       blockedRules: List<String>.from(json['blocked_rules'] ?? []),
       approvalLikelihood: json['approval_likelihood'] ?? 'MEDIUM',
       doctorReasoning: json['doctor_reasoning'] ?? '',

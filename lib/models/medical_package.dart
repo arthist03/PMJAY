@@ -14,6 +14,7 @@ class MedicalPackage {
   final String preAuthDocument;
   final String claimDocument;
   final String packageList; // 'Standard' or 'Robotic'
+  final String searchTerm; // Search term this package was found under (e.g. 'Sepsis')
 
   MedicalPackage({
     required this.srNo,
@@ -31,6 +32,7 @@ class MedicalPackage {
     required this.preAuthDocument,
     required this.claimDocument,
     this.packageList = 'Standard',
+    this.searchTerm = '',
   });
 
   Map<String, dynamic> toJson() {
@@ -50,6 +52,7 @@ class MedicalPackage {
       'PRE AUTH DOCUMENT': preAuthDocument,
       'CLAIM DOCUMENT': claimDocument,
       'PACKAGE_LIST': packageList,
+      'SEARCH_TERM': searchTerm,
     };
   }
 
@@ -136,6 +139,7 @@ class MedicalPackage {
       preAuthDocument: formatDoc(getString(['PRE AUTH DOCUMENT', 'Mandatory Documents'])),
       claimDocument: formatDoc(getString(['CLAIM DOCUMENT', 'Mandatory Documents - Claim Processing'])),
       packageList: packageList,
+      searchTerm: getString(['SEARCH_TERM']),
     );
   }
 }

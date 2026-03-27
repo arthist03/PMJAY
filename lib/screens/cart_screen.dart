@@ -4,6 +4,7 @@ import 'package:animate_do/animate_do.dart';
 import '../services/cart_service.dart';
 import '../services/funnel_analytics_service.dart';
 import '../models/cart_item_model.dart';
+import '../models/medical_package.dart';
 import 'checklist_screen.dart';
 import 'home_screen.dart';
 
@@ -324,93 +325,9 @@ class _CartScreenState extends State<CartScreen> {
               ),
               const SizedBox(height: 8),
 
-              // Package details
+              // Package details — grouped by searchTerm when available
               if (cart.packages.isNotEmpty)
-                ...cart.packages.map((pkg) {
-                  final isZero = pkg.rate == 0;
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: isZero
-                          ? Colors.amber.withOpacity(0.08)
-                          : theme.colorScheme.primary.withOpacity(0.04),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isZero
-                            ? Colors.amber.withOpacity(0.3)
-                            : theme.colorScheme.primary.withOpacity(0.1),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        // Code badge
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary.withOpacity(0.12),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            pkg.packageCode,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w800,
-                              fontFamily: 'monospace',
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        // Name + speciality
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                pkg.packageName,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: theme.colorScheme.onSurface,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              if (pkg.speciality.isNotEmpty)
-                                Text(
-                                  pkg.speciality,
-                                  style: TextStyle(fontSize: 10, color: theme.hintColor),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        // Price
-                        Text(
-                          isZero ? '₹____' : '₹${pkg.rate.toStringAsFixed(0)}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: isZero ? Colors.amber.shade700 : Colors.green.shade700,
-                          ),
-                        ),
-                        // Remove
-                        if (cart.status == CartStatus.creating) ...[
-                          const SizedBox(width: 6),
-                          InkWell(
-                            onTap: () => cartService.removePackageFromCart(cart.id, pkg.packageCode),
-                            borderRadius: BorderRadius.circular(20),
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: Icon(Icons.close, size: 16, color: Colors.red.shade300),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  );
-                }),
+                ..._buildGroupedPackageWidgets(cart, cartService, theme),
 
               // Zero price warning
               if (hasZeroPrice && cart.packages.isNotEmpty)
@@ -530,6 +447,185 @@ class _CartScreenState extends State<CartScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// Groups packages by searchTerm and builds widgets with term headers.
+  List<Widget> _buildGroupedPackageWidgets(
+    CartModel cart,
+    CartService cartService,
+    ThemeData theme,
+  ) {
+    // Separate packages into term-grouped and ungrouped
+    final grouped = <String, List<MedicalPackage>>{};
+    final ungrouped = <MedicalPackage>[];
+    for (final pkg in cart.packages) {
+      if (pkg.searchTerm.isNotEmpty) {
+        grouped.putIfAbsent(pkg.searchTerm, () => []).add(pkg);
+      } else {
+        ungrouped.add(pkg);
+      }
+    }
+
+    final widgets = <Widget>[];
+
+    // Render term-grouped packages with headers
+    int termIndex = 0;
+    for (final entry in grouped.entries) {
+      termIndex++;
+      widgets.add(
+        Container(
+          margin: EdgeInsets.only(top: termIndex > 1 ? 10.0 : 0.0, bottom: 6.0),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                theme.colorScheme.primary.withOpacity(0.10),
+                theme.colorScheme.primary.withOpacity(0.03),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: theme.colorScheme.primary.withOpacity(0.15)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  'Term $termIndex',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  entry.key,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Text(
+                '${entry.value.length} pkg',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w600,
+                  color: theme.hintColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      for (final pkg in entry.value) {
+        widgets.add(_buildPackageRow(pkg, cart, cartService, theme));
+      }
+    }
+
+    // Render ungrouped packages normally
+    for (final pkg in ungrouped) {
+      widgets.add(_buildPackageRow(pkg, cart, cartService, theme));
+    }
+
+    return widgets;
+  }
+
+  /// Builds a single package row (reused from original flat list).
+  Widget _buildPackageRow(
+    MedicalPackage pkg,
+    CartModel cart,
+    CartService cartService,
+    ThemeData theme,
+  ) {
+    final isZero = pkg.rate == 0;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: isZero
+            ? Colors.amber.withOpacity(0.08)
+            : theme.colorScheme.primary.withOpacity(0.04),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isZero
+              ? Colors.amber.withOpacity(0.3)
+              : theme.colorScheme.primary.withOpacity(0.1),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Text(
+              pkg.packageCode,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                fontFamily: 'monospace',
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  pkg.packageName,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (pkg.speciality.isNotEmpty)
+                  Text(
+                    pkg.speciality,
+                    style: TextStyle(fontSize: 10, color: theme.hintColor),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            isZero ? '₹____' : '₹${pkg.rate.toStringAsFixed(0)}',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: isZero ? Colors.amber.shade700 : Colors.green.shade700,
+            ),
+          ),
+          if (cart.status == CartStatus.creating) ...[
+            const SizedBox(width: 6),
+            InkWell(
+              onTap: () => cartService.removePackageFromCart(cart.id, pkg.packageCode),
+              borderRadius: BorderRadius.circular(20),
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Icon(Icons.close, size: 16, color: Colors.red.shade300),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

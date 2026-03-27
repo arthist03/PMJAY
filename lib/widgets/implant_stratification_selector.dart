@@ -295,6 +295,7 @@ class _ImplantStratificationSelectorState
               if (isSelected) {
                 selectedCodes.remove(option.packageCode);
               } else {
+                selectedCodes.clear(); // Enforce single selection
                 selectedCodes.add(option.packageCode);
               }
             });
@@ -316,20 +317,29 @@ class _ImplantStratificationSelectorState
             ),
             child: Row(
               children: [
-                // Checkbox
+                // Radio Button
                 Container(
                   width: 24,
                   height: 24,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: isSelected ? accentColor : Colors.transparent,
+                    color: Colors.transparent,
                     border: Border.all(
-                      color: isSelected ? accentColor : Colors.grey,
+                      color: isSelected ? accentColor : Colors.grey.shade500,
                       width: 2,
                     ),
                   ),
                   child: isSelected
-                      ? const Icon(Icons.check, size: 16, color: Colors.white)
+                      ? Center(
+                          child: Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: accentColor,
+                            ),
+                          ),
+                        )
                       : null,
                 ),
                 const SizedBox(width: 12),

@@ -2323,17 +2323,23 @@ async def get_flow_status(session_id: str):
 
 
 async def _build_final_recommendation(flow: Any, packages: List[Dict]) -> Dict:
-    """Build final package recommendation from flow selections."""
+    """Build final package recommendation from flow selections.
+
+    Produces both:
+    - Flat lists (selected_packages, implant_packages, etc.) for backward compat
+    - term_groups: ordered list of per-term objects for grouped rendering
+    """
     from tools.smart_search_flow import validate_package_combination
 
     result: Dict[str, Any] = {
         "main_package": None,
-        "selected_packages": [],      # NEW: all per-term package selections
+        "selected_packages": [],
         "implant_package": None,
         "implant_packages": [],
         "stratification_package": None,
         "stratification_packages": [],
         "addon_packages": [],
+        "term_groups": [],           # NEW: per-term grouped packages
         "blocked_rules": [],
         "approval_likelihood": "MEDIUM",
         "doctor_reasoning": "Packages selected through interactive flow.",
@@ -2341,106 +2347,101 @@ async def _build_final_recommendation(flow: Any, packages: List[Dict]) -> Dict:
 
     package_by_code = {pkg.get("PACKAGE CODE", ""): pkg for pkg in packages}
 
-    # Classify selections by id prefix
-    pkg_sels = []        # package_ selections (one per term)
-    implant_sels = []    # implant_ selections
-    strat_sels = []      # strat_ selections
-    addon_sels = []      # addon_ selections
+    def _make_entry(pkg: Dict, max_name: int = 100) -> Dict:
+        return {
+            "code": pkg.get("PACKAGE CODE", ""),
+            "name": pkg.get("PACKAGE NAME", "")[:max_name],
+            "rate": pkg.get("RATE", 0),
+            "specialty": pkg.get("SPECIALITY", ""),
+            "package_category": pkg.get("PACKAGE CATEGORY", ""),
+            "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", ""),
+            "claim_document": pkg.get("CLAIM DOCUMENT", ""),
+        }
 
-    for selection in flow.selections.values():
+    def _safe_rate(entry: Dict) -> float:
+        raw = entry.get("rate", 0)
+        if isinstance(raw, (int, float)):
+            return float(raw)
+        try:
+            return float(str(raw).replace(",", "").strip())
+        except Exception:
+            return 0.0
+
+    # ── Walk steps in order to build term_groups ─────────────────────────
+    # Each step stores context.intent_term; we group by that.
+    # term_groups_map: term -> {main_package, implants, strats, subtotal}
+    from collections import OrderedDict
+    term_groups_map: OrderedDict = OrderedDict()
+
+    current_term = ""
+    for step_idx, step in enumerate(flow.steps):
+        sel_key = f"step_{step_idx}"
+        selection = flow.selections.get(sel_key)
         if not isinstance(selection, dict):
             continue
+
         sel_id = str(selection.get("id", ""))
+        sel_code = str(selection.get("code", "")).strip()
+
+        # Determine which term this step belongs to
+        step_term = (step.context.get("intent_term", "") or "").strip()
+        if step_term:
+            current_term = step_term
+
+        # Skip non-package selections (skip, manual without code, clarification)
+        if not sel_code or "skip" in sel_id.lower():
+            continue
+
+        pkg = package_by_code.get(sel_code)
+        if not pkg:
+            continue
+
+        entry = _make_entry(pkg)
+
+        # Ensure term group exists
+        term_key = current_term or "main"
+        if term_key not in term_groups_map:
+            term_groups_map[term_key] = {
+                "term": term_key,
+                "main_package": None,
+                "implant_packages": [],
+                "stratification_packages": [],
+                "subtotal": 0.0,
+            }
+        group = term_groups_map[term_key]
+
         if sel_id.startswith("package_"):
-            pkg_sels.append(selection)
+            group["main_package"] = entry
+            group["subtotal"] += _safe_rate(entry)
+            # Flat compat
+            result["selected_packages"].append(entry)
+            if result["main_package"] is None:
+                result["main_package"] = entry
+
         elif sel_id.startswith("implant_"):
-            implant_sels.append(selection)
+            if sel_code != "NO_IMPLANT":
+                group["implant_packages"].append(entry)
+                group["subtotal"] += _safe_rate(entry)
+                # Flat compat
+                result["implant_packages"].append(entry)
+                if result["implant_package"] is None:
+                    result["implant_package"] = entry
+
         elif sel_id.startswith("strat_"):
-            strat_sels.append(selection)
+            group["stratification_packages"].append(entry)
+            group["subtotal"] += _safe_rate(entry)
+            # Flat compat
+            result["stratification_packages"].append(entry)
+            if result["stratification_package"] is None:
+                result["stratification_package"] = entry
+
         elif sel_id.startswith("addon_"):
-            addon_sels.append(selection)
+            # Add-ons go to flat list only (not per-term)
+            addon_entry = {**entry, "reason": selection.get("reason", "")}
+            result["addon_packages"].append(addon_entry)
 
-    # Build selected_packages list (first one is also main_package for backwards compat)
-    for sel in pkg_sels:
-        code = sel.get("code")
-        if not code:
-            continue
-        pkg = package_by_code.get(code)
-        if not pkg:
-            continue
-        pkg_entry = {
-            "code": pkg.get("PACKAGE CODE", ""),
-            "name": pkg.get("PACKAGE NAME", "")[:100],
-            "rate": pkg.get("RATE", 0),
-            "specialty": pkg.get("SPECIALITY", ""),
-            "package_category": pkg.get("PACKAGE CATEGORY", ""),
-            "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", ""),
-            "claim_document": pkg.get("CLAIM DOCUMENT", ""),
-        }
-        result["selected_packages"].append(pkg_entry)
-        if result["main_package"] is None:
-            result["main_package"] = pkg_entry
-
-    # Process implants
-    for sel in implant_sels:
-        code = sel.get("code")
-        if not code or code == "NO_IMPLANT":
-            continue
-        pkg = package_by_code.get(code)
-        if not pkg:
-            continue
-        implant_entry = {
-            "code": pkg.get("PACKAGE CODE", ""),
-            "name": pkg.get("PACKAGE NAME", "")[:80],
-            "rate": pkg.get("RATE", 0),
-            "specialty": pkg.get("SPECIALITY", ""),
-            "package_category": pkg.get("PACKAGE CATEGORY", ""),
-            "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", ""),
-            "claim_document": pkg.get("CLAIM DOCUMENT", ""),
-        }
-        result["implant_packages"].append(implant_entry)
-        if result["implant_package"] is None:
-            result["implant_package"] = implant_entry
-
-    # Process stratifications
-    for sel in strat_sels:
-        code = sel.get("code")
-        if not code:
-            continue
-        pkg = package_by_code.get(code)
-        if not pkg:
-            continue
-        strat_entry = {
-            "code": pkg.get("PACKAGE CODE", ""),
-            "name": pkg.get("PACKAGE NAME", "")[:80],
-            "rate": pkg.get("RATE", 0),
-            "specialty": pkg.get("SPECIALITY", ""),
-            "package_category": pkg.get("PACKAGE CATEGORY", ""),
-            "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", ""),
-            "claim_document": pkg.get("CLAIM DOCUMENT", ""),
-        }
-        result["stratification_packages"].append(strat_entry)
-        if result["stratification_package"] is None:
-            result["stratification_package"] = strat_entry
-
-    # Process add-ons
-    for selection in addon_sels:
-        code = selection.get("code")
-        if not code:
-            continue
-        pkg = package_by_code.get(code)
-        if not pkg:
-            continue
-        result["addon_packages"].append({
-            "code": pkg.get("PACKAGE CODE", ""),
-            "name": pkg.get("PACKAGE NAME", "")[:80],
-            "rate": pkg.get("RATE", 0),
-            "reason": selection.get("reason", ""),
-            "specialty": pkg.get("SPECIALITY", ""),
-            "package_category": pkg.get("PACKAGE CATEGORY", ""),
-            "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", ""),
-            "claim_document": pkg.get("CLAIM DOCUMENT", ""),
-        })
+    # Convert term_groups_map to ordered list
+    result["term_groups"] = list(term_groups_map.values())
 
     # Validate combinations
     main_package_result = result.get("main_package")

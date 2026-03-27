@@ -40,6 +40,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   bool _manualSearchLoaded = false;
   List<Map<String, dynamic>> _selectedImplantsInFlow = [];
   List<Map<String, dynamic>> _selectedStratificationsInFlow = [];
+  /// Maps main package CODE → its selected stratification packages.
+  /// Used so each term group gets the right stratifications on the result screen.
+  final Map<String, List<Map<String, dynamic>>> _stratificationsByMainCode = {};
+  final Map<String, List<Map<String, dynamic>>> _implantsByMainCode = {};
   bool _standaloneSelectedInFlow = false;
   bool _primarySelectedInFlow = false;
   bool _aiLimitDialogVisible = false;
@@ -422,13 +426,46 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     );
 
     if (!mounted) return;
+    // Record per-main-code stratification/implant mapping for correct term distribution.
+    final normalizedMainCode = _normalizeCode(mainCode);
     setState(() {
-      _selectedImplantsInFlow = selectedImplantPackages
-          .map((p) => _packageResultToSummaryMap(p, categoryLabel: 'Implant'))
-          .toList();
-      _selectedStratificationsInFlow = selectedStratificationPackages
-          .map((p) => _packageResultToSummaryMap(p, categoryLabel: 'Stratification'))
-          .toList();
+      // Implants: accumulate globally (deduped) + per-code map.
+      final existingImplantCodes = _selectedImplantsInFlow
+          .map((p) => (p['code'] ?? '').toString().trim().toUpperCase())
+          .toSet();
+      final newImplants = <Map<String, dynamic>>[];
+      for (final p in selectedImplantPackages) {
+        final map = _packageResultToSummaryMap(p, categoryLabel: 'Implant');
+        final code = (map['code'] ?? '').toString().trim().toUpperCase();
+        if (code.isEmpty || !existingImplantCodes.contains(code)) {
+          _selectedImplantsInFlow.add(map);
+          newImplants.add(map);
+          if (code.isNotEmpty) existingImplantCodes.add(code);
+        }
+      }
+      if (newImplants.isNotEmpty) {
+        _implantsByMainCode[normalizedMainCode] =
+            (_implantsByMainCode[normalizedMainCode] ?? [])..addAll(newImplants);
+      }
+
+      // Stratifications: accumulate globally (deduped) + per-code map.
+      final existingStratCodes = _selectedStratificationsInFlow
+          .map((p) => (p['code'] ?? '').toString().trim().toUpperCase())
+          .toSet();
+      final newStrats = <Map<String, dynamic>>[];
+      for (final p in selectedStratificationPackages) {
+        final map = _packageResultToSummaryMap(p, categoryLabel: 'Stratification');
+        final code = (map['code'] ?? '').toString().trim().toUpperCase();
+        if (code.isEmpty || !existingStratCodes.contains(code)) {
+          _selectedStratificationsInFlow.add(map);
+          newStrats.add(map);
+          if (code.isNotEmpty) existingStratCodes.add(code);
+        }
+      }
+      if (newStrats.isNotEmpty) {
+        _stratificationsByMainCode[normalizedMainCode] =
+            (_stratificationsByMainCode[normalizedMainCode] ?? [])..addAll(newStrats);
+      }
     });
 
     bool canSelect(SearchOption option) {
@@ -558,6 +595,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     _standaloneSelectedInFlow = false;
     _selectedImplantsInFlow = [];
     _selectedStratificationsInFlow = [];
+    _stratificationsByMainCode.clear();
+    _implantsByMainCode.clear();
     final success = await _service.startSearch(
       query: widget.initialQuery,
       procedure: widget.procedure,
@@ -1069,135 +1108,261 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final appliedRules = _deriveAppliedRules(recommendation);
     final displayedTotal = _computeDisplayedSelectionTotal(recommendation);
+    final hasTermGroups = recommendation.termGroups.isNotEmpty;
+
+    // ── Merge locally-selected stratifications/implants into term groups ──
+    List<TermGroup> mergedGroups = recommendation.termGroups;
+    if (hasTermGroups) {
+      mergedGroups = List<TermGroup>.from(recommendation.termGroups);
+      final assignedStratCodes = <String>{};
+      final assignedImplantCodes = <String>{};
+
+      // First pass: match each group's main package code to local selections.
+      for (int i = 0; i < mergedGroups.length; i++) {
+        final group = mergedGroups[i];
+        final mainCode = _normalizeCode((
+          group.mainPackage?['code'] ??
+          group.mainPackage?['PACKAGE CODE'] ?? ''
+        ).toString().trim());
+
+        final localStrats = mainCode.isNotEmpty
+            ? (_stratificationsByMainCode[mainCode] ?? [])
+            : <Map<String, dynamic>>[];
+        final existingStratCodes = group.stratificationPackages
+            .map((p) => (p['code'] ?? '').toString().trim().toUpperCase())
+            .toSet();
+        final toAddStrats = localStrats.where((p) {
+          final c = (p['code'] ?? '').toString().trim().toUpperCase();
+          return (c.isEmpty || !existingStratCodes.contains(c)) && !assignedStratCodes.contains(c);
+        }).toList();
+
+        final localImplants = mainCode.isNotEmpty
+            ? (_implantsByMainCode[mainCode] ?? [])
+            : <Map<String, dynamic>>[];
+        final existingImplantCodes = group.implantPackages
+            .map((p) => (p['code'] ?? '').toString().trim().toUpperCase())
+            .toSet();
+        final toAddImplants = localImplants.where((p) {
+          final c = (p['code'] ?? '').toString().trim().toUpperCase();
+          return (c.isEmpty || !existingImplantCodes.contains(c)) && !assignedImplantCodes.contains(c);
+        }).toList();
+
+        final allStrats = [...group.stratificationPackages, ...toAddStrats];
+        final allImplants = [...group.implantPackages, ...toAddImplants];
+        mergedGroups[i] = TermGroup(
+          term: group.term,
+          mainPackage: group.mainPackage,
+          implantPackages: allImplants,
+          stratificationPackages: allStrats,
+          subtotal: _computeGroupSubtotal(group.mainPackage, allStrats, allImplants),
+        );
+        for (final p in toAddStrats) {
+          final c = (p['code'] ?? '').toString().trim().toUpperCase();
+          if (c.isNotEmpty) assignedStratCodes.add(c);
+        }
+        for (final p in toAddImplants) {
+          final c = (p['code'] ?? '').toString().trim().toUpperCase();
+          if (c.isNotEmpty) assignedImplantCodes.add(c);
+        }
+      }
+
+      // Second pass: unmatched local strats go to the last group.
+      final lastIdx = mergedGroups.length - 1;
+      final lastGroup = mergedGroups[lastIdx];
+      final lastStratCodes = lastGroup.stratificationPackages
+          .map((p) => (p['code'] ?? '').toString().trim().toUpperCase())
+          .toSet();
+      final remaining = _selectedStratificationsInFlow.where((p) {
+        final c = (p['code'] ?? '').toString().trim().toUpperCase();
+        return !assignedStratCodes.contains(c) && (c.isEmpty || !lastStratCodes.contains(c));
+      }).toList();
+      if (remaining.isNotEmpty) {
+        final allStrats = [...lastGroup.stratificationPackages, ...remaining];
+        mergedGroups[lastIdx] = TermGroup(
+          term: lastGroup.term,
+          mainPackage: lastGroup.mainPackage,
+          implantPackages: lastGroup.implantPackages,
+          stratificationPackages: allStrats,
+          subtotal: _computeGroupSubtotal(lastGroup.mainPackage, allStrats, lastGroup.implantPackages),
+        );
+      }
+    }
 
     return SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header with approval status
+          // ── Premium header ─────────────────────────────────────────
           Container(
             width: double.infinity,
-            decoration: BoxDecoration(
+            decoration: const BoxDecoration(
               gradient: LinearGradient(
-                colors: [Colors.green[700]!, Colors.green[500]!],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF059669), Color(0xFF10B981)],
               ),
             ),
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+            child: Row(
               children: [
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '✓ Recommendations Ready',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.20),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.check_circle_rounded, color: Colors.white, size: 24),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Recommendations Ready',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                        ),
                       ),
-                    ),
-                  ],
+                      SizedBox(height: 2),
+                      Text(
+                        'Smart package selection complete',
+                        style: TextStyle(
+                          color: Colors.white70,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
 
-          // Main package(s)
-          if (recommendation.selectedPackages.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (int i = 0; i < recommendation.selectedPackages.length; i++)
-                    Padding(
-                      padding: EdgeInsets.only(bottom: i < recommendation.selectedPackages.length - 1 ? 12 : 16),
-                      child: _buildPackageCard(
-                        context,
-                        'PRIMARY PACKAGE',
-                        recommendation.selectedPackages[i],
-                        Colors.green,
+          // ── TERM-GROUPED LAYOUT ─────────────────────────────────────
+          if (hasTermGroups) ...[
+            for (int gi = 0; gi < mergedGroups.length; gi++) ...[
+              _buildTermGroupSection(context, mergedGroups[gi], gi + 1, isDark),
+            ],
+          ]
+
+          // ── FLAT LAYOUT (fallback / single-term) ────────────────────
+          else ...[
+            if (recommendation.selectedPackages.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (int i = 0; i < recommendation.selectedPackages.length; i++)
+                      Padding(
+                        padding: EdgeInsets.only(bottom: i < recommendation.selectedPackages.length - 1 ? 12 : 16),
+                        child: _buildPackageCard(
+                          context,
+                          'PRIMARY PACKAGE',
+                          recommendation.selectedPackages[i],
+                          Colors.green,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ] else if (recommendation.mainPackage != null) ...[
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: _buildPackageCard(
+                  context,
+                  'PRIMARY PACKAGE',
+                  recommendation.mainPackage!,
+                  Colors.green,
+                ),
+              ),
+            ],
+
+            // Implant
+            if (recommendation.implantPackages.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Selected Implant Packages (${recommendation.implantPackages.length})',
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: Colors.orange[800],
                       ),
                     ),
-                ],
+                    const SizedBox(height: 8),
+                    for (final implant in recommendation.implantPackages)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _buildPackageCard(
+                          context,
+                          'IMPLANT',
+                          implant,
+                          Colors.orange,
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
-          ] else if (recommendation.mainPackage != null) ...[
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: _buildPackageCard(
-                context,
-                'PRIMARY PACKAGE',
-                recommendation.mainPackage!,
-                Colors.green,
-              ),
-            ),
-          ],
+              const SizedBox(height: 8),
+            ],
 
-          // Implant
-          if (recommendation.implantPackages.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
+            // Stratification (merge backend packages + locally-selected)
+            Builder(builder: (context) {
+              final backendStrats = recommendation.stratificationPackages;
+              final backendCodes = backendStrats
+                  .map((p) => (p['code'] ?? p['PACKAGE CODE'] ?? '').toString().trim().toUpperCase())
+                  .toSet();
+              final extraStrats = _selectedStratificationsInFlow.where((p) {
+                final code = (p['code'] ?? p['PACKAGE CODE'] ?? '').toString().trim().toUpperCase();
+                return code.isEmpty || !backendCodes.contains(code);
+              }).toList();
+              final allStrats = [...backendStrats, ...extraStrats];
+              if (allStrats.isEmpty) return const SizedBox.shrink();
+              return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Selected Implant Packages (${recommendation.implantPackages.length})',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: Colors.orange[800],
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Selected Stratification Packages (${allStrats.length})',
+                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF6D28D9),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        for (final stratification in allStrats)
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: _buildPackageCard(
+                              context,
+                              'STRATIFICATION',
+                              stratification,
+                              const Color(0xFF7C3AED),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 8),
-                  for (final implant in recommendation.implantPackages)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _buildPackageCard(
-                        context,
-                        'IMPLANT',
-                        implant,
-                        Colors.orange,
-                      ),
-                    ),
                 ],
-              ),
-            ),
-            const SizedBox(height: 8),
+              );
+            }),
           ],
 
-          // Stratification
-          if (recommendation.stratificationPackages.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Selected Stratification Packages (${recommendation.stratificationPackages.length})',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF6D28D9),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  for (final stratification in recommendation.stratificationPackages)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _buildPackageCard(
-                        context,
-                        'STRATIFICATION',
-                        stratification,
-                        const Color(0xFF7C3AED),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 8),
-          ],
-
-          // Add-ons
+          // ── ADD-ONS (shared section) ────────────────────────────────
           if (recommendation.addonPackages.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.all(16),
@@ -1333,7 +1498,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               child: Column(
                 children: [
                   Text(
-                    'Total Package Cost',
+                    'Grand Total',
                     style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       color: Colors.grey[600],
                     ),
@@ -1386,10 +1551,280 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     );
   }
 
+  /// Builds a visually grouped section for a single search term.
+  Widget _buildTermGroupSection(
+    BuildContext context,
+    TermGroup group,
+    int index,
+    bool isDark,
+  ) {
+    final termTitle = group.term.isNotEmpty
+        ? group.term[0].toUpperCase() + group.term.substring(1)
+        : 'Term $index';
+    final subtotal = group.subtotal;
+    final hasContent = group.mainPackage != null ||
+        group.stratificationPackages.isNotEmpty ||
+        group.implantPackages.isNotEmpty;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(isDark ? 0.25 : 0.07),
+              blurRadius: 12,
+              offset: const Offset(0, 3),
+            ),
+          ],
+          border: Border.all(
+            color: isDark ? const Color(0xFF2D3748) : const Color(0xFFE2E8F0),
+            width: 1.0,
+          ),
+          color: isDark ? const Color(0xFF1A202C) : Colors.white,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Term header
+            Container(
+              width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF0EA5E9), Color(0xFF38BDF8)],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.20),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      '$index',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      termTitle,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        fontSize: 15,
+                        letterSpacing: 0.1,
+                      ),
+                    ),
+                  ),
+                  if (group.stratificationPackages.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.20),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        '${group.stratificationPackages.length} strat',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+
+            if (!hasContent)
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Text(
+                  'No packages selected for this term.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey),
+                ),
+              ),
+
+            // Main package
+            if (group.mainPackage != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+                child: _buildPackageCard(
+                  context,
+                  'MAIN PACKAGE',
+                  group.mainPackage!,
+                  const Color(0xFF059669),
+                ),
+              ),
+
+            // Stratification packages
+            if (group.stratificationPackages.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 3,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF7C3AED),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      'Stratification Packages (${group.stratificationPackages.length})',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: const Color(0xFF7C3AED),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final strat in group.stratificationPackages)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _buildPackageCard(
+                          context,
+                          'STRATIFICATION',
+                          strat,
+                          const Color(0xFF7C3AED),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+
+            // Implant packages
+            if (group.implantPackages.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 3,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: Colors.orange[700],
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      'Implant Packages (${group.implantPackages.length})',
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: Colors.orange[700],
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (final implant in group.implantPackages)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _buildPackageCard(
+                          context,
+                          'IMPLANT',
+                          implant,
+                          Colors.orange,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+
+            // Subtotal row
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 12),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF2D3748) : const Color(0xFFF8FAFC),
+                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(15)),
+                border: Border(
+                  top: BorderSide(
+                    color: isDark ? const Color(0xFF374151) : const Color(0xFFE2E8F0),
+                  ),
+                ),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Subtotal',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF059669).withOpacity(0.10),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      subtotal == 0 ? '₹____' : '₹${subtotal.toStringAsFixed(0)}',
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: const Color(0xFF059669),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   double _rateFromPackageMap(Map<String, dynamic> package) {
     final raw = package['rate'] ?? package['RATE'] ?? package['Rate'];
     if (raw is num) return raw.toDouble();
     return double.tryParse((raw ?? '').toString().replaceAll(',', '').trim()) ?? 0.0;
+  }
+
+  /// Computes the subtotal for a term group from its constituent package rates.
+  double _computeGroupSubtotal(
+    Map<String, dynamic>? mainPackage,
+    List<Map<String, dynamic>> strats,
+    List<Map<String, dynamic>> implants,
+  ) {
+    double total = 0;
+    if (mainPackage != null) total += _rateFromPackageMap(mainPackage);
+    for (final p in strats) total += _rateFromPackageMap(p);
+    for (final p in implants) total += _rateFromPackageMap(p);
+    return total;
   }
 
   double _computeDisplayedSelectionTotal(FinalPackageRecommendation recommendation) {
@@ -2219,34 +2654,127 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       await cartService.loadCarts();
     }
 
-    final packagePayloads = <Map<String, dynamic>>[];
-    if (recommendation.selectedPackages.isNotEmpty) {
-      packagePayloads.addAll(recommendation.selectedPackages);
-    } else if (recommendation.mainPackage != null) {
-      packagePayloads.add(recommendation.mainPackage!);
-    }
-    if (_selectedImplantsInFlow.isNotEmpty) {
-      packagePayloads.addAll(_selectedImplantsInFlow);
-    } else if (recommendation.implantPackage != null) {
-      packagePayloads.add(recommendation.implantPackage!);
-    }
-    if (_selectedStratificationsInFlow.isNotEmpty) {
-      packagePayloads.addAll(_selectedStratificationsInFlow);
-    } else if (recommendation.stratificationPackage != null) {
-      packagePayloads.add(recommendation.stratificationPackage!);
-    }
-    for (final addon in recommendation.addonPackages) {
-      packagePayloads.add(addon);
+    // ── Build merged term groups (same logic as _buildFinalRecommendation) ──
+    List<TermGroup> mergedGroups = List<TermGroup>.from(recommendation.termGroups);
+    if (mergedGroups.isNotEmpty) {
+      final assignedStratCodes = <String>{};
+      final assignedImplantCodes = <String>{};
+      for (int i = 0; i < mergedGroups.length; i++) {
+        final group = mergedGroups[i];
+        final mainCode = _normalizeCode((
+          group.mainPackage?['code'] ??
+          group.mainPackage?['PACKAGE CODE'] ?? ''
+        ).toString().trim());
+        final localStrats = mainCode.isNotEmpty
+            ? (_stratificationsByMainCode[mainCode] ?? [])
+            : <Map<String, dynamic>>[];
+        final existingStratCodes = group.stratificationPackages
+            .map((p) => (p['code'] ?? '').toString().trim().toUpperCase())
+            .toSet();
+        final toAddStrats = localStrats.where((p) {
+          final c = (p['code'] ?? '').toString().trim().toUpperCase();
+          return (c.isEmpty || !existingStratCodes.contains(c)) && !assignedStratCodes.contains(c);
+        }).toList();
+        final localImplants = mainCode.isNotEmpty
+            ? (_implantsByMainCode[mainCode] ?? [])
+            : <Map<String, dynamic>>[];
+        final existingImplantCodes = group.implantPackages
+            .map((p) => (p['code'] ?? '').toString().trim().toUpperCase())
+            .toSet();
+        final toAddImplants = localImplants.where((p) {
+          final c = (p['code'] ?? '').toString().trim().toUpperCase();
+          return (c.isEmpty || !existingImplantCodes.contains(c)) && !assignedImplantCodes.contains(c);
+        }).toList();
+        mergedGroups[i] = TermGroup(
+          term: group.term,
+          mainPackage: group.mainPackage,
+          implantPackages: [...group.implantPackages, ...toAddImplants],
+          stratificationPackages: [...group.stratificationPackages, ...toAddStrats],
+          subtotal: group.subtotal,
+        );
+        for (final p in toAddStrats) {
+          final c = (p['code'] ?? '').toString().trim().toUpperCase();
+          if (c.isNotEmpty) assignedStratCodes.add(c);
+        }
+        for (final p in toAddImplants) {
+          final c = (p['code'] ?? '').toString().trim().toUpperCase();
+          if (c.isNotEmpty) assignedImplantCodes.add(c);
+        }
+      }
+      // Unmatched local strats → last group
+      if (mergedGroups.isNotEmpty) {
+        final lastIdx = mergedGroups.length - 1;
+        final lastGroup = mergedGroups[lastIdx];
+        final lastStratCodes = lastGroup.stratificationPackages
+            .map((p) => (p['code'] ?? '').toString().trim().toUpperCase())
+            .toSet();
+        final remaining = _selectedStratificationsInFlow.where((p) {
+          final c = (p['code'] ?? '').toString().trim().toUpperCase();
+          return !assignedStratCodes.contains(c) && (c.isEmpty || !lastStratCodes.contains(c));
+        }).toList();
+        if (remaining.isNotEmpty) {
+          mergedGroups[lastIdx] = TermGroup(
+            term: lastGroup.term,
+            mainPackage: lastGroup.mainPackage,
+            implantPackages: lastGroup.implantPackages,
+            stratificationPackages: [...lastGroup.stratificationPackages, ...remaining],
+            subtotal: lastGroup.subtotal,
+          );
+        }
+      }
     }
 
+    // ── Build packagesToSave with searchTerm ──
     final packagesToSave = <MedicalPackage>[];
     final seenCodes = <String>{};
-    for (final payload in packagePayloads) {
-      final code = _extractPackageCode(payload).toUpperCase();
-      if (code.isNotEmpty && !seenCodes.add(code)) {
-        continue;
+
+    if (mergedGroups.isNotEmpty) {
+      // Use term groups to assign searchTerm per package
+      for (final group in mergedGroups) {
+        final term = group.term;
+        final payloads = <Map<String, dynamic>>[];
+        if (group.mainPackage != null) payloads.add(group.mainPackage!);
+        payloads.addAll(group.stratificationPackages);
+        payloads.addAll(group.implantPackages);
+        for (final payload in payloads) {
+          final code = _extractPackageCode(payload).toUpperCase();
+          if (code.isNotEmpty && !seenCodes.add(code)) continue;
+          packagesToSave.add(_toMedicalPackage(payload, searchTerm: term));
+        }
       }
-      packagesToSave.add(_toMedicalPackage(payload));
+      // Add add-ons (not tied to a specific term)
+      for (final addon in recommendation.addonPackages) {
+        final code = _extractPackageCode(addon).toUpperCase();
+        if (code.isNotEmpty && !seenCodes.add(code)) continue;
+        packagesToSave.add(_toMedicalPackage(addon));
+      }
+    } else {
+      // Flat / single-term fallback
+      final fallbackTerm = _service.parsedTerms.isNotEmpty ? _service.parsedTerms.first : '';
+      final packagePayloads = <Map<String, dynamic>>[];
+      if (recommendation.selectedPackages.isNotEmpty) {
+        packagePayloads.addAll(recommendation.selectedPackages);
+      } else if (recommendation.mainPackage != null) {
+        packagePayloads.add(recommendation.mainPackage!);
+      }
+      if (_selectedImplantsInFlow.isNotEmpty) {
+        packagePayloads.addAll(_selectedImplantsInFlow);
+      } else if (recommendation.implantPackage != null) {
+        packagePayloads.add(recommendation.implantPackage!);
+      }
+      if (_selectedStratificationsInFlow.isNotEmpty) {
+        packagePayloads.addAll(_selectedStratificationsInFlow);
+      } else if (recommendation.stratificationPackage != null) {
+        packagePayloads.add(recommendation.stratificationPackage!);
+      }
+      for (final addon in recommendation.addonPackages) {
+        packagePayloads.add(addon);
+      }
+      for (final payload in packagePayloads) {
+        final code = _extractPackageCode(payload).toUpperCase();
+        if (code.isNotEmpty && !seenCodes.add(code)) continue;
+        packagesToSave.add(_toMedicalPackage(payload, searchTerm: fallbackTerm));
+      }
     }
 
     int addedCount = 0;
@@ -2298,7 +2826,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     );
   }
 
-  MedicalPackage _toMedicalPackage(Map<String, dynamic> pkg) {
+  MedicalPackage _toMedicalPackage(Map<String, dynamic> pkg, {String searchTerm = ''}) {
     num parseRate(dynamic value) {
       if (value is num) return value;
       if (value is String) {
@@ -2319,6 +2847,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       'STRATIFICATION PACKAGE': (pkg['stratification'] ?? '').toString(),
       'PRE AUTH DOCUMENT': (pkg['pre_auth_document'] ?? pkg['preAuthDocument'] ?? '').toString(),
       'CLAIM DOCUMENT': (pkg['claim_document'] ?? pkg['claimDocument'] ?? '').toString(),
+      'SEARCH_TERM': searchTerm,
     });
   }
 
