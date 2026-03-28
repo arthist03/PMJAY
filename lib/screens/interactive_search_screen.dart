@@ -2458,7 +2458,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             stratification: selectedOption.reasoning ?? '',
           );
     final isAddOnOption = optionType == 'Add On' || optionId.startsWith('addon_');
-    if (isAddOnOption && !_primarySelectedInFlow) {
+    if (isAddOnOption && !_primarySelectedInFlow && !optionId.startsWith('package_')) {
       await _showPrimaryPackageRequiredDialog(context);
       return;
     }
@@ -2510,7 +2510,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         category: selected.packageCategory,
         stratification: selected.packageStratification,
       );
-      if (manualType == 'Add On' && !_primarySelectedInFlow) {
+      if (manualType == 'Add On' && !_primarySelectedInFlow && optionId.startsWith('addon_')) {
         await _showPrimaryPackageRequiredDialog(context);
         return;
       }
