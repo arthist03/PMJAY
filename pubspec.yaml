@@ -70,11 +70,13 @@ flutter_launcher_icons:
   image_path: "assets/icon/icon.png"
 
 flutter_native_splash:
-  color: "#0080FF"
+  android: false
+  ios: true
+  color: "#0052D4"
   image: "assets/icon/icon.png"
   android_12:
     image: "assets/icon/icon.png"
-    color: "#0080FF"
+    color: "#0052D4"
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
