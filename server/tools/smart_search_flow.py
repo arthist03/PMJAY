@@ -995,22 +995,22 @@ def build_search_flow(
 
         is_first_term = (i == 0)
 
-        # Step A: Clarification (only for first term if broad)
-        if is_first_term and term_packages:
-            proc_options = generate_procedure_options(term, term_packages)
-            if len(proc_options) > 1:
-                flow.add_step(SearchStep(
-                    step_number=len(flow.steps) + 1,
-                    step_name=f"Clarify '{term_label}' Specialty/Approach",
-                    description=f"Select the most appropriate clinical specialty for '{term_label}':",
-                    options=proc_options,
-                    requires_user_selection=True,
-                    context={
-                        "is_clarification": True,
-                        "intent_term": term,
-                        "term_index": i,
-                    }
-                ))
+        # Step A: Clarification (bypassed per user request to start directly at package selection)
+        # if is_first_term and term_packages:
+        #     proc_options = generate_procedure_options(term, term_packages)
+        #     if len(proc_options) > 1:
+        #         flow.add_step(SearchStep(
+        #             step_number=len(flow.steps) + 1,
+        #             step_name=f"Clarify '{term_label}' Specialty/Approach",
+        #             description=f"Select the most appropriate clinical specialty for '{term_label}':",
+        #             options=proc_options,
+        #             requires_user_selection=True,
+        #             context={
+        #                 "is_clarification": True,
+        #                 "intent_term": term,
+        #                 "term_index": i,
+        #             }
+        #         ))
 
         # Step B: Package selection for this term
         if term_packages:

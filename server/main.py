@@ -1453,41 +1453,75 @@ def _prioritize_exact_main_term_first(packages: list[dict], main_term: str) -> l
 
     return sorted(packages, key=_rank)
 
-def _classify_input_intent(terms: list[str]) -> dict[str, str]:
+def _classify_input_intent(term_specialties_map: dict[str, list[str]]) -> dict[str, str]:
     """
-    Use Groq AI to classify a list of input terms as 'Surgical', 'Medical', or 'Unknown'.
+    Classify terms as 'Surgical', 'Medical', or 'Unknown'.
+    First uses internal deterministic logic, then queries Groq AI.
     """
     from groq import Groq
-    if not GROQ_API_KEY or not terms:
-        return {t: "Unknown" for t in terms}
+    from config.settings import GROQ_MODEL, GROQ_API_KEY
+    from tools.medical_knowledge import is_medical_management_term, is_surgical_term
+    
+    if not GROQ_API_KEY or not term_specialties_map:
+        return {t: "Unknown" for t in term_specialties_map}
+
+    intents = {}
+    terms_for_ai = {}
+
+    for term, specs in term_specialties_map.items():
+        term_lower = term.lower()
+        if is_medical_management_term(term) or term_lower in ["sepsis", "anemia", "fever", "infection", "shock"]:
+            intents[term] = "Medical"
+        elif is_surgical_term(term):
+            intents[term] = "Surgical"
+        else:
+            terms_for_ai[term] = specs
+            
+    if not terms_for_ai:
+        return intents
+
+    input_details = []
+    for term, specs in terms_for_ai.items():
+        spec_str = ", ".join(specs) if specs else "No specific specialty"
+        input_details.append(f"- Term: '{term}' (Matching Package Specialties: {spec_str})")
+        
+    inputs_str = "\n".join(input_details)
 
     prompt = f"""You are a medical categorization assistant for the MAA Yojana health insurance scheme.
 Classify each of the following medical terms/inputs as either "Surgical" (requires an operation or procedure) or "Medical" (medical management, conservative treatment, general disease with no procedure).
 
+Use the provided "Matching Package Specialties" to guide your decision.
+- Surgical Specialties: General Surgery, Orthopaedics, Cardiac Surgery, Neurosurgery, Paediatric Surgery.
+- Medical Specialties: General Medicine, Medical Oncology, Cardiology, Paediatric Medical Management, Nephrology, Neurology, Pulmonology.
+
 IMPORTANT MAA YOJANA RULE: "Blood", "Blood Transfusion", "ICU", "Extended LOS", implants, and supportive care MUST always be classified as "Medical".
 
 Inputs to classify:
-{", ".join(terms)}
+{inputs_str}
 
 Respond ONLY with a valid JSON object where keys are the exact input terms and values are either "Surgical" or "Medical". Do not include any other text or explanation.
 
 Example:
-{{"lap chole": "Surgical", "sepsis": "Medical", "fever": "Medical", "appendectomy": "Surgical"}}
+{{"lap chole": "Surgical", "dengue": "Medical", "fever": "Medical", "appendectomy": "Surgical"}}
 """
     try:
         client = Groq(api_key=GROQ_API_KEY)
         response = client.chat.completions.create(
-            model="llama3-8b-8192",
+            model=GROQ_MODEL,
             messages=[{"role": "user", "content": prompt}],
             temperature=0,
             response_format={"type": "json_object"}
         )
         content = response.choices[0].message.content
         import json
-        return json.loads(content)
+        llm_intents = json.loads(content)
+        intents.update(llm_intents)
+        return intents
     except Exception as e:
         logger.warning(f"AI classification failed: {e}")
-        return {t: "Unknown" for t in terms}
+        for t in terms_for_ai:
+            intents[t] = "Unknown"
+        return intents
 
 def _check_intent_rule_violation(intents: dict[str, str]) -> str | None:
     """Check if the intents violate Rule 1 (mix of Surgical and Medical)."""
@@ -1558,19 +1592,6 @@ async def smart_search(request: SmartSearchRequest):
         query_terms)
 
     if query_terms:
-        # ----- AI Intent Classification Check -----
-        if len(query_terms) > 1:
-            input_intents = _classify_input_intent(query_terms)
-            violation = _check_intent_rule_violation(input_intents)
-            if violation:
-                return SmartSearchResponse(
-                    doctor_reasoning=f"⚠️ {violation}\n\nPlease revise your search. Under MAA Yojana rules, surgical procedures and medical management packages with ₹0 rate cannot be booked together.",
-                    raw_packages=[],
-                    blocked_rules=[violation],
-                    approval_likelihood="REJECTED"
-                )
-        # ------------------------------------------
-
         main_search_term = query_terms[0]
         addon_search_terms = query_terms[1:]
     else:
@@ -1618,6 +1639,36 @@ async def smart_search(request: SmartSearchRequest):
         addon_results = _search_packages_basic(addon_term, limit=30)
         addon_candidates_by_term[addon_term] = addon_results
         addon_packages.extend(addon_results)
+
+    # ----- AI Intent Classification Check (with Package Specialties) -----
+    if len(query_terms) > 1:
+        term_specialties = {}
+        # Main term specs
+        specs = set()
+        for p in relevant_packages[:15]:
+            spec = str(p.get("SPECIALITY", "")).strip()
+            if spec: specs.add(spec)
+        term_specialties[main_search_term] = list(specs)[:3]
+        
+        # Addon terms specs
+        for t in addon_search_terms:
+            pkgs = addon_candidates_by_term.get(t, [])
+            specs = set()
+            for p in pkgs[:15]:
+                spec = str(p.get("SPECIALITY", "")).strip()
+                if spec: specs.add(spec)
+            term_specialties[t] = list(specs)[:3]
+            
+        input_intents = _classify_input_intent(term_specialties)
+        violation = _check_intent_rule_violation(input_intents)
+        if violation:
+            return SmartSearchResponse(
+                doctor_reasoning=f"⚠️ {violation}\n\nPlease revise your search. Under MAA Yojana rules, surgical procedures and medical management packages with ₹0 rate cannot be booked together.",
+                raw_packages=[],
+                blocked_rules=[violation],
+                approval_likelihood="REJECTED"
+            )
+    # ---------------------------------------------------------------------
 
     # Combine but keep main packages first
     all_relevant_packages = relevant_packages.copy()
@@ -2021,13 +2072,7 @@ async def start_interactive_search(request: InteractiveSearchStartRequest):
         raise HTTPException(
             400, "Please provide a query, procedure, or disease")
 
-    # ----- AI Intent Classification Check -----
-    if len(query_terms) > 1:
-        input_intents = _classify_input_intent(query_terms)
-        violation = _check_intent_rule_violation(input_intents)
-        if violation:
-            raise HTTPException(400, violation)
-    # ------------------------------------------
+    # AI intent check moved after package search natively uses specialties
 
     main_term = query_terms[0]
     addon_terms = query_terms[1:]
@@ -2090,6 +2135,26 @@ async def start_interactive_search(request: InteractiveSearchStartRequest):
                         term_pkgs.append(pkg)
                 term_pkgs = term_pkgs[:200]
         per_term_packages[term] = term_pkgs
+
+    # ----- AI Intent Classification Check (with Package Specialties) -----
+    if len(query_terms) > 1:
+        term_specialties = {}
+        for t in query_terms:
+            pkgs = per_term_packages.get(t, [])
+            if t == main_term and not pkgs:
+                pkgs = matching_packages
+            specs = set()
+            for p in pkgs[:15]:
+                spec = str(p.get("SPECIALITY", "")).strip()
+                if spec:
+                    specs.add(spec)
+            term_specialties[t] = list(specs)[:3]
+            
+        input_intents = _classify_input_intent(term_specialties)
+        violation = _check_intent_rule_violation(input_intents)
+        if violation:
+            raise HTTPException(400, f"{violation}\nPlease revise your search. Under MAA Yojana rules, surgical procedures and medical management packages with ₹0 rate cannot be booked together.")
+    # ---------------------------------------------------------------------
 
     # Build the flow with per-term package lists
     flow = build_search_flow(
