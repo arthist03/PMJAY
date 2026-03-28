@@ -1,6 +1,6 @@
 class AppConfig {
   /// The base URL for all AI Search and Interactive Search services.
-  static const String baseUrl = 'https://medi-packages-server--claimsureadmin.replit.app'; // Cloudflare tunnel
+  static const String baseUrl = 'https://dangerous-viking-buzz-resolved.trycloudflare.com'; // Cloudflare tunnel
   /// Institution Branding
   static const String developedBy = 'Developed by Team MediPackages';
   static const String institutionName = 'AIIMS Jodhpur';
