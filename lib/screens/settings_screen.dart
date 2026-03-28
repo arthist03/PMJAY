@@ -525,10 +525,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return res;
     }
 
-    final userData = unflatten(rawData);
-    final usage = (userData['aiUsage'] is Map<String, dynamic>)
-        ? userData['aiUsage'] as Map<String, dynamic>
-        : <String, dynamic>{};
+    // Safe deep conversion: Firestore returns Map<Object?, Object?>, not Map<String, dynamic>
+    // A direct `is Map<String, dynamic>` check silently fails and returns an empty map.
+    Map<String, dynamic> safeMap(dynamic raw) {
+      if (raw == null) return {};
+      if (raw is Map<String, dynamic>) return raw;
+      if (raw is Map) return raw.map((k, v) => MapEntry(k.toString(), v));
+      return {};
+    }
+
+    final userData = unflatten(safeMap(rawData));
+    final usage = safeMap(userData['aiUsage']);
 
     int readInt(List<dynamic> values) {
       for (final value in values) {
@@ -555,8 +562,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final baseLimit = 100;
     final resetCount = readInt([usage['resetCount'], userData['aiResetCount']]);
 
-    final dailyMap = (usage['daily'] is Map<String, dynamic>) ? usage['daily'] as Map<String, dynamic> : <String, dynamic>{};
-    final hourlyRoot = (usage['hourly'] is Map<String, dynamic>) ? usage['hourly'] as Map<String, dynamic> : <String, dynamic>{};
+    final dailyMap = safeMap(usage['daily']);
+    final hourlyRoot = safeMap(usage['hourly']);
     
     // Calculate aggregate fallbacks across all historical days
     int sumDaily(String metric) {
@@ -593,16 +600,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     final now = DateTime.now();
     final todayKey = AiUsageTrackerService.getUsageDayKey(now);
-    final todayNode = (dailyMap[todayKey] is Map<String, dynamic>) ? dailyMap[todayKey] as Map<String, dynamic> : <String, dynamic>{};
+    final todayNode = safeMap(dailyMap[todayKey]);
     final bonusLimit = 0;
     final points = <_UsagePoint>[];
     int todayRequests = 0;
     if (rangeDays == 1) {
-      final hourlyMap = (hourlyRoot[todayKey] is Map<String, dynamic>) ? hourlyRoot[todayKey] as Map<String, dynamic> : <String, dynamic>{};
+      final hourlyMap = safeMap(hourlyRoot[todayKey]);
       int cumulative = 0;
       for (int hour = 0; hour < 24; hour++) {
         final hourKey = hour.toString().padLeft(2, '0');
-        final hourNode = (hourlyMap[hourKey] is Map<String, dynamic>) ? hourlyMap[hourKey] as Map<String, dynamic> : <String, dynamic>{};
+        final hourNode = safeMap(hourlyMap[hourKey]);
         final requests = int.tryParse((hourNode['requests'] ?? 0).toString()) ?? 0;
         cumulative += requests;
         points.add(_UsagePoint(
@@ -624,7 +631,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       for (int i = rangeDays - 1; i >= 0; i--) {
         final day = DateTime(now.year, now.month, now.day).subtract(Duration(days: i));
         final key = AiUsageTrackerService.getUsageDayKey(day);
-        final dayNode = (dailyMap[key] is Map<String, dynamic>) ? dailyMap[key] as Map<String, dynamic> : <String, dynamic>{};
+        final dayNode = safeMap(dailyMap[key]);
         final requests = int.tryParse((dayNode['requests'] ?? 0).toString()) ?? 0;
         if (i == 0) {
           todayRequests = requests;
