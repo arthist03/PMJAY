@@ -377,12 +377,16 @@ def generate_package_options(
 
             if normalized_selected == code:
                 exact_priority = 5
+                score += 1000
             elif normalized_selected == name:
                 exact_priority = 4
+                score += 1000
             elif f" {normalized_selected} " in f" {name} ":
                 exact_priority = 3
+                score += 500
             elif f" {normalized_selected} " in f" {spec} ":
                 exact_priority = 2
+                score += 100
 
         hits_name = 0
         hits_code = 0

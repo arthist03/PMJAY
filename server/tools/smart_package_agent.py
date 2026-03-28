@@ -302,11 +302,17 @@ def _score_package_intelligent(
     # Check direct term matches in package name
     for term in context["search_terms"]:
         if term and len(term) > 2:
-            if term in pkg_name:
+            if term == pkg_name:
+                score += 150
+                reasons.append(f"Exact package name match: {term}")
+            elif f" {term} " in f" {pkg_name} ":
+                score += 80
+                reasons.append(f"Exact word match: {term}")
+            elif term in pkg_name:
                 score += 35
                 reasons.append(f"Term match: {term}")
             # Also check word boundaries
-            elif f" {term}" in pkg_name or pkg_name.startswith(term):
+            elif pkg_name.startswith(term):
                 score += 25
                 reasons.append(f"Partial term: {term}")
 
@@ -397,7 +403,8 @@ def _find_implant_packages(
 # ══════════════════════════════════════════════════════════════════════════════
 
 PACKAGE_SELECTION_PROMPT = """\
-You are an expert MAA YOJANA (Ayushman Bharat) hospital package selector.
+You are an expert Ayushman Mitra and Medical Superintendent/MSSO for a MAA YOJANA (Ayushman Bharat) empaneled hospital. 
+You must think clinically like a doctor diagnosing the patient, and act like an expert Ayushman Mitra selecting the exact matching packages for pre-authorization.
 
 PATIENT CASE:
 {case_summary}
@@ -418,9 +425,9 @@ MAA YOJANA BOOKING RULES (MUST FOLLOW):
    - If no surgical package, extended LOS is invalid
 
 YOUR TASK:
-1. Analyze the patient case carefully
-2. Select the MOST APPROPRIATE packages following the rules
-3. Think like a hospital billing department selecting packages for pre-authorization
+1. Analyze the patient case carefully and think clinically like a doctor.
+2. Select the MOST APPROPRIATE packages following the exact rules like an expert MSSO and Ayushman Mitra.
+3. Order the recommendation strictly: The EXACT MATCH or MOST SIMILAR package to the user's condition/input MUST come first, followed by any remaining supportive or related packages.
 
 RESPOND IN JSON:
 {{
@@ -432,7 +439,7 @@ RESPOND IN JSON:
   ],
   "case_type": "surgical" or "medical_management",
   "primary_diagnosis_package": "The main package code for primary diagnosis",
-  "reasoning": "Your overall reasoning for the selection"
+  "reasoning": "Your overall reasoning for the selection as a doctor & MSSO"
 }}
 """
 
