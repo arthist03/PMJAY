@@ -1217,6 +1217,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     }
 
     return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: 32),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1230,24 +1231,24 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 colors: [Color(0xFF059669), Color(0xFF10B981)],
               ),
             ),
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
             child: Row(
               children: [
                 Container(
-                  width: 40,
-                  height: 40,
+                  width: 42,
+                  height: 42,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.20),
+                    color: Colors.white.withOpacity(0.22),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(Icons.check_circle_rounded, color: Colors.white, size: 24),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'Recommendations Ready',
                         style: TextStyle(
                           color: Colors.white,
@@ -1256,11 +1257,11 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                           letterSpacing: 0.2,
                         ),
                       ),
-                      SizedBox(height: 2),
+                      const SizedBox(height: 3),
                       Text(
                         'Smart package selection complete',
                         style: TextStyle(
-                          color: Colors.white70,
+                          color: Colors.white.withOpacity(0.75),
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                         ),
@@ -1268,9 +1269,27 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     ],
                   ),
                 ),
+                // Package count badge
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.20),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${_countTotalPackages(recommendation, mergedGroups)} pkgs',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
+
+          const SizedBox(height: 8),
 
           // ── TERM-GROUPED LAYOUT ─────────────────────────────────────
           if (hasTermGroups) ...[
@@ -1282,54 +1301,48 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           // ── FLAT LAYOUT (fallback / single-term) ────────────────────
           else ...[
             if (recommendation.selectedPackages.isNotEmpty) ...[
+              _buildSectionHeader(context, 'Primary Packages', Icons.medical_services_rounded, const Color(0xFF059669), isDark),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     for (int i = 0; i < recommendation.selectedPackages.length; i++)
                       Padding(
-                        padding: EdgeInsets.only(bottom: i < recommendation.selectedPackages.length - 1 ? 12 : 16),
+                        padding: const EdgeInsets.only(bottom: 10),
                         child: _buildPackageCard(
                           context,
-                          'PRIMARY PACKAGE',
+                          'MAIN PACKAGE',
                           recommendation.selectedPackages[i],
-                          Colors.green,
+                          const Color(0xFF059669),
                         ),
                       ),
                   ],
                 ),
               ),
             ] else if (recommendation.mainPackage != null) ...[
+              _buildSectionHeader(context, 'Main Package', Icons.medical_services_rounded, const Color(0xFF059669), isDark),
               Padding(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: _buildPackageCard(
                   context,
-                  'PRIMARY PACKAGE',
+                  'MAIN PACKAGE',
                   recommendation.mainPackage!,
-                  Colors.green,
+                  const Color(0xFF059669),
                 ),
               ),
             ],
 
-            // Implant
+            // Implant section
             if (recommendation.implantPackages.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              _buildSectionHeader(context, 'Implant Packages (${recommendation.implantPackages.length})', Icons.settings_rounded, Colors.orange, isDark),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Selected Implant Packages (${recommendation.implantPackages.length})',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        color: Colors.orange[800],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
                     for (final implant in recommendation.implantPackages)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 8),
+                        padding: const EdgeInsets.only(bottom: 10),
                         child: _buildPackageCard(
                           context,
                           'IMPLANT',
@@ -1340,7 +1353,6 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 8),
             ],
 
             // Stratification (merge backend packages + locally-selected)
@@ -1358,22 +1370,15 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  const SizedBox(height: 4),
+                  _buildSectionHeader(context, 'Stratification Packages (${allStrats.length})', Icons.layers_rounded, const Color(0xFF7C3AED), isDark),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Selected Stratification Packages (${allStrats.length})',
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFF6D28D9),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
                         for (final stratification in allStrats)
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
+                            padding: const EdgeInsets.only(bottom: 10),
                             child: _buildPackageCard(
                               context,
                               'STRATIFICATION',
@@ -1384,7 +1389,6 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 8),
                 ],
               );
             }),
@@ -1392,26 +1396,20 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
           // ── ADD-ONS (shared section) ────────────────────────────────
           if (recommendation.addonPackages.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            _buildSectionHeader(context, 'Add-On Packages (${recommendation.addonPackages.length})', Icons.add_circle_outline_rounded, const Color(0xFF0EA5E9), isDark),
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Add-On Packages (${recommendation.addonPackages.length})',
-                    style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
                   for (var addon in recommendation.addonPackages)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: _buildPackageCard(
                         context,
                         'ADD-ON',
                         addon,
-                        Colors.blue,
+                        const Color(0xFF0EA5E9),
                       ),
                     ),
                 ],
@@ -1419,124 +1417,208 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             ),
           ],
 
+          const SizedBox(height: 8),
+
+          // ── Applied Rules ─────────────────────────────────────────
           if (appliedRules.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Container(
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.green, width: 1.6),
-                  borderRadius: BorderRadius.circular(8),
-                  color: Colors.green.withOpacity(0.06),
+                  borderRadius: BorderRadius.circular(12),
+                  color: isDark ? const Color(0xFF0D2818) : const Color(0xFFF0FDF4),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF166534) : const Color(0xFFBBF7D0),
+                  ),
                 ),
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.rule_rounded, color: Colors.green[700], size: 20),
+                        Icon(
+                          Icons.verified_rounded,
+                          color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A),
+                          size: 18,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           'Applied Rules',
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: Colors.green[800],
-                            fontWeight: FontWeight.bold,
+                          style: TextStyle(
+                            color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF15803D),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     for (final rule in appliedRules)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          '• $rule',
-                          style: TextStyle(
-                            color: Colors.green[800],
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
+                        padding: const EdgeInsets.only(bottom: 5),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '• ',
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFF4ADE80) : const Color(0xFF16A34A),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                rule,
+                                style: TextStyle(
+                                  color: isDark ? Colors.grey[300] : const Color(0xFF374151),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
           ],
 
-          // Violations
+          // ── Violations ─────────────────────────────────────────
           if (recommendation.blockedRules.isNotEmpty) ...[
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Container(
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.red, width: 2),
-                  borderRadius: BorderRadius.circular(8),
-                  color: Colors.red.withOpacity(0.05),
+                  borderRadius: BorderRadius.circular(12),
+                  color: isDark ? const Color(0xFF2D1215) : const Color(0xFFFEF2F2),
+                  border: Border.all(
+                    color: isDark ? const Color(0xFF991B1B) : const Color(0xFFFECACA),
+                  ),
                 ),
-                padding: const EdgeInsets.all(12),
+                padding: const EdgeInsets.all(14),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Icon(Icons.warning, color: Colors.red, size: 20),
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          color: isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626),
+                          size: 18,
+                        ),
                         const SizedBox(width: 8),
                         Text(
                           'Rule Violations',
-                          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                            color: Colors.red,
-                            fontWeight: FontWeight.bold,
+                          style: TextStyle(
+                            color: isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
                     for (var violation in recommendation.blockedRules)
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: Text(
-                          '• $violation',
-                          style: TextStyle(
-                            color: Colors.red[700],
-                            fontSize: 12,
-                          ),
+                        padding: const EdgeInsets.only(bottom: 5),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '• ',
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(
+                                violation,
+                                style: TextStyle(
+                                  color: isDark ? Colors.grey[300] : const Color(0xFF374151),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                   ],
                 ),
               ),
             ),
+            const SizedBox(height: 12),
           ],
 
-          // Total cost summary
+          // ── Grand Total ─────────────────────────────────────────
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
             child: Container(
               width: double.infinity,
               decoration: BoxDecoration(
-                color: isDark ? Colors.grey[900] : Colors.grey[100],
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: isDark
+                      ? [const Color(0xFF1A2332), const Color(0xFF0F1B2D)]
+                      : [const Color(0xFFF8FAFC), const Color(0xFFEFF6FF)],
+                ),
                 border: Border.all(
-                  color: isDark ? Colors.grey[800]! : Colors.grey[300]!,
+                  color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
                 ),
               ),
-              padding: const EdgeInsets.all(16),
-              child: Column(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Grand Total',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey[600],
-                    ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Grand Total',
+                        style: TextStyle(
+                          color: isDark ? Colors.grey[400] : Colors.grey[600],
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'All packages combined',
+                        style: TextStyle(
+                          color: isDark ? Colors.grey[600] : Colors.grey[400],
+                          fontSize: 10,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    displayedTotal == 0 ? '₹____' : '₹${displayedTotal.toStringAsFixed(0)}',
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.green,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF059669).withOpacity(isDark ? 0.18 : 0.10),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: const Color(0xFF059669).withOpacity(0.30),
+                      ),
+                    ),
+                    child: Text(
+                      displayedTotal == 0 ? '₹____' : '₹${displayedTotal.toStringAsFixed(0)}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF059669),
+                        fontSize: 20,
+                      ),
                     ),
                   ),
                 ],
@@ -1544,39 +1626,107 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             ),
           ),
 
-          // Action buttons
+          const SizedBox(height: 16),
+
+          // ── Action buttons ─────────────────────────────────────────
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
+                  child: OutlinedButton.icon(
                     onPressed: () {
                       _service.reset();
                       Navigator.pop(context);
                     },
-                    child: const Text('Start Over'),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('Start Over'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: ElevatedButton(
+                  flex: 2,
+                  child: FilledButton.icon(
                     onPressed: () async {
                       final proceed = await _confirmFinalAiSuggestion(context);
                       if (!proceed) return;
                       await _useSelection(context, recommendation);
                     },
-                    child: const Text('Use This Selection'),
+                    icon: const Icon(Icons.check_rounded, size: 20),
+                    label: const Text('Use This Selection'),
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      backgroundColor: const Color(0xFF059669),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      textStyle: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
-
-          const SizedBox(height: 20),
         ],
       ),
     );
+  }
+
+  /// Builds a clean section header with icon, used in the flat layout.
+  Widget _buildSectionHeader(BuildContext context, String title, IconData icon, Color color, bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 8),
+          Text(
+            title,
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              color: color,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Container(
+              height: 1,
+              color: color.withOpacity(0.20),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Counts total packages across all sections for the header badge.
+  int _countTotalPackages(FinalPackageRecommendation recommendation, List<TermGroup> mergedGroups) {
+    int count = 0;
+    if (mergedGroups.isNotEmpty) {
+      for (final g in mergedGroups) {
+        if (g.mainPackage != null) count++;
+        count += g.stratificationPackages.length;
+        count += g.implantPackages.length;
+      }
+    } else {
+      count += recommendation.selectedPackages.length;
+      if (recommendation.mainPackage != null && recommendation.selectedPackages.isEmpty) count++;
+      count += recommendation.implantPackages.length;
+      count += recommendation.stratificationPackages.length;
+    }
+    count += recommendation.addonPackages.length;
+    return count;
   }
 
   /// Builds a visually grouped section for a single search term.
@@ -1593,45 +1743,49 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     final hasContent = group.mainPackage != null ||
         group.stratificationPackages.isNotEmpty ||
         group.implantPackages.isNotEmpty;
+    final totalPkgCount = (group.mainPackage != null ? 1 : 0) +
+        group.stratificationPackages.length +
+        group.implantPackages.length;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.25 : 0.07),
-              blurRadius: 12,
-              offset: const Offset(0, 3),
+              color: Colors.black.withOpacity(isDark ? 0.20 : 0.05),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
             ),
           ],
           border: Border.all(
             color: isDark ? const Color(0xFF2D3748) : const Color(0xFFE2E8F0),
-            width: 1.0,
           ),
           color: isDark ? const Color(0xFF1A202C) : Colors.white,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Term header
+            // ── Term header ──
             Container(
               width: double.infinity,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF0EA5E9), Color(0xFF38BDF8)],
+                gradient: LinearGradient(
+                  colors: isDark
+                      ? [const Color(0xFF1E3A5F), const Color(0xFF234B7A)]
+                      : [const Color(0xFF0EA5E9), const Color(0xFF38BDF8)],
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                 ),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(
                 children: [
                   Container(
-                    width: 32,
-                    height: 32,
+                    width: 30,
+                    height: 30,
                     decoration: BoxDecoration(
                       color: Colors.white.withOpacity(0.20),
                       borderRadius: BorderRadius.circular(8),
@@ -1642,7 +1796,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w900,
-                        fontSize: 15,
+                        fontSize: 14,
                       ),
                     ),
                   ),
@@ -1658,7 +1812,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                       ),
                     ),
                   ),
-                  if (group.stratificationPackages.isNotEmpty)
+                  // Package count badge
+                  if (totalPkgCount > 0)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
@@ -1666,11 +1821,11 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        '${group.stratificationPackages.length} strat',
+                        '$totalPkgCount pkg${totalPkgCount > 1 ? 's' : ''}',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -1687,10 +1842,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 ),
               ),
 
-            // Main package
+            // ── Main package ──
             if (group.mainPackage != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 14, 12, 0),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
                 child: _buildPackageCard(
                   context,
                   'MAIN PACKAGE',
@@ -1699,35 +1854,33 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 ),
               ),
 
-            // Stratification packages
+            // ── Stratification packages ──
             if (group.stratificationPackages.isNotEmpty) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
                 child: Row(
                   children: [
-                    Container(
-                      width: 3,
-                      height: 14,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF7C3AED),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(width: 7),
+                    Icon(Icons.layers_rounded, size: 14, color: const Color(0xFF7C3AED).withOpacity(0.80)),
+                    const SizedBox(width: 6),
                     Text(
                       'Stratification Packages (${group.stratificationPackages.length})',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      style: TextStyle(
                         color: const Color(0xFF7C3AED),
                         fontWeight: FontWeight.w700,
+                        fontSize: 11,
+                        letterSpacing: 0.2,
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Container(height: 1, color: const Color(0xFF7C3AED).withOpacity(0.15)),
                     ),
                   ],
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     for (final strat in group.stratificationPackages)
                       Padding(
@@ -1744,35 +1897,33 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               ),
             ],
 
-            // Implant packages
+            // ── Implant packages ──
             if (group.implantPackages.isNotEmpty) ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
                 child: Row(
                   children: [
-                    Container(
-                      width: 3,
-                      height: 14,
-                      decoration: BoxDecoration(
-                        color: Colors.orange[700],
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(width: 7),
+                    Icon(Icons.settings_rounded, size: 14, color: Colors.orange.withOpacity(0.80)),
+                    const SizedBox(width: 6),
                     Text(
                       'Implant Packages (${group.implantPackages.length})',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      style: TextStyle(
                         color: Colors.orange[700],
                         fontWeight: FontWeight.w700,
+                        fontSize: 11,
+                        letterSpacing: 0.2,
                       ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Container(height: 1, color: Colors.orange.withOpacity(0.15)),
                     ),
                   ],
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     for (final implant in group.implantPackages)
                       Padding(
@@ -1789,10 +1940,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               ),
             ],
 
-            // Subtotal row
+            // ── Subtotal row ──
             Container(
               width: double.infinity,
-              margin: const EdgeInsets.only(top: 12),
+              margin: const EdgeInsets.only(top: 8),
               decoration: BoxDecoration(
                 color: isDark ? const Color(0xFF2D3748) : const Color(0xFFF8FAFC),
                 borderRadius: const BorderRadius.vertical(bottom: Radius.circular(15)),
@@ -1808,22 +1959,27 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 children: [
                   Text(
                     'Subtotal',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    style: TextStyle(
                       color: isDark ? Colors.grey[400] : Colors.grey[600],
                       fontWeight: FontWeight.w600,
+                      fontSize: 13,
                     ),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF059669).withOpacity(0.10),
+                      color: const Color(0xFF059669).withOpacity(isDark ? 0.15 : 0.08),
                       borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: const Color(0xFF059669).withOpacity(0.25),
+                      ),
                     ),
                     child: Text(
                       subtotal == 0 ? '₹____' : '₹${subtotal.toStringAsFixed(0)}',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                      style: const TextStyle(
                         fontWeight: FontWeight.w800,
-                        color: const Color(0xFF059669),
+                        color: Color(0xFF059669),
+                        fontSize: 15,
                       ),
                     ),
                   ),
@@ -1895,6 +2051,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     Map<String, dynamic> package,
     Color accentColor,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     num packageRate = 0;
     final rawRate = package['rate'] ?? package['RATE'] ?? package['Rate'];
     if (rawRate is num) {
@@ -1920,6 +2077,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         .toList();
     final title = lines.isNotEmpty ? lines.first : packageNameRaw;
 
+    // Collect extra detail lines (pipe-separated items after title)
+    final extraDetails = lines.length > 1 ? lines.sublist(1) : <String>[];
+
     final bracketLine = rawLines.firstWhere(
       (line) => line.startsWith('[') && line.endsWith(']'),
       orElse: () => '',
@@ -1940,21 +2100,42 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     final normalizedProcedureTag = _isStandaloneText(procedureTag) ? '' : procedureTag;
     final normalizedCategoryTag = _isStandaloneText(categoryTag) ? '' : categoryTag;
 
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    // Parse specialty string and only show when it has real content
+    final specialtyRaw = (package['specialty'] ?? '').toString().trim();
+    final hasSpecialty = specialtyRaw.isNotEmpty;
+
+    // Build compact tags list
+    final tags = <_TagData>[];
+    if (packageType.isNotEmpty) {
+      tags.add(_TagData(packageType, packageTypeColor, hasBorder: true));
+    }
+    if (showStandaloneTag && packageType != 'Stand Alone') {
+      tags.add(_TagData('Stand Alone', Colors.orange, hasBorder: true));
+    }
+    if (normalizedCategoryTag.isNotEmpty) {
+      tags.add(_TagData(normalizedCategoryTag.toUpperCase(), isDark ? Colors.grey[400]! : Colors.grey[700]!));
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        border: Border.all(
+          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ── Header Row: Badge + Rate ──
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            child: Row(
               children: [
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: accentColor.withOpacity(0.2),
+                    color: accentColor.withOpacity(isDark ? 0.20 : 0.12),
                     borderRadius: BorderRadius.circular(6),
                   ),
                   child: Text(
@@ -1962,126 +2143,167 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     style: TextStyle(
                       color: accentColor,
                       fontSize: 10,
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
                     ),
                   ),
                 ),
+                const Spacer(),
                 Text(
-                  packageRate == 0 ? '₹____' : '₹$packageRate',
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  packageRate == 0 ? '₹____' : '₹${packageRate.toStringAsFixed(1)}',
+                  style: TextStyle(
                     color: accentColor,
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
+          ),
+
+          // ── Title ──
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Text(
               title,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
+                fontSize: 14,
+                height: 1.3,
               ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
             ),
-            if (packageCode.isNotEmpty) ...[
-              const SizedBox(height: 5),
-              Text(
+          ),
+
+          // ── Package Code ──
+          if (packageCode.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+              child: Text(
                 'Code: $packageCode',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                style: TextStyle(
                   color: Theme.of(context).colorScheme.primary,
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-            ],
-            if (packageType.isNotEmpty || normalizedProcedureTag.isNotEmpty || normalizedCategoryTag.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Wrap(
+            ),
+
+          // ── Tags Row ──
+          if (tags.isNotEmpty || normalizedProcedureTag.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+              child: Wrap(
                 spacing: 6,
-                runSpacing: 6,
+                runSpacing: 4,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: packageTypeColor.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: packageTypeColor.withOpacity(0.35)),
-                    ),
-                    child: Text(
-                      packageType,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: packageTypeColor,
-                      ),
-                    ),
-                  ),
-                  if (showStandaloneTag && packageType != 'Stand Alone')
+                  for (final tag in tags)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
-                        color: Colors.orange.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.orange.withOpacity(0.35)),
+                        color: tag.color.withOpacity(0.10),
+                        borderRadius: BorderRadius.circular(4),
+                        border: tag.hasBorder
+                            ? Border.all(color: tag.color.withOpacity(0.30))
+                            : null,
                       ),
-                      child: const Text(
-                        'Stand Alone',
+                      child: Text(
+                        tag.label,
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: Colors.orange,
+                          color: tag.color,
                         ),
                       ),
                     ),
                   if (normalizedProcedureTag.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: accentColor.withOpacity(0.12),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        normalizedProcedureTag,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: accentColor,
+                    ...normalizedProcedureTag.split('•').map((segment) {
+                      final s = segment.trim();
+                      if (s.isEmpty) return const SizedBox.shrink();
+                      // Wrap bracket-style tags like [ROUTINE WARD]
+                      final isBracket = s.startsWith('[') && s.endsWith(']');
+                      final display = isBracket ? s.substring(1, s.length - 1) : s;
+                      return Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: accentColor.withOpacity(0.08),
+                          borderRadius: BorderRadius.circular(4),
                         ),
-                      ),
-                    ),
-                  if (normalizedCategoryTag.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.withOpacity(0.14),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        normalizedCategoryTag,
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.grey[800],
+                        child: Text(
+                          display,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: accentColor,
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    }),
                 ],
               ),
-            ],
-            if (package['specialty'] != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                'Specialty: ${package['specialty']}',
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: Colors.grey,
+            ),
+
+          // ── Extra Detail Lines (from pipe-separated descriptions) ──
+          if (extraDetails.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  extraDetails.join(' • '),
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: isDark ? Colors.grey[400] : Colors.grey[600],
+                    height: 1.4,
+                  ),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-            ],
-          ],
-        ),
+            ),
+
+          // ── Specialty (only if non-empty) ──
+          if (hasSpecialty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              child: Row(
+                children: [
+                  Text(
+                    'Specialty: ',
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isDark ? Colors.grey[500] : Colors.grey[500],
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  Flexible(
+                    child: Text(
+                      specialtyRaw,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isDark ? Colors.grey[300] : Colors.grey[700],
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+          const SizedBox(height: 10),
+        ],
       ),
     );
   }
+
+  // Helper class for tag data used in package cards.
+  // Placed as a file-level class outside the state class (see below).
 
   String _codeFromOptionId(String optionId) {
     final id = optionId.trim();
@@ -2917,4 +3139,12 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     _service.dispose();
     super.dispose();
   }
+}
+
+/// Simple data holder for tag chips in package cards.
+class _TagData {
+  final String label;
+  final Color color;
+  final bool hasBorder;
+  const _TagData(this.label, this.color, {this.hasBorder = false});
 }
