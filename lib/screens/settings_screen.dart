@@ -512,8 +512,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           final parts = k.split('.');
           Map<String, dynamic> cur = res;
           for (int i = 0; i < parts.length - 1; i++) {
-            if (cur[parts[i]] is! Map<String, dynamic>) {
+            if (cur[parts[i]] is! Map) {
               cur[parts[i]] = <String, dynamic>{};
+            } else {
+              cur[parts[i]] = Map<String, dynamic>.from(cur[parts[i]] as Map);
             }
             cur = cur[parts[i]] as Map<String, dynamic>;
           }

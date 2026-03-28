@@ -565,7 +565,8 @@ def generate_addon_options(
     main_package: Dict[str, Any],
     addon_query: str,
     packages: List[Dict[str, Any]],
-    previous_addons: Optional[List[Dict[str, Any]]] = None
+    previous_addons: Optional[List[Dict[str, Any]]] = None,
+    base_specialties: Optional[set] = None
 ) -> List[Dict[str, Any]]:
     """
     Generate supportive / related package options for a condition term.
@@ -574,27 +575,19 @@ def generate_addon_options(
     addon_term_n = _normalize(addon_query)
     addon_tokens = _get_token_set(addon_query)
 
-    # Clinical add-on dictionary (fast lookup)
-    clinical_addons = {
-        "anemia": ["blood transfusion", "iron", "iron sucrose"],
-        "hemorrhage": ["blood transfusion", "plasma", "ffp"],
-        "heart attack": ["thrombolysis", "stent", "angioplasty", "critical care"],
-        "sepsis": ["critical care", "icu", "antibiotic"],
-        "infection": ["antibiotic", "infection"],
-        "icu": ["icu", "critical care"],
-        "extended los": ["extended", "los"],
-    }
-    addon_keywords = [addon_term_n] + [_normalize(k) for k in clinical_addons.get(addon_term_n, [])]
+    # Use exact match plus significant token matches to find nearly related packages
+    addon_keywords = [addon_term_n] + [t for t in addon_tokens if len(t) > 2]
 
     seen_codes = set()
 
-    # Direct term matches + clinical add-ons (single pass)
+    # Find related addon matches (single pass)
     for pkg in packages:
         code = pkg.get("PACKAGE CODE", "")
         if not code or code in seen_codes:
             continue
         pkg_name_n = _normalize(str(pkg.get("PACKAGE NAME", "")))
         pkg_cat_n = _normalize(str(pkg.get("PACKAGE CATEGORY", "")))
+        
         if any(kw in pkg_name_n or kw in pkg_cat_n for kw in addon_keywords) and _is_addon_package(pkg):
             options.append({
                 "id": f"addon_{code}",
@@ -609,6 +602,33 @@ def generate_addon_options(
             seen_codes.add(code)
             if len(options) >= 9:
                 break
+                
+    # If no matches found, fallback to generic supportive care in the same specialty
+    base_specs = base_specialties or set()
+    if not options and base_specs:
+        fallback_terms = ["icu", "care", "conservative", "management", "report", "investigation", "stay", "ward", "day"]
+        for pkg in packages:
+            code = pkg.get("PACKAGE CODE", "")
+            if not code or code in seen_codes:
+                continue
+            spec = pkg.get("SPECIALITY", "").strip()
+            if spec in base_specs:
+                pkg_name_n = _normalize(str(pkg.get("PACKAGE NAME", "")))
+                pkg_cat_n = _normalize(str(pkg.get("PACKAGE CATEGORY", "")))
+                if any(kw in pkg_name_n or kw in pkg_cat_n for kw in fallback_terms) and _is_addon_package(pkg):
+                    options.append({
+                        "id": f"addon_{code}",
+                        "code": code,
+                        "label": str(pkg.get("PACKAGE NAME", ""))[:80],
+                        "description": str(pkg.get("PACKAGE NAME", "")),
+                        "specialty": str(pkg.get("SPECIALITY", "")),
+                        "rate": pkg.get("RATE", 0),
+                        "rank": len(options) + 1,
+                        "reason": f"Related Procedure/Report for {spec}",
+                    })
+                    seen_codes.add(code)
+                    if len(options) >= 5:
+                        break
 
     # Always add skip/manual
     options.append({
@@ -765,38 +785,59 @@ def build_search_flow(
     addon_keywords = []
     for term in all_intent_terms:
         tl = _normalize(term)
-        addon_keywords.extend(["blood transfusion", "iron", "thrombolysis", "stent", "critical care", "icu", "antibiotic"] if "anemia" in tl or "heart" in tl else [tl])
+        if tl:
+            addon_keywords.append(tl)
+
+    # Extract base specialties from matched packages for fallback matching
+    base_specialties = set()
+    for pkg in matching_packages[:10]:
+        spec = pkg.get("SPECIALITY", "").strip()
+        if spec:
+            base_specialties.add(spec)
 
     consolidated_addons = []
     seen = set()
     for kw in set(addon_keywords):
-        kw_options = generate_addon_options({}, kw, all_pkgs)
+        kw_options = generate_addon_options({}, kw, all_pkgs, base_specialties=base_specialties)
         for opt in kw_options:
             code = opt.get("code")
             if code and code not in seen:
                 consolidated_addons.append(opt)
                 seen.add(code)
 
+    # Always include the Supportive Care step
+    final_options = [{
+        "id": "addon_skip",
+        "code": "",
+        "label": "Skip Supportive Care",
+        "description": "None of these are required for this clinical case. Advance to results.",
+        "specialty": "Optional",
+        "rate": 0,
+        "rank": 0,
+        "reason": "User choice to skip supportive add-ons"
+    }]
     if consolidated_addons:
-        final_options = [{
-            "id": "addon_skip",
-            "code": "",
-            "label": "Skip Supportive Care",
-            "description": "None of these are required for this clinical case. Advance to results.",
-            "specialty": "Optional",
-            "rate": 0,
-            "rank": 0,
-            "reason": "User choice to skip supportive add-ons"
-        }]
         final_options.extend(consolidated_addons[:9])
-        flow.add_step(SearchStep(
-            step_number=len(flow.steps) + 1,
-            step_name="Supportive Care & Add-ons",
-            description="Based on your selected clinical cases, these extra care packages may be needed:",
-            options=final_options,
-            requires_user_selection=True,
-            context={"is_consolidated_addons": True}
-        ))
+        
+    final_options.append({
+        "id": "manual_add_addon",
+        "code": "",
+        "label": "Add Add-on Manually from Normal Search",
+        "description": "Open normal search, select required add-on, and continue smart flow.",
+        "specialty": "Manual",
+        "rate": None,
+        "rank": 9999,
+        "reason": "Use when required add-on is not listed",
+    })
+
+    flow.add_step(SearchStep(
+        step_number=len(flow.steps) + 1,
+        step_name="Supportive Care & Add-ons",
+        description="Based on your selected clinical cases, these extra care packages may be needed:",
+        options=final_options,
+        requires_user_selection=True,
+        context={"is_consolidated_addons": True}
+    ))
 
     return flow
 

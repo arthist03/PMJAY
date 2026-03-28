@@ -678,7 +678,13 @@ class SmartSearchService extends ChangeNotifier {
   }
 
   List<PackageResult> _resolveImplantPackages(String field, List<Map<String, dynamic>> allPackages) {
-    return _parsePackageReferences(field).map((ref) {
+    final seen = <String>{};
+    final results = <PackageResult>[];
+    for (var ref in _parsePackageReferences(field)) {
+      if (!seen.add(ref.code)) {
+        continue;
+      }
+      
       final fullPkg = _lookupPackageByCode(ref.code, allPackages);
       
       String extraContext = ref.description;
@@ -686,7 +692,7 @@ class SmartSearchService extends ChangeNotifier {
          extraContext = (fullPkg['PACKAGE STRATIFICATION'] ?? fullPkg['STRATIFICATION PACKAGE'] ?? fullPkg['PACKAGE CATEGORY'] ?? '').toString().trim();
       }
 
-      return PackageResult(
+      results.add(PackageResult(
         packageCode: ref.code,
         packageName: fullPkg != null ? (fullPkg['PACKAGE NAME'] ?? fullPkg['Package Name'] ?? ref.name).toString().split('\n').first.trim() : ref.name,
         rate: fullPkg != null ? ((fullPkg['RATE'] ?? fullPkg['Rate']) as num).toDouble() : ref.rate,
@@ -695,12 +701,17 @@ class SmartSearchService extends ChangeNotifier {
         implantType: extraContext,
         isImplant: true,
         maxQuantity: ref.maxQuantity,
-      );
-    }).toList();
+      ));
+    }
+    return results;
   }
 
   List<PackageResult> _resolveStratificationPackages(String field, List<Map<String, dynamic>> allPackages) {
-    return _parsePackageReferences(field).map((ref) {
+    final seen = <String>{};
+    final results = <PackageResult>[];
+    for (var ref in _parsePackageReferences(field)) {
+      if (!seen.add(ref.code)) continue;
+      
       final fullPkg = _lookupPackageByCode(ref.code, allPackages);
       
       String extraContext = ref.description;
@@ -708,7 +719,7 @@ class SmartSearchService extends ChangeNotifier {
          extraContext = (fullPkg['PACKAGE STRATIFICATION'] ?? fullPkg['STRATIFICATION PACKAGE'] ?? fullPkg['PACKAGE CATEGORY'] ?? '').toString().trim();
       }
 
-      return PackageResult(
+      results.add(PackageResult(
         packageCode: ref.code,
         packageName: fullPkg != null ? (fullPkg['PACKAGE NAME'] ?? fullPkg['Package Name'] ?? ref.name).toString().split('\n').first.trim() : ref.name,
         rate: fullPkg != null ? ((fullPkg['RATE'] ?? fullPkg['Rate']) as num).toDouble() : ref.rate,
@@ -717,8 +728,9 @@ class SmartSearchService extends ChangeNotifier {
         implantType: extraContext,
         isStratification: true,
         maxQuantity: ref.maxQuantity,
-      );
-    }).toList();
+      ));
+    }
+    return results;
   }
 
   Map<String, dynamic>? getPackageByCode(String code) {

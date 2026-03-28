@@ -508,11 +508,24 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
     // Continue while we keep getting matching implant/stratification steps.
     for (int hop = 0; hop < 8; hop++) {
+      if (_service.currentStep == null || !_isImplantStep(_service.currentStep!)) {
+        break;
+      }
+
       final currentOptions = List<SearchOption>.from(_service.currentOptions);
-      final option = currentOptions.cast<SearchOption?>().firstWhere(
+      SearchOption? option = currentOptions.cast<SearchOption?>().firstWhere(
             (o) => o != null && canSelect(o),
             orElse: () => null,
           );
+      
+      // If the user's inline selection did not contain anything for this step, auto-skip it. 
+      if (option == null) {
+        option = currentOptions.cast<SearchOption?>().firstWhere(
+              (o) => o != null && _isSkipOption(o),
+              orElse: () => null,
+            );
+      }
+
       if (option == null) break;
 
       final ok = await _service.submitSelection(option.id);

@@ -560,8 +560,6 @@ ${package.claimDocument}
     } else {
       rows.add(_InfoRowData('SPECIALITY', package.speciality, Icons.medical_services_outlined));
       if (package.packageCategory.isNotEmpty) rows.add(_InfoRowData('PACKAGE CATEGORY', package.packageCategory, Icons.category_outlined));
-      if (package.packageStratification.isNotEmpty && package.packageStratification.toUpperCase() != 'NO STRATIFICATION')
-        rows.add(_InfoRowData('STRATIFICATION PACKAGE', package.packageStratification, Icons.layers_outlined));
     }
     rows.add(_InfoRowData('SR NO', package.srNo, Icons.numbers));
 
