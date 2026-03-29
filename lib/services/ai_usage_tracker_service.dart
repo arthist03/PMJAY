@@ -235,15 +235,21 @@ class AiUsageTrackerService {
 
       try {
         await userRef.update(updatePayload);
-        debugPrint('✅ AI usage recorded for $dayKey');
+        debugPrint('✅ AI usage recorded for $dayKey: $totalTokens tokens');
       } catch (e) {
-        debugPrint('AI usage update failed (will retry with set+merge): $e');
-        await userRef.set(<String, dynamic>{'aiUsage': <String, dynamic>{}}, SetOptions(merge: true));
+        debugPrint('⚠️ AI usage update failed (retrying with set): $e');
+        // If update fails, the field probably doesn't exist as a Map. Force create it.
+        await userRef.set({
+          'aiUsage': {
+            'totalRequests': 0,
+            'totalTokens': 0,
+          }
+        }, SetOptions(merge: true));
         await userRef.update(updatePayload);
         debugPrint('✅ AI usage recorded on retry for $dayKey');
       }
     } catch (e) {
-      debugPrint('❌ AI usage tracking failed: $e');
+      debugPrint('❌ AI usage tracking fatal error: $e');
     }
   }
 }

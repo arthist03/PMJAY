@@ -1,6 +1,8 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:animate_do/animate_do.dart';
+import 'package:shimmer/shimmer.dart';
 import '../services/cart_service.dart';
 import '../services/data_service.dart';
 import '../models/cart_item_model.dart';
@@ -508,19 +510,19 @@ class ChecklistScreen extends StatelessWidget {
                 // Top gradient banner with trophy
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 36),
+                  padding: const EdgeInsets.symmetric(vertical: 24),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF00C853), Color(0xFF00E676), Color(0xFF69F0AE)],
+                      colors: [Color(0xFF00897B), Color(0xFF00C853), Color(0xFF64FFDA)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF00C853).withOpacity(0.3),
-                        blurRadius: 20,
-                        offset: const Offset(0, 10),
+                        color: const Color(0xFF00C853).withOpacity(0.35),
+                        blurRadius: 25,
+                        offset: const Offset(0, 12),
                       ),
                     ],
                   ),
@@ -528,42 +530,62 @@ class ChecklistScreen extends StatelessWidget {
                     alignment: Alignment.center,
                     children: [
                       // Decorative dots
-                      Positioned(top: 8, left: 20, child: Container(width: 8, height: 8, decoration: BoxDecoration(color: Colors.white38, shape: BoxShape.circle))),
-                      Positioned(top: 25, right: 30, child: Container(width: 6, height: 6, decoration: BoxDecoration(color: Colors.white30, shape: BoxShape.circle))),
-                      Positioned(bottom: 15, left: 40, child: Container(width: 10, height: 10, decoration: BoxDecoration(color: Colors.white24, shape: BoxShape.circle))),
+                       // Fewer decorative dots for a cleaner look
+                      Positioned(top: 8, left: 20, child: Container(width: 6, height: 6, decoration: BoxDecoration(color: Colors.white30, shape: BoxShape.circle))),
                       Positioned(bottom: 10, right: 25, child: Container(width: 7, height: 7, decoration: BoxDecoration(color: Colors.white24, shape: BoxShape.circle))),
-                      Positioned(top: 50, left: 15, child: Container(width: 5, height: 5, decoration: BoxDecoration(color: Colors.white24, shape: BoxShape.circle))),
-                      Positioned(top: 15, right: 60, child: Container(width: 9, height: 9, decoration: BoxDecoration(color: Colors.white30, shape: BoxShape.circle))),
                       Column(
                         children: [
                           ZoomIn(
-                            duration: const Duration(milliseconds: 600),
+                            duration: const Duration(milliseconds: 400),
                             child: Container(
-                              width: 96,
-                              height: 96,
+                              width: 80,
+                              height: 80,
                               decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.2),
+                                color: Colors.white.withOpacity(0.15),
                                 shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white.withOpacity(0.5), width: 3),
+                                border: Border.all(color: Colors.white.withOpacity(0.6), width: 2),
                                 boxShadow: [
-                                  BoxShadow(color: Colors.white.withOpacity(0.3), blurRadius: 20, spreadRadius: 2),
+                                  BoxShadow(
+                                    color: Colors.white.withOpacity(0.2),
+                                    blurRadius: 20,
+                                    spreadRadius: 2,
+                                  ),
                                 ],
                               ),
-                              child: const Center(child: Text('\u{1F3C6}', style: TextStyle(fontSize: 48))),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(40),
+                                child: BackdropFilter(
+                                  filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                                  child: const Center(child: Text('\u{1F3C6}', style: TextStyle(fontSize: 40))),
+                                ),
+                              ),
                             ),
                           ),
-                          const SizedBox(height: 16),
+                          const SizedBox(height: 12),
                           FadeInUp(
-                            delay: const Duration(milliseconds: 200),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: const Text(
-                                '\u2728  ALL PACKAGES VERIFIED  \u2728',
-                                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.5, color: Colors.white),
+                            duration: const Duration(milliseconds: 400),
+                            delay: const Duration(milliseconds: 100),
+                            child: Shimmer.fromColors(
+                              baseColor: Colors.white.withOpacity(0.85),
+                              highlightColor: Colors.white,
+                              period: const Duration(milliseconds: 2000),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: Colors.white.withOpacity(0.2), width: 1),
+                                ),
+                                child: const Text(
+                                  '\u2728  ALL PACKAGES VERIFIED  \u2728',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.8,
+                                    color: Colors.white,
+                                    shadows: [Shadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))],
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -574,30 +596,40 @@ class ChecklistScreen extends StatelessWidget {
                 ),
 
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 28, 28, 8),
+                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
                   child: Column(
                     children: [
                       FadeInUp(
-                        delay: const Duration(milliseconds: 300),
+                        duration: const Duration(milliseconds: 400),
+                        delay: const Duration(milliseconds: 200),
                         child: Text(
-                          'You Have All You Need! \u{1F389}',
-                          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900, color: theme.colorScheme.onSurface),
+                          'Perfect! Everything is Ready! \u{1F389}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w900,
+                            color: theme.colorScheme.onSurface,
+                            letterSpacing: -0.4,
+                            height: 1.1,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 8),
                       FadeInUp(
-                        delay: const Duration(milliseconds: 400),
+                        duration: const Duration(milliseconds: 400),
+                        delay: const Duration(milliseconds: 300),
                         child: Text(
                           'Every document for every package\nhas been verified successfully!',
                           textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 14, height: 1.6, color: theme.hintColor),
+                          style: TextStyle(fontSize: 13, height: 1.5, color: theme.hintColor),
                         ),
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 16),
                       FadeInUp(
-                        delay: const Duration(milliseconds: 500),
+                        duration: const Duration(milliseconds: 400),
+                        delay: const Duration(milliseconds: 400),
                         child: Container(
-                          padding: const EdgeInsets.all(14),
+                          padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: const Color(0xFF00C853).withOpacity(0.06),
                             borderRadius: BorderRadius.circular(16),
@@ -618,17 +650,26 @@ class ChecklistScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 24),
                       FadeInUp(
-                        delay: const Duration(milliseconds: 600),
-                        child: SizedBox(
-                          width: double.infinity,
+                        duration: const Duration(milliseconds: 400),
+                        delay: const Duration(milliseconds: 500),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: const Color(0xFF00C853).withOpacity(0.2),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
                           child: ElevatedButton(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF00C853),
                               foregroundColor: Colors.white,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                               padding: const EdgeInsets.symmetric(vertical: 16),
-                              elevation: 8,
-                              shadowColor: const Color(0xFF00C853).withOpacity(0.5),
+                              elevation: 0,
                             ),
                             onPressed: () {
                               Navigator.pop(ctx);
@@ -637,7 +678,7 @@ class ChecklistScreen extends StatelessWidget {
                             child: const Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                Text('Continue', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+                                Text('Continue', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
                                 SizedBox(width: 8),
                                 Icon(Icons.arrow_forward_rounded, size: 22),
                               ],
@@ -896,10 +937,10 @@ class ChecklistScreen extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           pkgComplete
-                              ? '${pkg.packageCode} â€¢ âœ… All done'
+                              ? '${pkg.packageCode} \u2022 \u2705 All done'
                               : isLocked
-                                  ? '${pkg.packageCode} â€¢ ðŸ”’ Complete previous first'
-                                  : '${pkg.packageCode} â€¢ $pkgChecked/$pkgTotal docs',
+                                  ? '${pkg.packageCode} \u2022 \u{1F512} Complete previous first'
+                                  : '${pkg.packageCode} \u2022 $pkgChecked/$pkgTotal docs',
                           style: TextStyle(
                             fontSize: 11,
                             color: pkgComplete ? Colors.green.shade600 : theme.hintColor,

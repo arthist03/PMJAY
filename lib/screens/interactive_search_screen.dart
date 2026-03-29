@@ -46,38 +46,11 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   final Map<String, List<Map<String, dynamic>>> _implantsByMainCode = {};
   bool _standaloneSelectedInFlow = false;
   bool _primarySelectedInFlow = false;
-  bool _aiLimitDialogVisible = false;
   bool _flowCompleted = false;
   final Set<String> _shownRuleViolationMessages = <String>{};
   final Set<String> _expandedOptionDescriptions = {};
 
-  void _showRuleViolationWarningOnce(BuildContext context, String message) {
-    final normalized = message.trim();
-    if (normalized.isEmpty) return;
-    if (_shownRuleViolationMessages.contains(normalized)) return;
-    _shownRuleViolationMessages.add(normalized);
-    
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Rule Violation'),
-        content: Text(normalized),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              Navigator.pop(context);
-            },
-            child: const Text('Go Back'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('I Understood'),
-          ),
-        ],
-      ),
-    );
-  }
+
 
   bool _isAiLimitReachedMessage(String message) {
     final lower = message.toLowerCase();
@@ -88,115 +61,11 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   }
 
   Future<void> _showAiLimitReachedDialog(BuildContext context, String message) async {
-    if (_aiLimitDialogVisible) return;
-    _aiLimitDialogVisible = true;
-    final match = RegExp(r'\((\d+)\s*/\s*(\d+)\)').firstMatch(message);
-    final used = int.tryParse(match?.group(1) ?? '');
-    final limit = int.tryParse(match?.group(2) ?? '');
-    final progress = (used != null && limit != null && limit > 0)
-        ? (used / limit).clamp(0.0, 1.0)
-        : 1.0;
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) {
-        final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
-        return Dialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 22),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isDark
-                    ? [const Color(0xFF2E1B1B), const Color(0xFF1E1111)]
-                    : [const Color(0xFFFFF3F0), const Color(0xFFFFFBF9)],
-              ),
-              border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.40)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444).withOpacity(0.16),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.hourglass_top_rounded, color: Color(0xFFEF4444)),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Daily AI Limit Reached',
-                        style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'You have used all AI requests for today. Please try again tomorrow or contact Super Admin for limit support.',
-                  style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
-                    height: 1.35,
-                    color: isDark ? Colors.white70 : const Color(0xFF4B5563),
-                  ),
-                ),
-                if (used != null && limit != null) ...[
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Text(
-                        'Usage',
-                        style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                      const Spacer(),
-                      Text(
-                        '$used/$limit',
-                        style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w800),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(7),
-                    child: LinearProgressIndicator(
-                      minHeight: 7,
-                      value: progress,
-                      backgroundColor: const Color(0xFFEF4444).withOpacity(0.15),
-                      valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFEF4444)),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFEF4444),
-                      foregroundColor: Colors.white,
-                    ),
-                    child: const Text('Understood'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-    _aiLimitDialogVisible = false;
+    return;
   }
+  
+  // AI Limit Dialog logic removed as it's handled by the integrated full-screen UI.
+
 
   Future<void> _showPrimaryPackageRequiredDialog(BuildContext context) async {
     await showDialog<void>(
@@ -657,9 +526,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
     if (!success) {
       final err = (_service.error ?? '').trim();
-      if (_isAiLimitReachedMessage(err)) {
-        await _showAiLimitReachedDialog(context, err);
-      } else {
+      if (!_isAiLimitReachedMessage(err)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error: ${_service.error}')),
         );
@@ -841,124 +708,89 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
   Widget _buildRuleViolationState(BuildContext context, String message) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 22),
-        child: Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isDark
-                  ? [const Color(0xFF1E293B), const Color(0xFF0F172A)]
-                  : [const Color(0xFFF8FAFC), const Color(0xFFF1F5F9)],
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.35 : 0.08),
-                blurRadius: 24,
-                offset: const Offset(0, 12),
-              ),
-            ],
-            border: Border.all(
-              color: const Color(0xFFF59E0B).withOpacity(0.40),
-              width: 1.5,
-            ),
-          ),
+    final service = Provider.of<InteractiveSearchService>(context, listen: false);
+
+    return Scaffold(
+      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B).withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: const Icon(Icons.gavel_rounded, color: Color(0xFFF59E0B), size: 24),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Policy Violation',
-                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -0.5,
-                            color: isDark ? Colors.white : const Color(0xFF1E293B),
-                          ),
-                        ),
-                        Text(
-                          'Booking rule restriction',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: const Color(0xFFF59E0B).withOpacity(0.9),
-                            letterSpacing: 0.1,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 20),
               Container(
-                padding: const EdgeInsets.all(16),
+                width: 72,
+                height: 72,
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.black.withOpacity(0.2) : Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: isDark ? Colors.white10 : Colors.black.withOpacity(0.04)),
+                  color: const Color(0xFFF59E0B).withOpacity(0.12),
+                  shape: BoxShape.circle,
                 ),
-                child: Text(
-                  message,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    height: 1.55,
-                    fontWeight: FontWeight.w500,
-                    color: isDark ? Colors.grey[300] : const Color(0xFF475569),
-                  ),
-                ),
+                child: const Icon(Icons.gavel_rounded, color: Color(0xFFF59E0B), size: 36),
               ),
               const SizedBox(height: 24),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Start New Search'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFFF59E0B),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    elevation: 0,
-                  ),
+              Text(
+                'Rule Restriction Detected',
+                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: isDark ? Colors.white : const Color(0xFF1E293B),
                 ),
               ),
               const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white.withOpacity(0.04) : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.3)),
+                ),
+                child: Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    height: 1.6,
+                    color: isDark ? Colors.white70 : const Color(0xFF475569),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 32),
               SizedBox(
                 width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                child: FilledButton.icon(
+                  onPressed: () {
+                    // CLEAR ERROR but DON'T undo anything - user wants to proceed
+                    service.clearError();
+                  },
+                  icon: const Icon(Icons.check_circle_rounded, size: 20),
+                  label: const Text('Continue Anyway', style: TextStyle(fontWeight: FontWeight.w800)),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF00C853),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => service.clearError(), // User goes back to change choice
+                  icon: const Icon(Icons.undo_rounded, size: 20),
+                  label: const Text('Change Selection', style: TextStyle(fontWeight: FontWeight.w800)),
                   style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 18),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     side: BorderSide(color: isDark ? Colors.white24 : Colors.grey[300]!),
                   ),
-                  child: Text(
-                    'Go Back',
-                    style: TextStyle(
-                      color: isDark ? Colors.white70 : Colors.grey[700],
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(
+                  'Cancel & Start New Search',
+                  style: TextStyle(color: isDark ? Colors.white54 : Colors.grey[600]),
                 ),
               ),
             ],
@@ -1418,8 +1250,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           return (c.isEmpty || !existingImplantCodes.contains(c)) && !assignedImplantCodes.contains(c);
         }).toList();
 
-        final allStrats = [...group.stratificationPackages, ...toAddStrats];
-        final allImplants = [...group.implantPackages, ...toAddImplants];
+        final allStrats = <Map<String, dynamic>>[...group.stratificationPackages, ...toAddStrats];
+        final allImplants = <Map<String, dynamic>>[...group.implantPackages, ...toAddImplants];
         mergedGroups[i] = TermGroup(
           term: group.term,
           mainPackage: group.mainPackage,
@@ -2681,10 +2513,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     );
     if (_standaloneSelectedInFlow && isPackageLike && !isSkip) {
       if (mounted) {
-        _showRuleViolationWarningOnce(
-          context,
-          'Stand-alone package cannot be combined with other packages. Please skip or start over.',
-        );
+        service.setError('VIOLATION: Stand-alone package cannot be combined with other packages. Please skip this step or start over.');
       }
       return;
     }
@@ -2805,7 +2634,6 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       final err = (service.error ?? '').trim();
       final lower = err.toLowerCase();
       if (_isAiLimitReachedMessage(err)) {
-        await _showAiLimitReachedDialog(context, err);
         return;
       }
       final isRuleViolation =
@@ -2817,7 +2645,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           lower.contains('only be booked');
 
       if (isRuleViolation) {
-        _showRuleViolationWarningOnce(context, err.isEmpty ? 'Rule violation detected.' : err);
+        // Full-screen state handled by build method already.
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error: ${service.error}')),

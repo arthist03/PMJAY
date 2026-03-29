@@ -305,6 +305,16 @@ class InteractiveSearchService extends ChangeNotifier {
   String? get error => _error;
   String get startMessage => _startMessage;
   FinalPackageRecommendation? get finalRecommendation => _finalRecommendation;
+  
+  void clearError() {
+    _error = null;
+    notifyListeners();
+  }
+  
+  void setError(String? value) {
+    _error = value;
+    notifyListeners();
+  }
 
   InteractiveSearchService({this.apiBaseUrl}) {
     _httpClient = http.Client();

@@ -117,10 +117,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const Divider(height: 32),
               
-              // 3. Search & Performance
-              _buildSectionHeader('Search & Performance', theme),
-              _buildSearchSettings(context, theme, isDark),
-              const Divider(height: 32),
+
 
               // 4. Preferences & Account
               _buildSectionHeader('Preferences', theme),
@@ -161,11 +158,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                    Navigator.push(context, SlideUpRoute(page: const EditProfileScreen()));
                 },
               ),
-              const Divider(height: 32),
-
-              // 4b. Search & Performance
-              _buildSectionHeader('Search & Performance', theme),
-              _buildSearchSettings(context, theme, isDark),
               const Divider(height: 32),
 
               // 5. About
@@ -270,71 +262,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Widget _buildSearchSettings(BuildContext context, ThemeData theme, bool isDark) {
-    return Consumer2<DataService, SmartSearchService>(
-      builder: (context, ds, ss, _) {
-        return Column(
-          children: [
-            _buildListTile(
-              context,
-              icon: Icons.format_list_numbered,
-              title: 'Results Per Page',
-              subtitle: 'Currently showing ${ds.pageSize} results',
-              theme: theme,
-              onTap: () {},
-              trailing: DropdownButton<int>(
-                value: ds.pageSize,
-                underline: const SizedBox(),
-                items: [10, 25, 50, 100].map((int val) {
-                  return DropdownMenuItem<int>(
-                    value: val,
-                    child: Text('$val', style: TextStyle(color: theme.textTheme.bodyMedium?.color)),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                  if (val != null) ds.setPageSize(val);
-                },
-              ),
-            ),
-            _buildListTile(
-              context,
-              icon: Icons.auto_awesome_outlined,
-              title: 'Fuzzy Search',
-              subtitle: 'Find results even with typos',
-              theme: theme,
-              onTap: () {},
-              trailing: Switch(
-                value: ds.fuzzySearchEnabled,
-                onChanged: (val) => ds.toggleFuzzySearch(val),
-                activeColor: theme.colorScheme.primary,
-              ),
-            ),
-            _buildListTile(
-              context,
-              icon: Icons.psychology_outlined,
-              title: 'AI Smart Results',
-              subtitle: 'Top candidates for procedures',
-              theme: theme,
-              onTap: () {},
-              trailing: DropdownButton<int>(
-                value: ss.aiResultsLimit,
-                underline: const SizedBox(),
-                items: [3, 5, 8, 10, 15, 20].map((int val) {
-                  return DropdownMenuItem<int>(
-                    value: val,
-                    child: Text('$val', style: TextStyle(color: theme.textTheme.bodyMedium?.color)),
-                  );
-                }).toList(),
-                onChanged: (val) {
-                   if (val != null) ss.setAiResultsLimit(val);
-                },
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
+
 
   Widget _buildAiUsageCard(BuildContext context, AuthService auth, ThemeData theme, bool isDark) {
     final user = auth.currentUser;
@@ -668,25 +596,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   _AiUsageView _extractUsage(Map<String, dynamic> rawData, int rangeDays) {
-    Map<String, dynamic> unflatten(Map<String, dynamic> source) {
-      final res = <String, dynamic>{...source};
-      source.forEach((k, v) {
-        if (k.contains('.')) {
-          final parts = k.split('.');
-          Map<String, dynamic> cur = res;
-          for (int i = 0; i < parts.length - 1; i++) {
-            if (cur[parts[i]] is! Map) {
-              cur[parts[i]] = <String, dynamic>{};
-            } else {
-              cur[parts[i]] = Map<String, dynamic>.from(cur[parts[i]] as Map);
-            }
-            cur = cur[parts[i]] as Map<String, dynamic>;
-          }
-          cur[parts.last] = v;
-        }
-      });
-      return res;
-    }
+
 
     // Safe deep conversion: Firestore returns Map<Object?, Object?>, not Map<String, dynamic>
     // A direct `is Map<String, dynamic>` check silently fails and returns an empty map.
@@ -697,16 +607,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return {};
     }
 
-    final userData = unflatten(safeMap(rawData));
-    final usage = safeMap(userData['aiUsage']);
+    final userData = safeMap(rawData);
+    final usage = safeMap(userData['aiUsage'] ?? userData['ai_usage']);
 
     int readInt(List<dynamic> values) {
       for (final value in values) {
         if (value == null) continue;
-        final str = value.toString().trim();
-        if (str.isEmpty) continue;
-        final parsed = int.tryParse(str);
-        if (parsed != null && parsed >= 0) return parsed;
+        final dStr = value.toString().trim();
+        if (dStr.isEmpty) continue;
+        // Robust parsing: first try as int, then as double then toInt.
+        final i = int.tryParse(dStr);
+        if (i != null) return i;
+        final d = double.tryParse(dStr);
+        if (d != null) return d.toInt();
       }
       return 0;
     }
@@ -821,10 +734,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     // Daily bucket system handles daily resets automatically
     // Each new day gets a fresh counter starting at 0
 
-    final todayLimit = baseLimit;
+    final todayLimit = baseLimit + bonusLimit;
     final todayRemaining = (todayLimit - todayRequests).clamp(0, 1 << 30);
 
-    return _AiUsageView(
+    final result = _AiUsageView(
       smartSearchRequests: smartSearchRequests,
       totalTokens: totalTokens,
       completionTokens: completionTokens,
@@ -835,6 +748,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       todayRemaining: todayRemaining,
       resetCount: resetCount,
     );
+
+    // CRITICAL: Diagnostic log for the USER
+    // debugPrint('📊 AI Dashboard — Smart Search: $smartSearchRequests, Tokens: $totalTokens, Used Today: $todayRequests');
+    
+    return result;
   }
 
   String _fmt(int value) => NumberFormat.decimalPattern().format(value);

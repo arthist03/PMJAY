@@ -100,12 +100,13 @@ class _ImplantStratificationSelectorState
                 'Package Options',
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.bold,
+                  color: Colors.white,
                 ),
               ),
               Text(
                 'Select implants and stratifications',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: isDark ? Colors.white70 : Colors.black54,
+                  color: Colors.white.withOpacity(0.85),
                 ),
               ),
             ],
@@ -127,6 +128,7 @@ class _ImplantStratificationSelectorState
                       const SizedBox(height: 10),
                       _buildSectionHeader(
                         theme,
+                        isDark,
                         'Implant Options',
                         Icons.hardware,
                         Colors.orange,
@@ -144,6 +146,7 @@ class _ImplantStratificationSelectorState
                       const SizedBox(height: 12),
                       _buildSectionHeader(
                         theme,
+                        isDark,
                         'Add On Stratification (If Any)',
                         Icons.layers,
                         const Color(0xFF7C3AED),
@@ -173,9 +176,9 @@ class _ImplantStratificationSelectorState
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.green.withOpacity(0.08),
+        color: isDark ? Colors.green.withOpacity(0.12) : Colors.green.withOpacity(0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.green.withOpacity(0.3)),
+        border: Border.all(color: isDark ? Colors.green.withOpacity(0.25) : Colors.green.withOpacity(0.3)),
       ),
       child: Row(
         children: [
@@ -185,10 +188,10 @@ class _ImplantStratificationSelectorState
               color: Colors.green.withOpacity(0.2),
               borderRadius: BorderRadius.circular(6),
             ),
-            child: const Text(
+            child: Text(
               'PRIMARY',
               style: TextStyle(
-                color: Colors.green,
+                color: isDark ? const Color(0xFF4ADE80) : Colors.green,
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
               ),
@@ -231,6 +234,7 @@ class _ImplantStratificationSelectorState
 
   Widget _buildSectionHeader(
     ThemeData theme,
+    bool isDark,
     String title,
     IconData icon,
     Color color,
@@ -244,6 +248,7 @@ class _ImplantStratificationSelectorState
           title,
           style: theme.textTheme.titleMedium?.copyWith(
             fontWeight: FontWeight.bold,
+            color: isDark ? Colors.white : theme.textTheme.titleMedium?.color,
           ),
         ),
         const SizedBox(width: 8),

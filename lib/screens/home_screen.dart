@@ -597,17 +597,28 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         
         // --- Red Alert UI (Reached) ---
         if (isLimitReached) {
-          final now = DateTime.now();
-          final midnight = DateTime(now.year, now.month, now.day + 1);
-          final diff = midnight.difference(now);
-          final h = diff.inHours.toString().padLeft(2, '0');
-          final m = (diff.inMinutes % 60).toString().padLeft(2, '0');
-          final s = (diff.inSeconds % 60).toString().padLeft(2, '0');
-          final timeStr = "${h}h ${m}m ${s}s";
+          return StreamBuilder<int>(
+            stream: Stream.periodic(const Duration(seconds: 1), (i) => i),
+            builder: (context, _) {
+              // Reset happens at 12:00 AM IST
+              final nowUtc = DateTime.now().toUtc();
+              final nowIst = nowUtc.add(const Duration(hours: 5, minutes: 30));
+              
+              // Midnight of the next IST day
+              final tomorrowIst = DateTime.utc(nowIst.year, nowIst.month, nowIst.day + 1);
+              // Convert IST midnight back to UTC to compare with nowUtc
+              final midnightIstInUtc = tomorrowIst.subtract(const Duration(hours: 5, minutes: 30));
+              
+              final diff = midnightIstInUtc.difference(nowUtc);
+              
+              final h = diff.inHours.toString().padLeft(2, '0');
+              final m = (diff.inMinutes % 60).toString().padLeft(2, '0');
+              final s = (diff.inSeconds % 60).toString().padLeft(2, '0');
+              final timeStr = "${h}h ${m}m ${s}s";
 
-          return Container(
-            margin: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              return Container(
+                margin: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
@@ -675,7 +686,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               ],
             ),
           );
-        }
+        },
+      );
+    }
 
         // --- Orange Warning UI (Nearing) ---
         return Container(
