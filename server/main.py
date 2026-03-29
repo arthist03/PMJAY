@@ -2374,6 +2374,64 @@ async def submit_step_selection(session_id: str, selection: SelectionRequest):
     )
 
 
+@app.post("/interactive-search/{session_id}/undo")
+async def undo_step_selection(session_id: str):
+    """
+    Undo the last selection made in the flow.
+    Returns the step to which the flow has reverted.
+    """
+    if session_id not in _interactive_flows:
+        raise HTTPException(404, "Session not found")
+
+    session_data = _interactive_flows[session_id]
+    flow = session_data["flow"]
+
+    from tools.smart_search_flow import undo_last_selection
+    success, message = undo_last_selection(flow)
+
+    if not success:
+        return JSONResponse(
+            status_code=400,
+            content={"success": False, "message": message}
+        )
+
+    # Get the "new" current step after undo
+    current_step = flow.steps[flow.current_step] if flow.current_step < len(flow.steps) else None
+    
+    if not current_step:
+        return JSONResponse(
+            status_code=500,
+            content={"success": False, "message": "Reverted, but no current step found."}
+        )
+
+    step_response = SearchStepResponse(
+        step_number=current_step.step_number,
+        step_name=_normalize_interactive_step_title(current_step.step_name),
+        description=current_step.description,
+        options=[
+            SearchOption(
+                id=opt.get("id", ""),
+                label=opt.get("label", ""),
+                description=opt.get("description", ""),
+                specialty=opt.get("specialty"),
+                code=opt.get("code"),
+                rate=opt.get("rate"),
+                reasoning=opt.get("reasoning") or opt.get("reason"),
+                rank=opt.get("rank"),
+            )
+            for opt in current_step.options
+        ],
+        requires_user_selection=current_step.requires_user_selection,
+        context=current_step.context,
+    )
+
+    return {
+        "success": True,
+        "message": message,
+        "current_step": step_response
+    }
+
+
 @app.get("/interactive-search/{session_id}/status")
 async def get_flow_status(session_id: str):
     """Get the current status of a flow session."""

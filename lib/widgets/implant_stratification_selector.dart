@@ -650,19 +650,10 @@ class _ImplantStratificationSelectorState
                   ),
                 ),
 
-                // Skip button
-                TextButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    widget.onConfirm(widget.mainPackage, [], []);
-                  },
-                  child: const Text('Skip'),
-                ),
-                const SizedBox(width: 8),
-
                 // Confirm button
                 ElevatedButton.icon(
-                  onPressed: () {
+                  onPressed: (selectedImplants.isNotEmpty || selectedStratifications.isNotEmpty)
+                      ? () {
                     Navigator.pop(context);
                     
                     // Adjust stratification rates and names based on selected days
@@ -682,16 +673,19 @@ class _ImplantStratificationSelectorState
                       selectedImplants,
                       adjustedStratifications,
                     );
-                  },
+                  } : null,
                   icon: const Icon(Icons.check_circle, size: 20),
-                  label: const Text('Confirm'),
+                  label: const Text('Confirm Selection'),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: theme.colorScheme.primary,
                     foregroundColor: Colors.white,
+                    disabledBackgroundColor: Colors.grey.withOpacity(0.12),
+                    disabledForegroundColor: Colors.grey.withOpacity(0.38),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
+                      horizontal: 24,
+                      vertical: 14,
                     ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
               ],

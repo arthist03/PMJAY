@@ -536,6 +536,51 @@ class InteractiveSearchService extends ChangeNotifier {
     }
   }
 
+  /// Undo the last selection made in the flow
+  Future<bool> undoLastSelection() async {
+    if (_currentSessionId == null) return false;
+
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final url = Uri.parse(
+        '${apiBaseUrl ?? AppConfig.baseUrl}/interactive-search/$_currentSessionId/undo',
+      );
+
+      final response = await _httpClient.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+      ).timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['success'] == true && data['current_step'] != null) {
+          _currentStep = SearchStep.fromJson(data['current_step']);
+          _currentOptions = _sortedOptions(_currentStep!.options);
+          
+          // Remove from local selections
+          final stepNum = _currentStep!.stepNumber - 1;
+          _selections.remove('step_$stepNum');
+        }
+        
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      } else {
+        _error = 'Failed to undo selection: ${response.statusCode}';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+    } catch (e) {
+      _error = 'Error during undo: ${e.toString()}';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Get flow status
   Future<FlowStatusResponse?> getFlowStatus() async {
     if (_currentSessionId == null) return null;

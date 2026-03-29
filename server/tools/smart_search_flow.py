@@ -185,6 +185,7 @@ class FlowState:
             "violations": self.violations,
             "flow_complete": self.flow_complete,
             "final_recommendation": self.final_recommendation,
+            "total_steps": len(self.steps),
         }
 
 
@@ -720,6 +721,10 @@ def validate_and_recommend(
     is_main_medical = bool(_MEDICAL_KEYWORDS_RE.search(main_name) or _MEDICAL_KEYWORDS_RE.search(main_cat))
     is_main_standalone = bool(_STANDALONE_RE.search(main_name) or _STANDALONE_RE.search(main_cat))
     is_main_extended = bool(_EXTENDED_LOS_RE.search(main_name) or _EXTENDED_LOS_RE.search(main_cat))
+    is_main_addon = _is_addon_package(main_package)
+
+    if is_main_addon:
+        violations.append("❌ Rule Violation: An add-on package cannot be selected as the primary package. Please select a primary procedure first.")
 
     for addon in addon_packages:
         addon_name = _get_pkg_name(addon).upper()
@@ -1031,3 +1036,54 @@ def process_step_selection(
 
     advance_past_empty_optional_steps(flow)
     return True, None
+
+
+def undo_last_selection(flow: FlowState) -> Tuple[bool, str]:
+    """
+    Undo the last selection made in the flow.
+    Reverts current_step and removes the selection.
+    If the step being undone inserted sub-steps (strat/implant), removes them.
+    """
+    if flow.current_step <= 0:
+        return False, "Already at the first step"
+
+    # 1. Identify the step we are reverting to
+    prev_step_idx = flow.current_step - 1
+    
+    # In case the current step is 1 and it was advanced by auto-skip, 
+    # we might need to go back further? No, UI usually handles one step at a time.
+    
+    prev_step = flow.steps[prev_step_idx]
+    
+    # 2. Check if this step inserted any subsequent steps
+    # Sub-steps (strat/implant) were inserted with context referencing this step's package
+    prev_selection = flow.selections.get(f"step_{prev_step_idx}")
+    if prev_selection:
+        pkg_code = prev_selection.get("code")
+        if pkg_code:
+            # Look ahead and remove steps that were inserted for this package
+            # They would have context["main_package"] == pkg_code
+            steps_to_remove = []
+            for i in range(prev_step_idx + 1, len(flow.steps)):
+                step = flow.steps[i]
+                if step.context.get("main_package") == pkg_code:
+                    steps_to_remove.append(step)
+                else:
+                    # Once we hit a step NOT from this package, stop (e.g., next term's step)
+                    break
+            
+            for s in steps_to_remove:
+                flow.steps.remove(s)
+            
+            # Re-number remaining steps
+            for idx, step in enumerate(flow.steps):
+                step.step_number = idx + 1
+
+    # 3. Clear the selection and move back
+    flow.selections.pop(f"step_{prev_step_idx}", None)
+    prev_step.user_selection = None
+    flow.current_step = prev_step_idx
+    flow.flow_complete = False
+    flow.final_recommendation = None
+
+    return True, f"Reverted to Step {flow.current_step + 1}"

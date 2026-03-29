@@ -291,12 +291,14 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     final selectedImplantPackages = <PackageResult>[];
     final selectedStratificationPackages = <PackageResult>[];
 
+    bool confirmed = false;
     await ImplantStratificationSelector.show(
       context: context,
       mainPackage: _toPackageResult(selectedOption, isMain: true),
       implantOptions: implantOptions,
       stratificationOptions: stratificationOptions,
       onConfirm: (_, selectedImplants, selectedStratifications) {
+        confirmed = true;
         selectedImplantIds
           ..clear()
           ..addAll(selectedImplants.map((e) => _normalizeCode(e.packageCode)));
@@ -311,6 +313,28 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           ..addAll(selectedStratifications);
       },
     );
+
+    if (!mounted) return;
+
+    if (!confirmed) {
+      // User canceled the sub-selection modal.
+      // We must undo the main package selection on the backend to keep state in sync.
+      await _service.undoLastSelection();
+      
+      // If this was the primary package that got undone, reset the flag
+      final selectedType = _resolvePackageTypeLabel(
+        name: selectedOption.label,
+        category: selectedOption.description,
+        stratification: selectedOption.reasoning ?? '',
+      );
+      if (selectedType == 'Regular' || selectedType == 'Stand Alone' || selectedOption.id.startsWith('package_')) {
+        _primarySelectedInFlow = false;
+        if (selectedType == 'Stand Alone') {
+          _standaloneSelectedInFlow = false;
+        }
+      }
+      return;
+    }
 
     if (!mounted) return;
     // Record per-main-code stratification/implant mapping for correct term distribution.
@@ -2531,6 +2555,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           );
     final isAddOnOption = optionType == 'Add On' || optionId.startsWith('addon_');
     if (isAddOnOption && !_primarySelectedInFlow && !optionId.startsWith('package_')) {
+      // Backend already has this logic in validate_and_recommend, but we catch it early here too
+      // for a better UI experience (showing the specific dialog).
       await _showPrimaryPackageRequiredDialog(context);
       return;
     }
