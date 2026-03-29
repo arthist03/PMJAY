@@ -2144,6 +2144,7 @@ async def start_interactive_search(request: InteractiveSearchStartRequest):
         per_term_packages[term] = term_pkgs
 
     # ----- AI Intent Classification Check (with Package Specialties) -----
+    start_violation = None
     if len(query_terms) > 1:
         term_specialties = {}
         for t in query_terms:
@@ -2158,9 +2159,9 @@ async def start_interactive_search(request: InteractiveSearchStartRequest):
             term_specialties[t] = list(specs)[:3]
             
         input_intents = _classify_input_intent(term_specialties)
-        violation = _check_intent_rule_violation(input_intents)
-        if violation:
-            raise HTTPException(400, f"{violation}\nPlease revise your search. Under MAA Yojana rules, surgical procedures and medical management packages with ₹0 rate cannot be booked together.")
+        start_violation = _check_intent_rule_violation(input_intents)
+        if start_violation:
+            logger.warning(f"Initial intent violation detected: {start_violation}")
     # ---------------------------------------------------------------------
 
     # Build the flow with per-term package lists
@@ -2224,6 +2225,7 @@ async def start_interactive_search(request: InteractiveSearchStartRequest):
         parsed_terms=query_terms,
         current_step=first_step_response,
         message=(
+            (f"{start_violation} | " if start_violation else "") +
             (f"Did you mean: {', '.join(spelling_corrections.values())}? " if spelling_corrections else "") +
             f"Starting interactive search for: {main_term}. Found {len(matching_packages)} related packages."
         ),
@@ -2592,18 +2594,24 @@ async def _build_final_recommendation(flow: Any, packages: List[Dict]) -> Dict:
                 addon_pkgs.append(p)
 
         stratification_result = result.get("stratification_package")
+        strat_pkg = None
         if isinstance(stratification_result, dict):
             strat_pkg = package_by_code.get(
                 stratification_result.get("code", ""))
-            if strat_pkg:
-                addon_pkgs.append(strat_pkg)
+
+        implant_result = result.get("implant_package")
+        implant_pkg = None
+        if isinstance(implant_result, dict):
+            implant_pkg = package_by_code.get(
+                implant_result.get("code", ""))
+
         for addon in result["addon_packages"]:
             pkg = package_by_code.get(addon["code"])
             if pkg:
                 addon_pkgs.append(pkg)
 
         is_valid, violations = validate_package_combination(
-            main_pkg, None, addon_pkgs)
+            main_pkg, implant_pkg, strat_pkg, addon_pkgs)
         result["blocked_rules"] = violations
         if not is_valid:
             result["approval_likelihood"] = "LOW"

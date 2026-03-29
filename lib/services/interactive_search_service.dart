@@ -382,6 +382,12 @@ class InteractiveSearchService extends ChangeNotifier {
         _startMessage = responseData.message;
         _selections = {};
 
+        // If the start message contains a violation, set the error state
+        // so the UI can show the warning screen while still having a valid session.
+        if (responseData.message.toUpperCase().contains('VIOLATION')) {
+          _error = responseData.message;
+        }
+
         // Track interactive smart search usage similarly to standard smart search.
         final promptTokens = (query.length / 4).ceil();
         final completionTokens = (response.body.length / 4).ceil();

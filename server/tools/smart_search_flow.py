@@ -586,14 +586,36 @@ def generate_stratification_options(main_package: Dict[str, Any], packages: List
 
 def _is_addon_package(pkg: Dict) -> bool:
     """Return True if package appears to be an add-on package."""
-    text = f"{_get_pkg_name(pkg)} {_get_pkg_cat(pkg)}".upper()
-    return bool(_ADDON_RE.search(text))
+    name = _get_pkg_name(pkg).upper()
+    cat = _get_pkg_cat(pkg).upper()
+    return bool('[ADD-ON' in name or '[ADD ON' in name or 'ADDON' in name or 'ADD-ON' in cat or 'ADD ON' in cat or 'ADDON' in cat)
 
 
 def _is_standalone_pkg(pkg: Dict) -> bool:
     """Return True if package is stand-alone."""
-    text = f"{_get_pkg_name(pkg)} {_get_pkg_cat(pkg)}".upper()
-    return bool(_STANDALONE_RE.search(text))
+    name = _get_pkg_name(pkg).upper()
+    cat = _get_pkg_cat(pkg).upper()
+    return bool('STAND-ALONE' in name or 'STAND ALONE' in name or 'STAND ALONE' in cat or 'STAND-ALONE' in cat)
+
+
+def _is_surgical_pkg(pkg: Dict) -> bool:
+    """Identify surgical packages via rate and category markers."""
+    rate = _get_pkg_rate(pkg)
+    name = _get_pkg_name(pkg).upper()
+    cat = _get_pkg_cat(pkg).upper()
+    return rate > 0 and ('[REGULAR PROCEDURE]' in name or 'REGULAR PKG' in cat)
+
+
+def _is_medical_mgmt_pkg(pkg: Dict) -> bool:
+    """Identify medical management (₹0) packages."""
+    rate = _get_pkg_rate(pkg)
+    return rate == 0 and not _is_addon_package(pkg)
+
+
+def _is_extended_los_pkg(pkg: Dict) -> bool:
+    """Identify Extended Length of Stay packages."""
+    name = _get_pkg_name(pkg).upper()
+    return 'EXTENDED LOS' in name
 
 
 def generate_addon_options(
@@ -704,7 +726,7 @@ def validate_and_recommend(
     implant_package: Optional[Dict[str, Any]],
     stratification_package: Optional[Dict[str, Any]],
     addon_packages: List[Dict[str, Any]]
-) -> Dict[str, Any]:
+) -> Tuple[bool, List[str]]:
     """
     Validate package combinations against MAA Yojana rules.
     Returns (is_valid, list_of_violations).
@@ -714,39 +736,47 @@ def validate_and_recommend(
     if not main_package:
         return True, violations
 
-    main_name = _get_pkg_name(main_package).upper()
-    main_cat = _get_pkg_cat(main_package).upper()
-
-    is_main_surgical = bool(_SURGICAL_KEYWORDS_RE.search(main_name) or _SURGICAL_KEYWORDS_RE.search(main_cat))
-    is_main_medical = bool(_MEDICAL_KEYWORDS_RE.search(main_name) or _MEDICAL_KEYWORDS_RE.search(main_cat))
-    is_main_standalone = bool(_STANDALONE_RE.search(main_name) or _STANDALONE_RE.search(main_cat))
-    is_main_extended = bool(_EXTENDED_LOS_RE.search(main_name) or _EXTENDED_LOS_RE.search(main_cat))
+    # Accurate type identification matching main.py patterns
+    is_main_surgical = _is_surgical_pkg(main_package)
+    is_main_medical = _is_medical_mgmt_pkg(main_package)
+    is_main_standalone = _is_standalone_pkg(main_package)
+    is_main_extended = _is_extended_los_pkg(main_package)
     is_main_addon = _is_addon_package(main_package)
 
+    # Rule: Add-on package cannot be selected as the primary package
     if is_main_addon:
         violations.append("❌ Rule Violation: An add-on package cannot be selected as the primary package. Please select a primary procedure first.")
 
+    # Rule 2: Stand-alone package cannot be combined with any other package
+    if is_main_standalone and (addon_packages or implant_package or stratification_package):
+        violations.append(f"❌ Rule 2 Violation: Stand-alone package cannot be combined with any other package, add-on, or implant.")
+
+    # Rules for each selected additional item
+    all_selected_additional = addon_packages + ([implant_package] if implant_package else []) + ([stratification_package] if stratification_package else [])
+
+    for item in all_selected_additional:
+        item_name = _get_pkg_name(item)
+        item_code = item.get("PACKAGE CODE", "N/A")
+        
+        # Rule 1: Surgical + Medical mix
+        if is_main_surgical and _is_medical_mgmt_pkg(item):
+            violations.append(f"❌ Rule 1 Violation: Cannot combine surgical package with medical management [{item_code}] - {item_name}")
+        if is_main_medical and _is_surgical_pkg(item):
+            violations.append(f"❌ Rule 1 Violation: Cannot combine medical package with surgical package [{item_code}] - {item_name}")
+
+        # Rule 3: Add-on expects regular package (fail if main is standalone)
+        if _is_addon_package(item) and is_main_standalone:
+            # Already covered by Rule 2 above, but kept for specificity if needed
+            pass
+
+    # Rule 5: Extended LOS requires surgical procedure
+    if is_main_extended and not is_main_surgical:
+         violations.append(f"❌ Rule 5 Violation: Extended LOS package can only be used with surgical procedures.")
+    
+    # Check for Extended LOS in add-ons
     for addon in addon_packages:
-        addon_name = _get_pkg_name(addon).upper()
-        addon_cat = _get_pkg_cat(addon).upper()
-        addon_code = addon.get("PACKAGE CODE", "")
-        is_addon_surgical = bool(_SURGICAL_KEYWORDS_RE.search(addon_name) or _SURGICAL_KEYWORDS_RE.search(addon_cat))
-        is_addon_medical = bool(_MEDICAL_KEYWORDS_RE.search(addon_name) or _MEDICAL_KEYWORDS_RE.search(addon_cat))
-
-        if is_main_surgical and is_addon_medical:
-            violations.append(f"❌ Rule 1 Violation: Cannot combine surgical package with medical management [{addon_code}]")
-        if is_main_medical and is_addon_surgical:
-            violations.append(f"❌ Rule 1 Violation: Cannot combine medical package with surgical package [{addon_code}]")
-
-    if is_main_standalone and addon_packages:
-        violations.append(f"❌ Rule 2 Violation: Stand-alone package cannot be combined with {len(addon_packages)} add-on(s)")
-
-    for addon in addon_packages:
-        if _is_addon_package(addon) and is_main_standalone:
-            violations.append(f"❌ Rule 3 Violation: Add-on requires regular package, but main is stand-alone")
-
-    if is_main_extended and not (is_main_surgical or is_surgical_term(main_name)):
-        violations.append(f"❌ Rule 5 Violation: Extended LOS package can only be used with surgical procedures")
+        if _is_extended_los_pkg(addon) and not is_main_surgical:
+            violations.append(f"❌ Rule 5 Violation: Extended Length of Stay add-on ({addon.get('PACKAGE CODE')}) can only be added to surgical procedures.")
 
     return len(violations) == 0, violations
 
@@ -754,16 +784,17 @@ def validate_and_recommend(
 def validate_package_combination(
     main_package: Dict[str, Any],
     implant_package: Optional[Dict[str, Any]],
+    stratification_package: Optional[Dict[str, Any]],
     addon_packages: List[Dict[str, Any]],
 ) -> Tuple[bool, List[str]]:
     """
     Convenience wrapper used by main.py's _build_final_recommendation.
-    Delegates to validate_and_recommend with stratification_package=None.
+    Delegates to validate_and_recommend.
     """
     return validate_and_recommend(
         main_package=main_package,
         implant_package=implant_package,
-        stratification_package=None,
+        stratification_package=stratification_package,
         addon_packages=addon_packages,
     )
 
@@ -800,7 +831,10 @@ def build_search_flow(
 
         if term_packages:
             tl = term.strip().lower()
-            is_addon_query = any(tok in _get_token_set(tl) for tok in ["blood", "transfusion", "platelet", "plasma"])
+            is_addon_query = any(tok in _get_token_set(tl) for tok in [
+                "blood", "transfusion", "platelet", "plasma", "packed",
+                "extended", "los", "icu", "anaesthesia", "anesthesia", "addon", "add-on"
+            ])
             exclude_list = [] if is_addon_query else ["ADDON_EXCLUDE"]
             pkg_options = generate_package_options(term, term_packages, exclude_types=exclude_list)
             if pkg_options:

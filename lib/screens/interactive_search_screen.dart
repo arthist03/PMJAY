@@ -46,9 +46,11 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   final Map<String, List<Map<String, dynamic>>> _implantsByMainCode = {};
   bool _standaloneSelectedInFlow = false;
   bool _primarySelectedInFlow = false;
+  bool _isMainSurgicalInFlow = false;
   bool _flowCompleted = false;
   final Set<String> _shownRuleViolationMessages = <String>{};
   final Set<String> _expandedOptionDescriptions = {};
+  int? _autoWarnedStepNumber;
 
 
 
@@ -67,93 +69,119 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   // AI Limit Dialog logic removed as it's handled by the integrated full-screen UI.
 
 
-  Future<void> _showPrimaryPackageRequiredDialog(BuildContext context) async {
+  Future<void> _showRuleViolationDialog(
+    BuildContext context, {
+    required String title,
+    required String message,
+    String? ruleLabel,
+    bool goBackHome = false,
+  }) async {
     await showDialog<void>(
       context: context,
+      barrierDismissible: false,
       builder: (dialogContext) {
         final isDark = Theme.of(dialogContext).brightness == Brightness.dark;
         return Dialog(
+          backgroundColor: Colors.transparent,
           insetPadding: const EdgeInsets.symmetric(horizontal: 22),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isDark
-                    ? [const Color(0xFF1B2533), const Color(0xFF111826)]
-                    : [const Color(0xFFF2F8FF), const Color(0xFFFFFFFF)],
-              ),
-              border: Border.all(color: const Color(0xFF2563EB).withOpacity(0.32)),
+              color: const Color(0xFF0F172A), // Dark Navy
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.3)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.5),
+                  blurRadius: 20,
+                  spreadRadius: 5,
+                ),
+              ],
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF2563EB).withOpacity(0.16),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(Icons.rule_folder_outlined, color: Color(0xFF2563EB)),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Primary Package Required',
-                        style: Theme.of(dialogContext).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Add-on packages cannot be selected first. Please select a primary package first, then select add-ons.',
-                  style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
-                    height: 1.35,
-                    color: isDark ? Colors.white70 : const Color(0xFF475569),
-                  ),
-                ),
-                const SizedBox(height: 14),
+                // Icon Header
                 Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(10),
+                  width: 64,
+                  height: 64,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF2563EB).withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(10),
+                    color: const Color(0xFFF59E0B).withOpacity(0.12),
+                    shape: BoxShape.circle,
                   ),
-                  child: Text(
-                    'Flow rule: Primary package -> Add-on package(s)',
-                    style: Theme.of(dialogContext).textTheme.labelMedium?.copyWith(
-                      color: const Color(0xFF1D4ED8),
-                      fontWeight: FontWeight.w700,
-                    ),
+                  child: const Icon(Icons.gavel_rounded, color: Color(0xFFF59E0B), size: 32),
+                ),
+                const SizedBox(height: 20),
+                
+                // Title
+                Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    letterSpacing: 0.5,
                   ),
                 ),
                 const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.icon(
+                
+                // Message
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFFCBD5E1), // Slate 300
+                    height: 1.5,
+                  ),
+                ),
+                
+                if (ruleLabel != null) ...[
+                  const SizedBox(height: 20),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.04),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.white.withOpacity(0.08)),
+                    ),
+                    child: Text(
+                      ruleLabel,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFF59E0B),
+                      ),
+                    ),
+                  ),
+                ],
+                
+                const SizedBox(height: 28),
+                
+                // Action
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
                     onPressed: () {
                       Navigator.of(dialogContext).pop();
-                      if (mounted) {
-                        Navigator.of(context).pop();
+                      if (goBackHome) {
+                        Navigator.of(context).popUntil((route) => route.isFirst);
                       }
                     },
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
-                      foregroundColor: Colors.white,
+                      backgroundColor: const Color(0xFFF59E0B),
+                      foregroundColor: const Color(0xFF0F172A),
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      elevation: 0,
                     ),
-                    icon: const Icon(Icons.check_circle_outline_rounded),
-                    label: const Text('Select Primary Package'),
+                    child: const Text(
+                      'Got it, I\'ll Check Package',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                    ),
                   ),
                 ),
               ],
@@ -329,6 +357,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       );
       if (selectedType == 'Regular' || selectedType == 'Stand Alone' || selectedOption.id.startsWith('package_')) {
         _primarySelectedInFlow = false;
+        _isMainSurgicalInFlow = false;
         if (selectedType == 'Stand Alone') {
           _standaloneSelectedInFlow = false;
         }
@@ -520,6 +549,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       if (!moved) return;
 
       _primarySelectedInFlow = true;
+      _isMainSurgicalInFlow = true; // Broad procedure/approach steps are treated as potential surgical starts
 
       if (_service.finalRecommendation != null) return;
     }
@@ -551,9 +581,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     if (!success) {
       final err = (_service.error ?? '').trim();
       if (!_isAiLimitReachedMessage(err)) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${_service.error}')),
-        );
+        // Error state handled by build method
       }
     } else {
       FunnelAnalyticsService.trackSmartSearchStart(widget.initialQuery);
@@ -615,15 +643,68 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               return _buildFinalRecommendation(context, service.finalRecommendation!);
             }
 
+            // PRIORITIZE Rule Violation screens even if step is not null, 
+            // as long as there is an active error message.
+            final hasError = service.error != null && service.error!.isNotEmpty;
+            if (hasError && service.error!.toUpperCase().contains('VIOLATION')) {
+              return _buildRuleViolationState(context, service.error!);
+            }
+
             if (service.currentStep == null) {
               final errorMessage = (service.error ?? 'Unknown error').trim();
               if (_isAiLimitReachedMessage(errorMessage)) {
                 return _buildAiLimitReachedState(context, errorMessage);
               }
-              if (errorMessage.toUpperCase().contains('VIOLATION')) {
-                return _buildRuleViolationState(context, errorMessage);
-              }
               return _buildErrorState(context, errorMessage);
+            }
+
+            final step = service.currentStep!;
+            final isPrimarySelection = !_primarySelectedInFlow && !_isAddonStep(step) && !_isImplantStep(step);
+            
+            if (isPrimarySelection && _autoWarnedStepNumber != step.stepNumber) {
+              final regularOptions = service.currentOptions
+                  .where((o) => !_isSkipOption(o) && !_isManualOption(o))
+                  .toList();
+              final hasAddons = regularOptions.any((o) {
+                final type = _resolvePackageTypeLabel(
+                  name: o.label,
+                  category: o.description,
+                  stratification: o.reasoning ?? '',
+                );
+                return type == 'Add On' || o.id.startsWith('addon_');
+              });
+
+              if (hasAddons) {
+                final allAreAddons = regularOptions.every((o) {
+                  final type = _resolvePackageTypeLabel(
+                    name: o.label,
+                    category: o.description,
+                    stratification: o.reasoning ?? '',
+                  );
+                  return type == 'Add On' || o.id.startsWith('addon_');
+                });
+
+                _autoWarnedStepNumber = step.stepNumber;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (allAreAddons) {
+                    _showRuleViolationDialog(
+                      context,
+                      title: 'Primary Package Required',
+                      message: 'The search results for this term only contain Add-on packages (like Extended LOS). Since add-ons cannot be selected as primary procedures, please start a new search.',
+                      ruleLabel: 'RuleViolation: Add-on cannot be Primary',
+                      goBackHome: true,
+                    );
+                  } else {
+                    _showRuleViolationDialog(
+                      context,
+                      title: 'Add-on Packages Detected',
+                      message: 'Some search results for this term are Add-on packages (which cannot be selected as the primary procedure). Please ensure you select a main procedure package.',
+                      ruleLabel: 'Rule: Add-on cannot be Primary',
+                      goBackHome: false,
+                    );
+                  }
+                });
+              }
             }
 
             return _buildStepFlow(context, service);
@@ -781,14 +862,11 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
-                  onPressed: () {
-                    // CLEAR ERROR but DON'T undo anything - user wants to proceed
-                    service.clearError();
-                  },
-                  icon: const Icon(Icons.check_circle_rounded, size: 20),
-                  label: const Text('Continue Anyway', style: TextStyle(fontWeight: FontWeight.w800)),
+                  onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst), // Send back to home screen
+                  icon: const Icon(Icons.undo_rounded, size: 20),
+                  label: const Text('Change Selection', style: TextStyle(fontWeight: FontWeight.w800)),
                   style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF00C853),
+                    backgroundColor: const Color(0xFF00C853), // Green priority
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 18),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -799,22 +877,18 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () => service.clearError(), // User goes back to change choice
-                  icon: const Icon(Icons.undo_rounded, size: 20),
-                  label: const Text('Change Selection', style: TextStyle(fontWeight: FontWeight.w800)),
+                  onPressed: () {
+                    // CLEAR ERROR but DON'T undo anything - user wants to proceed
+                    service.clearError();
+                  },
+                  icon: const Icon(Icons.check_circle_outlined, size: 20),
+                  label: const Text('Continue Anyway', style: TextStyle(fontWeight: FontWeight.w800)),
                   style: OutlinedButton.styleFrom(
                     padding: const EdgeInsets.symmetric(vertical: 18),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    side: BorderSide(color: isDark ? Colors.white24 : Colors.grey[300]!),
+                    side: BorderSide(color: isDark ? Colors.white24 : Colors.grey[400]!),
+                    foregroundColor: isDark ? Colors.white70 : Colors.grey[700],
                   ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(
-                  'Cancel & Start New Search',
-                  style: TextStyle(color: isDark ? Colors.white54 : Colors.grey[600]),
                 ),
               ),
             ],
@@ -2554,10 +2628,26 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             stratification: selectedOption.reasoning ?? '',
           );
     final isAddOnOption = optionType == 'Add On' || optionId.startsWith('addon_');
+    final isExtendedLos = selectedOption != null && _isExtendedLosPackage({'name': selectedOption.label, 'category': selectedOption.description});
+
+    // ── Pre-Backend Violation Checks ──
     if (isAddOnOption && !_primarySelectedInFlow && !optionId.startsWith('package_')) {
-      // Backend already has this logic in validate_and_recommend, but we catch it early here too
-      // for a better UI experience (showing the specific dialog).
-      await _showPrimaryPackageRequiredDialog(context);
+      await _showRuleViolationDialog(
+        context,
+        title: 'Add-on Selection Pending',
+        message: 'Add-on packages cannot be selected as the primary procedure. Please select a main procedure first.',
+        ruleLabel: 'Rule: Primary Package Required',
+      );
+      return;
+    }
+
+    if (isExtendedLos && _primarySelectedInFlow && !_isMainSurgicalInFlow) {
+      await _showRuleViolationDialog(
+        context,
+        title: 'Surgical Procedure Required',
+        message: 'Rule 5: Extended Length of Stay (LOS) packages can only be combined with surgical procedures. The currently selected primary package is not surgical.',
+        ruleLabel: 'Rule 5 Violation: Surgery Required',
+      );
       return;
     }
 
@@ -2567,7 +2657,12 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           ? _ManualSelectionMode.addon
           : _ManualSelectionMode.main;
       if (manualMode == _ManualSelectionMode.addon && !_primarySelectedInFlow) {
-        await _showPrimaryPackageRequiredDialog(context);
+        await _showRuleViolationDialog(
+          context,
+          title: 'Primary Package Required',
+          message: 'Add-on packages cannot be selected manually as the first item. Please select a main procedure first.',
+          ruleLabel: 'Rule: Primary Package Required',
+        );
         return;
       }
       final selected = await _pickPackageManually(context, mode: manualMode);
@@ -2617,7 +2712,12 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         stratification: selected.packageStratification,
       );
       if (manualType == 'Add On' && !_primarySelectedInFlow && optionId.startsWith('addon_')) {
-        await _showPrimaryPackageRequiredDialog(context);
+        await _showRuleViolationDialog(
+          context,
+          title: 'Primary Package Required',
+          message: 'This manual package is an add-on. You must select a primary package first.',
+          ruleLabel: 'Rule: Primary Package Required',
+        );
         return;
       }
     }
@@ -2642,6 +2742,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       final pickedPrimary = selectedType == 'Regular' || selectedType == 'Stand Alone' || optionId.startsWith('package_');
       if (pickedPrimary) {
         _primarySelectedInFlow = true;
+        // Simple heuristic for surgical vs medical: rate > 0 and not explicitly 'medical' or 'conservative' in text
+        final lbl = selectedOption?.label.toLowerCase() ?? '';
+        final isMedical = lbl.contains('medical management') || lbl.contains('conservative management');
+        _isMainSurgicalInFlow = !isMedical && (selectedOption?.rate ?? 0) > 0;
       }
 
       // ALWAYS open the stratification selector if we manually added a package.
@@ -2673,9 +2777,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       if (isRuleViolation) {
         // Full-screen state handled by build method already.
       } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${service.error}')),
-        );
+        // Other errors also handled by build method error state
       }
     }
   }
@@ -3184,13 +3286,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     }
 
     if (!mounted) return;
-    final message = addedCount == packagesToSave.length
-        ? '$addedCount package(s) saved to Package List'
-        : '$addedCount/${packagesToSave.length} package(s) saved. ${failedReasons.join(' | ')}';
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
-
+    // Feedback provided by navigation to Cart screen and UI state
+    
     // Count final "Use This Selection" as one smart-search usage event.
     await AiUsageTrackerService.recordSmartSearch(
       promptTokens: 1,

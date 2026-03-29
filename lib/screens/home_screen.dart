@@ -226,12 +226,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       // 1. Check if term exists in database at all
       if (!await ss.isTermInDatabase(query)) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Term not found in clinical database. Please check your spelling.'),
-            backgroundColor: Colors.red,
-          ),
-        );
+        // Error state handled by search results list showing 'No packages found'
         return;
       }
 

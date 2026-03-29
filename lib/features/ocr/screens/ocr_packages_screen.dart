@@ -80,15 +80,7 @@ class OcrPackagesScreen extends StatelessWidget {
     }
 
     if (context.mounted) {
-      final message = addedCount == _allPackages.length
-          ? 'All packages added to your list'
-          : '$addedCount/${_allPackages.length} package(s) added. ${failedReasons.join(' | ')}';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message),
-          backgroundColor: addedCount == _allPackages.length ? Colors.green : Colors.orange,
-        ),
-      );
+      // Feedback provided by navigation to Cart screen
       Navigator.of(context).popUntil((route) => route.isFirst);
       Navigator.push(context, MaterialPageRoute(builder: (_) => const CartScreen()));
     }

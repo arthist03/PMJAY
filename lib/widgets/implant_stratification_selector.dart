@@ -291,6 +291,7 @@ class _ImplantStratificationSelectorState
     Color accentColor, {
     required bool isImplant,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return options.map((option) {
       final isSelected = selectedCodes.contains(option.packageCode);
 
@@ -409,7 +410,9 @@ class _ImplantStratificationSelectorState
                                 Text(
                                   option.implantType!,
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: isSelected ? accentColor.withOpacity(0.8) : Colors.grey[700],
+                                    color: isSelected 
+                                        ? (isDark ? Colors.white.withOpacity(0.9) : Colors.black.withOpacity(0.7))
+                                        : (isDark ? Colors.white.withOpacity(0.7) : Colors.grey[700]),
                                     fontStyle: FontStyle.italic,
                                     height: 1.3,
                                   ),
