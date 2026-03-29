@@ -85,6 +85,34 @@ def _append_unique_term(target: List[str], value: str) -> None:
 # ═══════════════════════════════════════════════════════════════════════════════
 # DATA STRUCTURES FOR MULTI-STEP FLOW
 # ═══════════════════════════════════════════════════════════════════════════════
+def _get_pkg_field(pkg: Dict[str, Any], fields: List[str], default: Any = "") -> Any:
+    """Consolidated helper to get fields across different JSON formats."""
+    for f in fields:
+        if f in pkg:
+            return pkg[f]
+    return default
+
+
+def _get_pkg_name(pkg: Dict[str, Any]) -> str:
+    return str(_get_pkg_field(pkg, ["PACKAGE NAME", "Package Name"], ""))
+
+
+def _get_pkg_rate(pkg: Dict[str, Any]) -> float:
+    try:
+        val = _get_pkg_field(pkg, ["RATE", "Rate"], 0)
+        return float(str(val).replace(",", "").strip()) if val else 0.0
+    except Exception:
+        return 0.0
+
+
+def _get_pkg_spec(pkg: Dict[str, Any]) -> str:
+    return str(_get_pkg_field(pkg, ["SPECIALITY", "Speciality", "SPECIALITY NAME"], ""))
+
+
+def _get_pkg_cat(pkg: Dict[str, Any]) -> str:
+    return str(_get_pkg_field(pkg, ["PACKAGE CATEGORY", "PACKAGE TYPE", "Procedure Type"], ""))
+
+
 class SearchStep:
     """Represents a single step in the interactive search."""
     def __init__(
@@ -349,9 +377,9 @@ def generate_package_options(
         matching_packages[:350],
         key=lambda p: relevance_score((
             str(p.get("PACKAGE CODE", "")),
-            str(p.get("PACKAGE NAME", "")),
-            str(p.get("SPECIALITY", "")),
-            str(p.get("PACKAGE CATEGORY", ""))
+            _get_pkg_name(p),
+            _get_pkg_spec(p),
+            _get_pkg_cat(p)
         )),
         reverse=True
     )
@@ -361,17 +389,17 @@ def generate_package_options(
         if not code or code in seen_codes:
             continue
 
-        name = str(pkg.get("PACKAGE NAME", ""))[:100]
-        rate = pkg.get("RATE", 0)
-        category = str(pkg.get("PACKAGE CATEGORY", "Standard"))
-        implant = str(pkg.get("IMPLANT PACKAGE", "NO IMPLANT"))
+        name = _get_pkg_name(pkg)[:100]
+        rate = _get_pkg_rate(pkg)
+        category = _get_pkg_cat(pkg) or "Standard"
+        implant = str(_get_pkg_field(pkg, ["IMPLANT PACKAGE", "IMPLANT"], "NO IMPLANT"))
 
-        is_addon = _ADDON_RE.search(name) or _ADDON_RE.search(category)
+        is_addon = _is_addon_package(pkg)
         if exclude_types and is_addon and "ADDON_EXCLUDE" in exclude_types:
             continue
 
         _, pkg_score = relevance_score((
-            code, name, str(pkg.get("SPECIALITY", "")), category
+            code, name, _get_pkg_spec(pkg), category
         ))
         if pkg_score <= 0:
             continue
@@ -383,14 +411,14 @@ def generate_package_options(
             "code": code,
             "label": f"[{code}] {name}",
             "description": name,
-            "specialty": pkg.get("SPECIALITY", ""),
+            "specialty": _get_pkg_spec(pkg),
             "category": category,
             "rate": rate,
             "rank": rank,
             "reasoning": f"Top-ranked match #{rank} for selected approach",
             "implant_available": "IMPLANT" in implant.upper() and "NO IMPLANT" not in implant.upper(),
             "implant_type": implant if "IMPLANT" in implant.upper() else None,
-            "is_standalone": bool(_STANDALONE_RE.search(name)),
+            "is_standalone": _is_standalone_pkg(pkg),
         })
         if len(options) >= 15:
             break
@@ -425,25 +453,25 @@ def generate_implant_options(main_package: Dict[str, Any], packages: List[Dict[s
     Shows user different implant types available.
     """
     options = []
-    implant_field = str(main_package.get("IMPLANT PACKAGE", main_package.get("IMPLANT", "NO IMPLANT")) or "NO IMPLANT").upper().strip()
+    implant_field = str(_get_pkg_field(main_package, ["IMPLANT PACKAGE", "IMPLANT"], "NO IMPLANT") or "NO IMPLANT").upper().strip()
     if "NO IMPLANT" in implant_field or implant_field in {"NO", "N", "FALSE", "0"}:
         return []
 
-    main_name_n = _normalize(str(main_package.get("PACKAGE NAME", "")))
-    main_spec_n = _normalize(str(main_package.get("SPECIALITY", "")))
+    main_name_n = _normalize(_get_pkg_name(main_package))
+    main_spec_n = _normalize(_get_pkg_spec(main_package))
 
     ranked = []
     for pkg in packages:
-        cat = str(pkg.get("PACKAGE CATEGORY", pkg.get("PACKAGE TYPE", ""))).upper()
-        name = str(pkg.get("PACKAGE NAME", "")).upper()
+        cat = _get_pkg_cat(pkg).upper()
+        name = _get_pkg_name(pkg).upper()
         if not ("IMPLANT" in cat or cat == "IMP" or any(k in name for k in ("IMPLANT", "STENT", "VALVE", "PACEMAKER", "PROSTHESIS"))):
             continue
 
         implant_code = str(pkg.get("PACKAGE CODE", "")).strip()
         if not implant_code:
             continue
-        rate = pkg.get("RATE", 0)
-        spec_n = _normalize(str(pkg.get("SPECIALITY", "")))
+        rate = _get_pkg_rate(pkg)
+        spec_n = _normalize(_get_pkg_spec(pkg))
         score = 8 if main_spec_n and spec_n == main_spec_n else 0
         name_n = _normalize(str(pkg.get("PACKAGE NAME", "")))
         if any(tok in name_n for tok in _get_token_set(main_name_n) if len(tok) > 3):
@@ -493,12 +521,12 @@ def generate_implant_options(main_package: Dict[str, Any], packages: List[Dict[s
 def generate_stratification_options(main_package: Dict[str, Any], packages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Generate stratification package options associated with a selected main package."""
     options: List[Dict[str, Any]] = []
-    main_strat = str(main_package.get("PACKAGE STRATIFICATION", main_package.get("STRATIFICATION PACKAGE", "")) or "").strip()
+    main_strat = str(_get_pkg_field(main_package, ["PACKAGE STRATIFICATION", "STRATIFICATION PACKAGE", "Procedure Type"], "") or "").strip()
     if not main_strat or main_strat.upper() in {"NO STRATIFICATION", "REGULAR", "REGULAR PKG", "NA", "N/A", "NONE", "NULL"}:
         return []
 
     main_code = str(main_package.get("PACKAGE CODE", "")).strip()
-    main_spec_n = _normalize(str(main_package.get("SPECIALITY", "")))
+    main_spec_n = _normalize(_get_pkg_spec(main_package))
     strat_tokens = _get_token_set(main_strat)
 
     seen = set()
@@ -506,17 +534,17 @@ def generate_stratification_options(main_package: Dict[str, Any], packages: List
         code = str(pkg.get("PACKAGE CODE", "")).strip()
         if not code or code == main_code or code in seen:
             continue
-        candidate_strat = str(pkg.get("PACKAGE STRATIFICATION", pkg.get("STRATIFICATION PACKAGE", "")) or "").strip()
+        candidate_strat = str(_get_pkg_field(pkg, ["PACKAGE STRATIFICATION", "STRATIFICATION PACKAGE", "Procedure Type"], "") or "").strip()
         if not candidate_strat or candidate_strat.upper() in {"NO STRATIFICATION", "REGULAR", "REGULAR PKG", "NA", "N/A", "NONE", "NULL"}:
             continue
-        if main_spec_n and _normalize(str(pkg.get("SPECIALITY", ""))) != main_spec_n:
+        if main_spec_n and _normalize(_get_pkg_spec(pkg)) != main_spec_n:
             continue
         if not (strat_tokens & _get_token_set(candidate_strat)):
             continue
 
         seen.add(code)
-        pkg_name = str(pkg.get("PACKAGE NAME", ""))
-        pkg_rate = pkg.get("RATE", 0)
+        pkg_name = _get_pkg_name(pkg)
+        pkg_rate = _get_pkg_rate(pkg)
         options.append({
             "id": f"strat_{code}",
             "code": code,
@@ -557,8 +585,14 @@ def generate_stratification_options(main_package: Dict[str, Any], packages: List
 
 def _is_addon_package(pkg: Dict) -> bool:
     """Return True if package appears to be an add-on package."""
-    text = str(pkg.get("PACKAGE NAME", "")) + " " + str(pkg.get("PACKAGE CATEGORY", ""))
+    text = f"{_get_pkg_name(pkg)} {_get_pkg_cat(pkg)}".upper()
     return bool(_ADDON_RE.search(text))
+
+
+def _is_standalone_pkg(pkg: Dict) -> bool:
+    """Return True if package is stand-alone."""
+    text = f"{_get_pkg_name(pkg)} {_get_pkg_cat(pkg)}".upper()
+    return bool(_STANDALONE_RE.search(text))
 
 
 def generate_addon_options(
@@ -585,17 +619,17 @@ def generate_addon_options(
         code = pkg.get("PACKAGE CODE", "")
         if not code or code in seen_codes:
             continue
-        pkg_name_n = _normalize(str(pkg.get("PACKAGE NAME", "")))
-        pkg_cat_n = _normalize(str(pkg.get("PACKAGE CATEGORY", "")))
+        pkg_name_n = _normalize(_get_pkg_name(pkg))
+        pkg_cat_n = _normalize(_get_pkg_cat(pkg))
         
         if any(kw in pkg_name_n or kw in pkg_cat_n for kw in addon_keywords) and _is_addon_package(pkg):
             options.append({
                 "id": f"addon_{code}",
                 "code": code,
-                "label": str(pkg.get("PACKAGE NAME", ""))[:80],
-                "description": str(pkg.get("PACKAGE NAME", "")),
-                "specialty": str(pkg.get("SPECIALITY", "")),
-                "rate": pkg.get("RATE", 0),
+                "label": _get_pkg_name(pkg)[:80],
+                "description": _get_pkg_name(pkg),
+                "specialty": _get_pkg_spec(pkg),
+                "rate": _get_pkg_rate(pkg),
                 "rank": len(options) + 1,
                 "reason": f"Add On (If any): {addon_query}",
             })
@@ -679,8 +713,8 @@ def validate_and_recommend(
     if not main_package:
         return True, violations
 
-    main_name = str(main_package.get("PACKAGE NAME", "")).upper()
-    main_cat = str(main_package.get("PACKAGE CATEGORY", "")).upper()
+    main_name = _get_pkg_name(main_package).upper()
+    main_cat = _get_pkg_cat(main_package).upper()
 
     is_main_surgical = bool(_SURGICAL_KEYWORDS_RE.search(main_name) or _SURGICAL_KEYWORDS_RE.search(main_cat))
     is_main_medical = bool(_MEDICAL_KEYWORDS_RE.search(main_name) or _MEDICAL_KEYWORDS_RE.search(main_cat))
@@ -688,8 +722,8 @@ def validate_and_recommend(
     is_main_extended = bool(_EXTENDED_LOS_RE.search(main_name) or _EXTENDED_LOS_RE.search(main_cat))
 
     for addon in addon_packages:
-        addon_name = str(addon.get("PACKAGE NAME", "")).upper()
-        addon_cat = str(addon.get("PACKAGE CATEGORY", "")).upper()
+        addon_name = _get_pkg_name(addon).upper()
+        addon_cat = _get_pkg_cat(addon).upper()
         addon_code = addon.get("PACKAGE CODE", "")
         is_addon_surgical = bool(_SURGICAL_KEYWORDS_RE.search(addon_name) or _SURGICAL_KEYWORDS_RE.search(addon_cat))
         is_addon_medical = bool(_MEDICAL_KEYWORDS_RE.search(addon_name) or _MEDICAL_KEYWORDS_RE.search(addon_cat))
@@ -757,7 +791,7 @@ def build_search_flow(
         if not term_packages and i > 0:
             term_tokens = _get_token_set(term)
             term_packages = [pkg for pkg in all_pkgs[:200]
-                             if term_tokens & _get_token_set(str(pkg.get("PACKAGE NAME", "")) + " " + str(pkg.get("SPECIALITY", "")))]
+                             if term_tokens & _get_token_set(_get_pkg_name(pkg) + " " + _get_pkg_spec(pkg))]
 
         if term_packages:
             tl = term.strip().lower()
@@ -791,7 +825,7 @@ def build_search_flow(
     # Extract base specialties from matched packages for fallback matching
     base_specialties = set()
     for pkg in matching_packages[:10]:
-        spec = pkg.get("SPECIALITY", "").strip()
+        spec = _get_pkg_spec(pkg).strip()
         if spec:
             base_specialties.add(spec)
 
@@ -890,10 +924,6 @@ def process_step_selection(
         text = f"{option.get('label', '')} {option.get('description', '')}".upper()
         return bool(_STANDALONE_RE.search(text))
 
-    def _is_standalone_pkg(pkg: Dict) -> bool:
-        name = str(pkg.get("PACKAGE NAME", "")).upper()
-        return bool(_STANDALONE_RE.search(name))
-
     # Block standalone conflicts
     standalone_already_selected = any(
         _is_standalone_option(sel) for sel in flow.selections.values() if isinstance(sel, dict)
@@ -965,7 +995,7 @@ def process_step_selection(
 
         if sel_pkg:
             insert_idx = flow.current_step + 1
-            intent_term = current_step.context.get("intent_term", str(sel_pkg.get("PACKAGE NAME", ""))[:30])
+            intent_term = current_step.context.get("intent_term", _get_pkg_name(sel_pkg)[:30])
             # Stratification
             strat_options = generate_stratification_options(sel_pkg, all_packages)
             if strat_options:

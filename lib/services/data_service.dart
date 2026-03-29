@@ -60,6 +60,7 @@ class DataService extends ChangeNotifier {
   bool _sortAscending = true;
   int _currentPage = 1;
   int _pageSize = 25;
+  bool _fuzzySearchEnabled = true;
   bool _isLoading = false;
   
   // Changed from singular _uploadedData list to list of files
@@ -72,9 +73,10 @@ class DataService extends ChangeNotifier {
   List<MedicalPackage> get allData => _allData;
   List<MedicalPackage> get filteredData => _filteredData;
   String get currentDataset => _currentDataset;
+  int get pageSize => _pageSize;
+  bool get fuzzySearchEnabled => _fuzzySearchEnabled;
   bool get isLoading => _isLoading;
   int get currentPage => _currentPage;
-  int get pageSize => _pageSize;
   String? get sortColumn => _sortColumn;
   bool get sortAscending => _sortAscending;
   Map<String, Set<String>> get activeFilters => _activeFilters;
@@ -150,7 +152,19 @@ class DataService extends ChangeNotifier {
   Future<void> _loadFavorites() async {
     final prefs = await SharedPreferences.getInstance();
     _favoriteIds = prefs.getStringList('favorites') ?? [];
+    _pageSize = prefs.getInt('pageSize') ?? 25;
+    _fuzzySearchEnabled = prefs.getBool('fuzzySearchEnabled') ?? true;
     notifyListeners();
+  }
+
+  Future<void> _savePageSize(int size) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('pageSize', size);
+  }
+
+  Future<void> _saveFuzzySearch(bool enabled) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('fuzzySearchEnabled', enabled);
   }
 
   Future<void> _saveFavorites() async {
@@ -256,6 +270,14 @@ class DataService extends ChangeNotifier {
     _pageSize = size;
     _currentPage = 1;
     _totalPages = (_totalRows / _pageSize).ceil();
+    _savePageSize(size);
+    notifyListeners();
+  }
+
+  void toggleFuzzySearch(bool enabled) {
+    _fuzzySearchEnabled = enabled;
+    _saveFuzzySearch(enabled);
+    _processData();
     notifyListeners();
   }
 

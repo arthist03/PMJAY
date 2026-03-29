@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
@@ -12,6 +13,7 @@ import '../services/update_service.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../providers/theme_provider.dart';
 import '../services/ai_usage_tracker_service.dart';
+import '../services/smart_search_service.dart';
 import '../services/funnel_analytics_service.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -24,6 +26,34 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   int _usageRangeDays = 1;
   bool _tracked = false;
+  Timer? _countdownTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Start a timer to refresh the UI every second if we're near or over the limit
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
+  }
+
+  String _getTimeUntilMidnight() {
+    final now = DateTime.now();
+    final midnight = DateTime(now.year, now.month, now.day + 1);
+    final diff = midnight.difference(now);
+    
+    final h = diff.inHours;
+    final m = diff.inMinutes % 60;
+    final s = diff.inSeconds % 60;
+    
+    return "${h.toString().padLeft(2, '0')}h ${m.toString().padLeft(2, '0')}m ${s.toString().padLeft(2, '0')}s";
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -86,6 +116,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               const Divider(height: 32),
+              
+              // 3. Search & Performance
+              _buildSectionHeader('Search & Performance', theme),
+              _buildSearchSettings(context, theme, isDark),
+              const Divider(height: 32),
 
               // 4. Preferences & Account
               _buildSectionHeader('Preferences', theme),
@@ -126,6 +161,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                    Navigator.push(context, SlideUpRoute(page: const EditProfileScreen()));
                 },
               ),
+              const Divider(height: 32),
+
+              // 4b. Search & Performance
+              _buildSectionHeader('Search & Performance', theme),
+              _buildSearchSettings(context, theme, isDark),
               const Divider(height: 32),
 
               // 5. About
@@ -208,9 +248,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 theme: theme,
                 onTap: () => _showSecurityDialog(context),
               ),
-              const SizedBox(height: 32),
-
               // 6. Sign Out
+              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
                 child: TextButton(
@@ -228,6 +267,72 @@ class _SettingsScreenState extends State<SettingsScreen> {
           );
         },
       ),
+    );
+  }
+
+  Widget _buildSearchSettings(BuildContext context, ThemeData theme, bool isDark) {
+    return Consumer2<DataService, SmartSearchService>(
+      builder: (context, ds, ss, _) {
+        return Column(
+          children: [
+            _buildListTile(
+              context,
+              icon: Icons.format_list_numbered,
+              title: 'Results Per Page',
+              subtitle: 'Currently showing ${ds.pageSize} results',
+              theme: theme,
+              onTap: () {},
+              trailing: DropdownButton<int>(
+                value: ds.pageSize,
+                underline: const SizedBox(),
+                items: [10, 25, 50, 100].map((int val) {
+                  return DropdownMenuItem<int>(
+                    value: val,
+                    child: Text('$val', style: TextStyle(color: theme.textTheme.bodyMedium?.color)),
+                  );
+                }).toList(),
+                onChanged: (val) {
+                  if (val != null) ds.setPageSize(val);
+                },
+              ),
+            ),
+            _buildListTile(
+              context,
+              icon: Icons.auto_awesome_outlined,
+              title: 'Fuzzy Search',
+              subtitle: 'Find results even with typos',
+              theme: theme,
+              onTap: () {},
+              trailing: Switch(
+                value: ds.fuzzySearchEnabled,
+                onChanged: (val) => ds.toggleFuzzySearch(val),
+                activeColor: theme.colorScheme.primary,
+              ),
+            ),
+            _buildListTile(
+              context,
+              icon: Icons.psychology_outlined,
+              title: 'AI Smart Results',
+              subtitle: 'Top candidates for procedures',
+              theme: theme,
+              onTap: () {},
+              trailing: DropdownButton<int>(
+                value: ss.aiResultsLimit,
+                underline: const SizedBox(),
+                items: [3, 5, 8, 10, 15, 20].map((int val) {
+                  return DropdownMenuItem<int>(
+                    value: val,
+                    child: Text('$val', style: TextStyle(color: theme.textTheme.bodyMedium?.color)),
+                  );
+                }).toList(),
+                onChanged: (val) {
+                   if (val != null) ss.setAiResultsLimit(val);
+                },
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -285,7 +390,65 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
-              if (usage.showThresholdWarning) ...[
+              if (usage.todayRequests >= usage.todayLimit) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF7F1D1D).withOpacity(0.3) : const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.red.withOpacity(0.5)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.lock_clock_rounded, color: Colors.red, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'ALL LIMIT UTILIZED',
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w900,
+                                color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Please wait until 12:00 AM IST for reset.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: (isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B)).withOpacity(0.8),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              decoration: BoxDecoration(
+                                color: Colors.red.withOpacity(0.2),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'Time Remaining: ${_getTimeUntilMidnight()}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.red,
+                                  fontFamily: 'monospace',
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ] else if (usage.showThresholdWarning) ...[
                 const SizedBox(height: 10),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -559,7 +722,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return null;
     }
 
-    final baseLimit = 100;
+    final baseLimit = readInt([userData['aiLimit'], userData['baseLimit'], 100]);
     final resetCount = readInt([usage['resetCount'], userData['aiResetCount']]);
 
     final dailyMap = safeMap(usage['daily']);
@@ -601,7 +764,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final now = DateTime.now();
     final todayKey = AiUsageTrackerService.getUsageDayKey(now);
     final todayNode = safeMap(dailyMap[todayKey]);
-    final bonusLimit = 0;
+    final bonusLimit = readInt([todayNode['bonusRequests']]);
     final points = <_UsagePoint>[];
     int todayRequests = 0;
     if (rangeDays == 1) {

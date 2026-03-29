@@ -123,7 +123,10 @@ class AiUsageTrackerService {
         : const <String, dynamic>{};
 
     final role = (data['role'] ?? 'user').toString();
-    final baseLimit = _defaultDailyLimit;
+    
+    // 1. Base Limit from document or fallback to default
+    final baseLimit = _asInt(data['aiLimit']) ?? _asInt(data['baseLimit']) ?? _defaultDailyLimit;
+    
     final resetCount = _asInt(usage['resetCount']) ?? _asInt(data['aiResetCount']) ?? 0;
     final dayKey = getUsageDayKey();
 
@@ -135,8 +138,13 @@ class AiUsageTrackerService {
         : const <String, dynamic>{};
 
     int usedToday = _asInt(todayNode['requests']) ?? 0;
-    final bonusLimit = 0;
-    final limit = baseLimit; // Strict per-user daily limit
+    
+    // 2. Bonus Limit from the daily node (where Admin adds it)
+    final bonusLimit = _asInt(todayNode['bonusRequests']) ?? 0;
+    
+    // 3. Total Limit = Base + Bonus
+    final limit = baseLimit + bonusLimit;
+    
     final remaining = (limit - usedToday).clamp(0, 1 << 30);
 
     return AiLimitStatus(

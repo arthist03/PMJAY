@@ -1155,19 +1155,28 @@ def _format_packages_for_ai(packages: list[dict]) -> str:
     return "\n".join(result)
 
 
-def _identify_package_type(name: str, rate: float, implant_field: str) -> dict[str, bool]:
-    """Identify package type based on package name, rate, and implant field."""
-    name_upper = name.upper()
-    implant_upper = implant_field.upper()
-    is_implant = 'IMPLANT' in implant_upper and 'NO IMPLANT' not in implant_upper
+def _identify_package_type(pkg: dict) -> dict[str, bool]:
+    """Identify package type based on package data."""
+    name = pkg.get("PACKAGE NAME", pkg.get("Package Name", "")).upper()
+    rate_val = pkg.get("RATE", pkg.get("Rate", 0))
+    try:
+        rate = float(str(rate_val).replace(",", "").strip()) if rate_val else 0.0
+    except Exception:
+        rate = 0.0
+    implant_field = str(pkg.get("IMPLANT PACKAGE", pkg.get("IMPLANT", "NO IMPLANT")) or "NO IMPLANT").upper()
+    cat = str(pkg.get("PACKAGE CATEGORY", pkg.get("PACKAGE TYPE", pkg.get("Procedure Type", ""))) or "").upper()
+
+    is_implant = 'IMPLANT' in implant_field and 'NO IMPLANT' not in implant_field
+    is_standalone = 'STAND-ALONE' in name or 'STAND ALONE' in name or 'STAND ALONE' in cat or 'STAND-ALONE' in cat
+    is_addon = '[ADD-ON' in name or '[ADD ON' in name or 'ADDON' in name or 'ADD-ON' in cat or 'ADD ON' in cat or 'ADDON' in cat
 
     return {
-        'is_surgical': rate > 0 and '[REGULAR PROCEDURE]' in name_upper,
-        'is_medical_management': rate == 0 and '[ADD' not in name_upper,
-        'is_standalone': 'STAND-ALONE' in name_upper or 'STAND ALONE' in name_upper,
-        'is_addon': '[ADD-ON' in name_upper or '[ADD ON' in name_upper or 'ADDON' in name_upper,
-        'is_implant': is_implant,
-        'is_extended_los': 'EXTENDED LOS' in name_upper,
+        'is_surgical': rate > 0 and ('[REGULAR PROCEDURE]' in name or 'REGULAR PKG' in cat),
+        'is_medical_management': rate == 0 and not is_addon,
+        'is_standalone': is_standalone,
+        'is_addon': is_addon,
+        'is_implant': is_implant or cat == 'IMP',
+        'is_extended_los': 'EXTENDED LOS' in name,
     }
 
 
@@ -1423,7 +1432,7 @@ def _prioritize_exact_main_term_first(packages: list[dict], main_term: str) -> l
     padded_exact_phrase = f" {normalized_term} "
 
     def _rank(pkg: dict) -> int:
-        full_name = str(pkg.get("PACKAGE NAME", ""))
+        full_name = str(pkg.get("PACKAGE NAME", pkg.get("Package Name", "")))
         primary_name = _normalize_search_text(full_name.split("|")[0] if "|" in full_name else full_name)
         full_name_norm = _normalize_search_text(full_name)
         
@@ -1899,10 +1908,8 @@ Return ONLY packages that will likely be APPROVED for this specific case."""
                     continue
 
                 pkg_name = pkg.get("PACKAGE NAME", pkg.get("Package Name", ""))
-                pkg_rate = float(pkg.get("RATE", pkg.get("Rate", 0)))
-                pkg_implant = pkg.get("IMPLANT PACKAGE", "")
-                addon_type = _identify_package_type(
-                    pkg_name, pkg_rate, pkg_implant)
+                pkg_rate = pkg.get("RATE", pkg.get("Rate", 0))
+                addon_type = _identify_package_type(pkg)
 
                 validation_error = None
                 if main_pkg_type:
@@ -2413,14 +2420,18 @@ async def _build_final_recommendation(flow: Any, packages: List[Dict]) -> Dict:
     package_by_code = {pkg.get("PACKAGE CODE", ""): pkg for pkg in packages}
 
     def _make_entry(pkg: Dict, max_name: int = 100) -> Dict:
+        name = pkg.get("PACKAGE NAME", pkg.get("Package Name", ""))
+        rate = pkg.get("RATE", pkg.get("Rate", 0))
+        spec = pkg.get("SPECIALITY", pkg.get("Speciality", pkg.get("SPECIALITY NAME", "")))
+        cat = pkg.get("PACKAGE CATEGORY", pkg.get("PACKAGE TYPE", pkg.get("Procedure Type", "")))
         return {
             "code": pkg.get("PACKAGE CODE", ""),
-            "name": pkg.get("PACKAGE NAME", "")[:max_name],
-            "rate": pkg.get("RATE", 0),
-            "specialty": pkg.get("SPECIALITY", ""),
-            "package_category": pkg.get("PACKAGE CATEGORY", ""),
-            "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", ""),
-            "claim_document": pkg.get("CLAIM DOCUMENT", ""),
+            "name": name[:max_name],
+            "rate": rate,
+            "specialty": spec,
+            "package_category": cat,
+            "pre_auth_document": pkg.get("PRE AUTH DOCUMENT", pkg.get("Mandatory Documents", "")),
+            "claim_document": pkg.get("CLAIM DOCUMENT", pkg.get("Mandatory Documents - Claim Processing", "")),
         }
 
     def _safe_rate(entry: Dict) -> float:

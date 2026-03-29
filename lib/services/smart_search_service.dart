@@ -7,6 +7,7 @@ import '../models/smart_search_result.dart';
 import '../config/app_config.dart';
 import 'ai_usage_tracker_service.dart';
 import '../utils/dev_http_client.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Represents a parsed implant or stratification reference from the package data
 class ParsedPackageReference {
@@ -59,6 +60,7 @@ class SmartSearchService extends ChangeNotifier {
   String _error = '';
   String _baseUrl;
   late final http.Client _httpClient;
+  int _aiResultsLimit = 5; // Default to top 5 results
   
   // Vocabulary for spell correction
   final Set<String> _vocabulary = {};
@@ -86,6 +88,20 @@ class SmartSearchService extends ChangeNotifier {
   bool get isLoaded => _isLoaded;
   String get procedure => _procedure;
   String get disease => _disease;
+  int get aiResultsLimit => _aiResultsLimit;
+
+  Future<void> loadSettings() async {
+    final prefs = await SharedPreferences.getInstance();
+    _aiResultsLimit = prefs.getInt('aiResultsLimit') ?? 5;
+    notifyListeners();
+  }
+
+  Future<void> setAiResultsLimit(int limit) async {
+    _aiResultsLimit = limit;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('aiResultsLimit', limit);
+    notifyListeners();
+  }
 
   void setBaseUrl(String url) {
     _baseUrl = url;
@@ -308,13 +324,13 @@ class SmartSearchService extends ChangeNotifier {
         return null;
       }
 
-      final requestPayload = {
+        final requestPayload = {
         'query': query,
         'mode': _getModeString(),
         'procedure': _procedure,
         'disease': _disease,
         'symptoms': _symptoms,
-        'limit': 100,
+        'limit': _aiResultsLimit,
       };
 
       final response = await _httpClient.post(

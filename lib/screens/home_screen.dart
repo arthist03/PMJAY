@@ -581,16 +581,103 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       stream: AiUsageTrackerService.watchLimitStatus(),
       builder: (context, snapshot) {
         final live = snapshot.data;
-        final usedToday = live?.usedToday ?? 0;
-        final dailyLimit = live?.limit ?? 100;
-        final remaining = (dailyLimit - usedToday).clamp(0, 1 << 30);
+        if (live == null) return const SizedBox.shrink();
 
-        if (remaining > 15 || usedToday >= dailyLimit) {
+        final usedToday = live.usedToday;
+        final dailyLimit = live.limit;
+        final remaining = live.remaining;
+        final isLimitReached = usedToday >= dailyLimit;
+
+        // Condition to show: either we are reached or we are nearing (<=15)
+        if (!isLimitReached && remaining > 15) {
           return const SizedBox.shrink();
         }
 
         final progress = dailyLimit <= 0 ? 0.0 : (usedToday / dailyLimit).clamp(0.0, 1.0);
+        
+        // --- Red Alert UI (Reached) ---
+        if (isLimitReached) {
+          final now = DateTime.now();
+          final midnight = DateTime(now.year, now.month, now.day + 1);
+          final diff = midnight.difference(now);
+          final h = diff.inHours.toString().padLeft(2, '0');
+          final m = (diff.inMinutes % 60).toString().padLeft(2, '0');
+          final s = (diff.inSeconds % 60).toString().padLeft(2, '0');
+          final timeStr = "${h}h ${m}m ${s}s";
 
+          return Container(
+            margin: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [const Color(0xFF5F1414), const Color(0xFF450A0A)]
+                    : [const Color(0xFFFEF2F2), const Color(0xFFFEE2E2)],
+              ),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.red.withOpacity(0.55)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.red.withOpacity(isDark ? 0.16 : 0.08),
+                  blurRadius: 14,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: Colors.red.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: const Icon(Icons.lock_clock_rounded, color: Colors.red, size: 20),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'ALL AI LIMIT UTILIZED',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Resetting in $timeStr',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? const Color(0xFFFCA5A5).withOpacity(0.8) : const Color(0xFFB91C1C),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
+                  style: TextButton.styleFrom(
+                    backgroundColor: Colors.red.withOpacity(0.15),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    minimumSize: const Size(0, 32),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                  ),
+                  child: const Text('INFO', style: TextStyle(color: Colors.red, fontSize: 11, fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+          );
+        }
+
+        // --- Orange Warning UI (Nearing) ---
         return Container(
           margin: const EdgeInsets.fromLTRB(20, 6, 20, 0),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -715,49 +802,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     );
   }
 
-  Map<String, int> _readAiLimitStatus(Map<String, dynamic> userData) {
-    final usage = (userData['aiUsage'] is Map<String, dynamic>)
-        ? userData['aiUsage'] as Map<String, dynamic>
-        : <String, dynamic>{};
+  // Removed _readAiLimitStatus which was outdated and buggy.
+  // Using AiUsageTrackerService.watchLimitStatus() via StreamBuilder instead.
 
-    final baseLimit = 100;
-
-    final dayKey = AiUsageTrackerService.getUsageDayKey();
-    final daily = (usage['daily'] is Map<String, dynamic>) ? usage['daily'] as Map<String, dynamic> : <String, dynamic>{};
-    final today = (daily[dayKey] is Map<String, dynamic>) ? daily[dayKey] as Map<String, dynamic> : <String, dynamic>{};
-    final bonus = int.tryParse((today['bonusRequests'] ?? 0).toString()) ?? 0;
-    int usedToday = int.tryParse((today['requests'] ?? 0).toString()) ?? 0;
-
-    // Backward-compatible fallback for accounts with total counters but missing daily bucket.
-    if (usedToday == 0) {
-      final totalRequests = int.tryParse((
-        usage['totalRequests'] ??
-        userData['aiRequestCount'] ??
-        userData['smartSearchCount'] ??
-        userData['aiSmartSearchCount'] ??
-        userData['aiOcrCount'] ??
-        0
-          ).toString()) ?? 0;
-      final rawLastUsed = usage['lastUsedAt'] ?? userData['aiLastUsedAt'];
-      DateTime? lastUsedAt;
-      if (rawLastUsed is Timestamp) {
-        lastUsedAt = rawLastUsed.toDate();
-      } else if (rawLastUsed is DateTime) {
-        lastUsedAt = rawLastUsed;
-      } else {
-        lastUsedAt = DateTime.tryParse((rawLastUsed ?? '').toString());
-      }
-
-      if (totalRequests > 0 && lastUsedAt != null && AiUsageTrackerService.getUsageDayKey(lastUsedAt) == dayKey) {
-        usedToday = totalRequests;
-      }
-    }
-
-    return {
-      'usedToday': usedToday,
-      'limit': baseLimit + bonus,
-    };
-  }
 
   Widget _buildModernAppBar(BuildContext context, ThemeData theme, bool isDark) {
     return SliverAppBar(
