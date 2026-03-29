@@ -38,10 +38,9 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
 
-              
+
               FadeInDown(
                 delay: const Duration(milliseconds: 200),
                 duration: const Duration(milliseconds: 600),
@@ -56,31 +55,33 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
               ),
               const SizedBox(height: 32),
 
-              FadeInUp(
-                duration: const Duration(milliseconds: 800),
-                child: Card(
-                  elevation: 0,
-                  color: const Color(0xFFF0F7FF), // Blue tint
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: const Color(0xFF0080FF).withOpacity(0.1)),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(20.0),
-                    child: const Text(
-                      "All searched data remains strictly confidential within your system and is not shared externally. All information is securely stored within the institute. The app is developed exclusively to streamline clinical workflows. No data leaves the institution’s servers. In particular, we do not collect, store, or share any type of patient data. \n\n Suggestions in the app are AI-generated, so please verify them yourself with proper guidelines.",
-                      style: TextStyle(
-                        fontSize: 15,
-                        height: 1.5,
-                        color: Color(0xFF334155),
+              Expanded(
+                child: FadeInUp(
+                  duration: const Duration(milliseconds: 800),
+                  child: Card(
+                    elevation: 0,
+                    color: const Color(0xFFF0F7FF), // Blue tint
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(color: const Color(0xFF0080FF).withOpacity(0.1)),
+                    ),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(20.0),
+                      child: const Text(
+                        "All searched data remains strictly confidential within your system and is not shared externally. All information is securely stored within the institute. The app is developed exclusively to streamline clinical workflows. No data leaves the institution's servers. In particular, we do not collect, store, or share any type of patient data. \n\n Suggestions in the app are AI-generated, so please verify them yourself with proper guidelines.",
+                        style: TextStyle(
+                          fontSize: 15,
+                          height: 1.5,
+                          color: Color(0xFF334155),
+                        ),
+                        textAlign: TextAlign.justify,
                       ),
-                      textAlign: TextAlign.justify,
                     ),
                   ),
                 ),
               ),
-              
-              const Spacer(),
+
+              const SizedBox(height: 16),
 
               FadeInUp(
                 delay: const Duration(milliseconds: 400),
