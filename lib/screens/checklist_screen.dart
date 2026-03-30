@@ -77,7 +77,7 @@ class ChecklistScreen extends StatelessWidget {
   List<String> _getDocLines(String rawDoc) {
     return rawDoc
         .split('\n')
-        .map((l) => l.replaceFirst(RegExp(r'^[â€¢\-\*]\s*'), '').trim())
+        .map((l) => l.replaceFirst(RegExp(r'^[•\-\*]\s*'), '').trim())
         .where((l) => l.isNotEmpty)
         .toList();
   }
@@ -236,7 +236,7 @@ class ChecklistScreen extends StatelessWidget {
                                ),
                                const SizedBox(height: 2),
                                Text(
-                                 '${allPackages.length} selected â€¢ Comprehensive Checklist',
+                                 '${allPackages.length} selected • Comprehensive Checklist',
                                  style: TextStyle(fontSize: 12, color: theme.hintColor),
                                ),
                              ],

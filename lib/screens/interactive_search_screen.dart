@@ -627,10 +627,70 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     return ChangeNotifierProvider.value(
       value: _service,
       child: PopScope(
-        onPopInvoked: (_) => _service.reset(),
+        canPop: (!_initialized || 
+                (_service.currentStep == null && _service.error == null) || 
+                (_service.currentStep != null && _service.currentStep!.stepNumber <= 1 && _service.finalRecommendation == null && _service.error == null)),
+        onPopInvokedWithResult: (didPop, result) async {
+          if (didPop) return;
+          
+          // If we have an error, back should just clear it
+          if (_service.error != null) {
+            _service.clearError();
+            return;
+          }
+
+          // If we have a final recommendation, back should reset and exit
+          if (_service.finalRecommendation != null) {
+            _service.reset();
+            Navigator.of(context).pop();
+            return;
+          }
+
+          // Otherwise, try to undo the last step
+          if (_service.currentStep != null && _service.currentStep!.stepNumber > 1) {
+            final success = await _service.undoLastSelection();
+            if (success) {
+              final step = _service.currentStep;
+              if (step != null && _isMainProcedureStep(step)) {
+                _primarySelectedInFlow = false;
+                _isMainSurgicalInFlow = false;
+                _standaloneSelectedInFlow = false;
+              }
+            }
+          }
+        },
         child: Scaffold(
         appBar: AppBar(
           title: const Text('Smart Package Selection'),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () async {
+              if (_service.error != null) {
+                _service.clearError();
+                return;
+              }
+
+              final canPop = !_initialized || 
+                      (_service.currentStep == null && _service.finalRecommendation == null) || 
+                      (_service.currentStep != null && _service.currentStep!.stepNumber <= 1 && _service.finalRecommendation == null);
+              
+              if (canPop) {
+                _service.reset();
+                Navigator.of(context).pop();
+              } else {
+                if (_service.finalRecommendation != null) {
+                  _service.reset();
+                  Navigator.of(context).pop();
+                } else if (_service.currentStep != null && _service.currentStep!.stepNumber > 1) {
+                  await _service.undoLastSelection();
+                  if (_service.currentStep != null && _isMainProcedureStep(_service.currentStep!)) {
+                    _primarySelectedInFlow = false;
+                    _isMainSurgicalInFlow = false;
+                  }
+                }
+              }
+            },
+          ),
           elevation: 0,
         ),
         body: Consumer<InteractiveSearchService>(
@@ -1137,27 +1197,71 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     final optionCode = (option.code ?? '').trim().isNotEmpty
         ? (option.code ?? '').trim()
         : _codeFromOptionId(option.id);
+    
+    // Aggressive cleaning and deduplication
+    final rawLabel = option.label.trim();
+    final allPieces = <String>[];
+    allPieces.addAll(rawLabel.split('|'));
+    allPieces.addAll(option.description.split(RegExp(r'\||\n|•')));
+    
+    bool isGovtReserved = false;
+    final uniqueDisplayPieces = <String>[];
+    final seenNormalized = <String>{};
+    
+    // Robust Govt Reserve check
+    final govtReserveRegex = RegExp(r'\s*-\s*\(?\s*Govt\.?\s*Reserv(?:e|ed)\s*\)?', caseSensitive: false);
+    final govtReserveSimpleRegex = RegExp(r'\(?\s*Govt\.?\s*Reserv(?:e|ed)\s*\)?', caseSensitive: false);
+
+    for (var piece in allPieces) {
+      String clean = piece.trim().replaceFirst(RegExp(r'\[[^\]]+\]'), '').trim();
+      
+      if (clean.contains(RegExp(r'Govt\.?\s*Reserv', caseSensitive: false))) {
+        isGovtReserved = true;
+        clean = clean.replaceAll(govtReserveRegex, '').trim();
+        clean = clean.replaceAll(govtReserveSimpleRegex, '').trim();
+      }
+
+      // Final cleanup to remove trailing hyphens or debris after stripping
+      if (clean.endsWith('-')) clean = clean.substring(0, clean.length - 1).trim();
+
+      if (clean.isNotEmpty && seenNormalized.add(clean.toLowerCase())) {
+        uniqueDisplayPieces.add(clean);
+      }
+    }
+
+    String cleanLabel = uniqueDisplayPieces.isNotEmpty ? uniqueDisplayPieces.first : rawLabel.replaceFirst(RegExp(r'\[[^\]]+\]'), '').trim();
+    // Clean up leading hyphens, bullets, etc. from title
+    cleanLabel = cleanLabel.replaceFirst(RegExp(r'^[-•.]\s*'), '').trim();
+    
+    final subDetails = uniqueDisplayPieces.length > 1 ? uniqueDisplayPieces.sublist(1) : <String>[];
+    final cleanDescription = subDetails.isNotEmpty ? subDetails.join(' • ') : '';
+
     final packageType = _resolvePackageTypeLabel(
       name: option.label,
       category: option.description,
       stratification: option.reasoning ?? '',
     );
     final packageTypeColor = _packageTypeColor(packageType);
+    final isDark = theme.brightness == Brightness.dark;
 
-    return GestureDetector(
-      onTap: service.isLoading
-          ? null
-          : () => _selectOption(context, service, option.id),
-      child: Card(
-        elevation: 0.6,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    return Card(
+      elevation: 0,
+      clipBehavior: Clip.antiAlias, // Ensure ripple doesn't bleed out
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: theme.dividerColor.withOpacity(0.08)),
+      ),
+      child: InkWell(
+        onTap: service.isLoading
+            ? null
+            : () => _selectOption(context, service, option.id),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: Column(
@@ -1165,24 +1269,29 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                       children: [
                         if (optionCode.isNotEmpty)
                           Container(
-                            margin: const EdgeInsets.only(bottom: 6),
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.primary.withOpacity(0.10),
-                              borderRadius: BorderRadius.circular(8),
+                              color: theme.colorScheme.primary.withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
                               optionCode,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 12,
+                                letterSpacing: 0.5,
                               ),
                             ),
                           ),
                         Text(
-                          option.label,
+                          cleanLabel,
                           style: theme.textTheme.bodyLarge?.copyWith(
-                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white : Colors.black87,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                            height: 1.3,
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -1191,32 +1300,48 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     ),
                   ),
                   if (option.rate != null) ...[
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 12),
                     Text(
                       option.rate == 0 ? '₹____' : '₹${option.rate!.toStringAsFixed(0)}',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: Colors.green,
-                        fontWeight: FontWeight.w700,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: const Color(0xFF10B981),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 17,
                       ),
                     ),
                   ],
                 ],
               ),
-              const SizedBox(height: 6),
-              Builder(
-                builder: (context) {
-                  final isExpanded = _expandedOptionDescriptions.contains(option.code ?? option.id);
-                  final isLong = (option.description.length) > 80;
-                  
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        option.description,
-                        style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey[700]),
-                        maxLines: isExpanded ? null : 2,
-                        overflow: isExpanded ? null : TextOverflow.ellipsis,
-                      ),
+              if (cleanDescription.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Builder(
+                  builder: (context) {
+                    final isExpanded = _expandedOptionDescriptions.contains(option.code ?? option.id);
+                    final isLong = cleanDescription.length > 80;
+                    
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: isDark ? Colors.white10 : Colors.black.withOpacity(0.03)),
+                          ),
+                          child: Text(
+                            cleanDescription,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: isDark ? Colors.grey[300] : Colors.grey[800],
+                              height: 1.5,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: isExpanded ? null : 2,
+                            overflow: isExpanded ? null : TextOverflow.ellipsis,
+                          ),
+                        ),
                       if (isLong)
                         InkWell(
                           onTap: () {
@@ -1230,77 +1355,101 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                             });
                           },
                           child: Padding(
-                            padding: const EdgeInsets.only(top: 4, bottom: 2, right: 8),
+                            padding: const EdgeInsets.only(top: 8, bottom: 2),
                             child: Text(
                               isExpanded ? 'Show less' : 'Read more',
                               style: TextStyle(
-                                fontSize: 10,
+                                fontSize: 11,
                                 color: theme.colorScheme.primary,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
                           ),
                         ),
-                    ],
-                  );
-                }
-              ),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: packageTypeColor.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: packageTypeColor.withOpacity(0.35)),
-                ),
-                child: Text(
-                  packageType,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: packageTypeColor,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-              if (option.specialty != null || option.reasoning != null) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    if (option.specialty != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: Colors.blue.withOpacity(0.08),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Text(
-                          option.specialty!,
-                          style: theme.textTheme.labelSmall?.copyWith(color: Colors.blue[700]),
-                        ),
-                      ),
-                    if (option.reasoning != null)
-                      SizedBox(
-                        width: MediaQuery.of(context).size.width - 120,
-                        child: Text(
-                          option.reasoning!,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            color: Colors.orange[700],
-                            fontStyle: FontStyle.italic,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
+                      ],
+                    );
+                  }
                 ),
               ],
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                   Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: packageTypeColor.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: packageTypeColor.withOpacity(0.2)),
+                    ),
+                    child: Text(
+                      packageType,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: isDark ? packageTypeColor : Color.lerp(packageTypeColor, Colors.black, 0.2),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+                  if (isGovtReserved)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: Colors.orange.withOpacity(0.2)),
+                      ),
+                      child: Text(
+                        'GOVT RESERVED',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: isDark ? Colors.orange[400] : Colors.orange[900],
+                          fontWeight: FontWeight.w900,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                  if (option.specialty != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.secondary.withOpacity(0.06),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        option.specialty!,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: isDark ? theme.colorScheme.secondary.withOpacity(0.8) : theme.colorScheme.secondary,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 10,
+                        ),
+                      ),
+                    ),
+                  if (option.reasoning != null)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Text(
+                        option.reasoning!,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: isDark ? Colors.orange[300] : Colors.orange[900],
+                          fontStyle: FontStyle.italic,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 11,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+              ),
             ],
           ),
         ),
       ),
     );
   }
+
 
   Widget _buildFinalRecommendation(
     BuildContext context,
@@ -2238,28 +2387,50 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     }
 
     final packageNameRaw = (package['name'] ?? package['PACKAGE NAME'] ?? package['Package Name'] ?? package['code'] ?? 'Unknown').toString();
-    final rawLines = packageNameRaw
-        .split('\n')
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty)
-        .toList();
-    final lines = rawLines
-        .expand((line) => line.split('|'))
-        .map(clean)
-        .where((e) => e.isNotEmpty)
-        .toList();
-    final title = lines.isNotEmpty ? lines.first : packageNameRaw;
+    final categoryRaw = (package['category'] ?? package['PACKAGE CATEGORY'] ?? package['PACKAGE TYPE'] ?? '').toString();
+    final stratificationRaw = (package['stratification'] ?? package['PACKAGE STRATIFICATION'] ?? '').toString();
+    
+    // Aggressive cleaning and deduplication across all name-like fields
+    final allPotentialPieces = <String>[];
+    allPotentialPieces.addAll(packageNameRaw.split(RegExp(r'\||\n|•')));
+    allPotentialPieces.addAll(categoryRaw.split(RegExp(r'\||\n|•')));
+    
+    bool isGovtReserved = false;
+    final uniqueDisplayPieces = <String>[];
+    final seenNormalized = <String>{};
+    
+    // Robust Govt Reserve check
+    final govtReserveRegex = RegExp(r'\s*-\s*\(?\s*Govt\.?\s*Reserv(?:e|ed)\s*\)?', caseSensitive: false);
+    final govtReserveSimpleRegex = RegExp(r'\(?\s*Govt\.?\s*Reserv(?:e|ed)\s*\)?', caseSensitive: false);
 
-    // Collect extra detail lines (pipe-separated items after title)
-    final extraDetails = lines.length > 1 ? lines.sublist(1) : <String>[];
+    for (var piece in allPotentialPieces) {
+      String cleanPiece = piece.trim().replaceFirst(RegExp(r'\[[^\]]+\]'), '').trim();
+      
+      if (cleanPiece.contains(RegExp(r'Govt\.?\s*Reserv', caseSensitive: false))) {
+        isGovtReserved = true;
+        cleanPiece = cleanPiece.replaceAll(govtReserveRegex, '').trim();
+        cleanPiece = cleanPiece.replaceAll(govtReserveSimpleRegex, '').trim();
+      }
 
-    final bracketLine = rawLines.firstWhere(
-      (line) => line.startsWith('[') && line.endsWith(']'),
-      orElse: () => '',
-    );
-    final procedureTag = bracketLine.isNotEmpty
-        ? bracketLine.replaceAll(RegExp(r'^\[|\]$'), '')
-        : (package['stratification'] ?? package['PACKAGE STRATIFICATION'] ?? '').toString();
+      // Final cleanup to remove trailing hyphens or debris after stripping
+      if (cleanPiece.endsWith('-')) cleanPiece = cleanPiece.substring(0, cleanPiece.length - 1).trim();
+
+      if (cleanPiece.isNotEmpty && seenNormalized.add(cleanPiece.toLowerCase())) {
+        uniqueDisplayPieces.add(cleanPiece);
+      }
+    }
+
+    String title = uniqueDisplayPieces.isNotEmpty ? uniqueDisplayPieces.first : packageNameRaw.replaceFirst(RegExp(r'\[[^\]]+\]'), '').trim();
+    // Clean up leading hyphens, bullets, debris from result title
+    title = title.replaceFirst(RegExp(r'^[-•.]\s*'), '').trim();
+
+    // Extra details are unique lines excluding the title
+    final extraDetails = uniqueDisplayPieces.length > 1 ? uniqueDisplayPieces.sublist(1) : <String>[];
+
+    final procedureTag = stratificationRaw.isNotEmpty 
+        ? stratificationRaw.replaceFirst(RegExp(r'^\[|\]$'), '') 
+        : '';
+
     final categoryTag = (package['category'] ?? package['PACKAGE CATEGORY'] ?? package['PACKAGE TYPE'] ?? '').toString();
     final packageCode = _extractPackageCode(package);
     final packageType = _resolvePackageTypeLabel(
@@ -2282,6 +2453,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     if (packageType.isNotEmpty) {
       tags.add(_TagData(packageType, packageTypeColor, hasBorder: true));
     }
+    if (isGovtReserved) {
+      tags.add(_TagData('GOVT RESERVED', Colors.orange, hasBorder: true));
+    }
     if (showStandaloneTag && packageType != 'Stand Alone') {
       tags.add(_TagData('Stand Alone', Colors.orange, hasBorder: true));
     }
@@ -2290,44 +2464,72 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     }
 
     return Container(
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(16),
         color: isDark ? const Color(0xFF1E293B) : Colors.white,
         border: Border.all(
           color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+          width: 0.8,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── Header Row: Badge + Rate ──
+          // ── Header Row: Code Chip + Rate ──
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
             child: Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: accentColor.withOpacity(isDark ? 0.20 : 0.12),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      color: accentColor,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.5,
+                if (packageCode.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: Theme.of(context).colorScheme.primary.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(0.2)),
+                    ),
+                    child: Text(
+                      packageCode,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.primary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: accentColor.withOpacity(isDark ? 0.20 : 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: accentColor,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.5,
+                      ),
                     ),
                   ),
-                ),
                 const Spacer(),
                 Text(
-                  packageRate == 0 ? '₹____' : '₹${packageRate.toStringAsFixed(1)}',
-                  style: TextStyle(
-                    color: accentColor,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
+                  packageRate == 0 ? '₹____' : '₹${packageRate.toStringAsFixed(0)}',
+                  style: const TextStyle(
+                    color: Color(0xFF10B981), // Solid emerald for price
+                    fontWeight: FontWeight.w900,
+                    fontSize: 18,
                   ),
                 ),
               ],
@@ -2336,30 +2538,19 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
           // ── Title ──
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
             child: Text(
               title,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                fontSize: 14,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: isDark ? Colors.white : Colors.black87,
+                fontWeight: FontWeight.w900,
+                fontSize: 16,
                 height: 1.3,
+                letterSpacing: -0.2,
               ),
             ),
           ),
 
-          // ── Package Code ──
-          if (packageCode.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
-              child: Text(
-                'Code: $packageCode',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.primary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
 
           // ── Tags Row ──
           if (tags.isNotEmpty || normalizedProcedureTag.isNotEmpty)
@@ -2383,8 +2574,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                         tag.label,
                         style: TextStyle(
                           fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          color: tag.color,
+                          fontWeight: FontWeight.w800,
+                          color: isDark ? tag.color : Color.lerp(tag.color, Colors.black, 0.3),
                         ),
                       ),
                     ),
@@ -2405,8 +2596,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                           display,
                           style: TextStyle(
                             fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: accentColor,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? accentColor : Color.lerp(accentColor, Colors.black, 0.3),
                           ),
                         ),
                       );
@@ -2418,22 +2609,24 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           // ── Extra Detail Lines (from pipe-separated descriptions) ──
           if (extraDetails.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
               child: Container(
                 width: double.infinity,
-                padding: const EdgeInsets.all(8),
+                padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(6),
+                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: isDark ? Colors.white10 : Colors.black.withOpacity(0.02)),
                 ),
                 child: Text(
                   extraDetails.join(' • '),
                   style: TextStyle(
-                    fontSize: 11,
-                    color: isDark ? Colors.grey[400] : Colors.grey[600],
-                    height: 1.4,
+                    fontSize: 12,
+                    color: isDark ? Colors.grey[300] : Colors.grey[800],
+                    height: 1.5,
+                    fontWeight: FontWeight.w500,
                   ),
-                  maxLines: 3,
+                  maxLines: 4,
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -2442,15 +2635,15 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           // ── Specialty (only if non-empty) ──
           if (hasSpecialty)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
               child: Row(
                 children: [
                   Text(
                     'Specialty: ',
                     style: TextStyle(
                       fontSize: 11,
-                      color: isDark ? Colors.grey[500] : Colors.grey[500],
-                      fontWeight: FontWeight.w500,
+                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                   Flexible(
@@ -2458,8 +2651,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                       specialtyRaw,
                       style: TextStyle(
                         fontSize: 11,
-                        color: isDark ? Colors.grey[300] : Colors.grey[700],
-                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white70 : Colors.black87,
+                        fontWeight: FontWeight.w700,
                       ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -2469,7 +2662,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               ),
             ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
         ],
       ),
     );
@@ -2926,7 +3119,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     final allCandidates = _manualSearchPool.where(_isValidManualPackage).toList();
     final scopedCandidates = _manualCandidatesForMode(mode);
     bool showAll = false;
-    List<MedicalPackage> filtered = scopedCandidates.take(80).toList();
+    
+    // Default to the scoped (relevant) candidates without truncated limit
+    List<MedicalPackage> filtered = List.from(scopedCandidates);
 
     return showModalBottomSheet<MedicalPackage>(
       context: context,
@@ -2939,12 +3134,12 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               final q = query.trim().toLowerCase();
               final source = showAll ? allCandidates : scopedCandidates;
               if (q.isEmpty) {
-                filtered = source.take(80).toList();
+                filtered = List.from(source);
               } else {
                 filtered = source.where((pkg) {
-                  final hay = '${pkg.packageCode} ${pkg.packageName} ${pkg.speciality}'.toLowerCase();
+                  final hay = '${pkg.packageCode} ${pkg.packageName} ${pkg.speciality} ${pkg.packageCategory}'.toLowerCase();
                   return hay.contains(q);
-                }).take(80).toList();
+                }).toList();
               }
               setDialogState(() {});
             }
@@ -2955,15 +3150,25 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
             return SafeArea(
               child: Container(
-                height: MediaQuery.of(dialogContext).size.height * 0.88,
+                height: MediaQuery.of(dialogContext).size.height * 0.90,
                 decoration: BoxDecoration(
                   color: Theme.of(dialogContext).scaffoldBackgroundColor,
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
                 ),
                 child: Column(
                   children: [
+                    // Handle/Header
+                    Container(
+                      margin: const EdgeInsets.only(top: 10),
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey[300],
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
                       child: Row(
                         children: [
                           Expanded(
@@ -2973,14 +3178,18 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                                 Text(
                                   title,
                                   style: Theme.of(dialogContext).textTheme.titleLarge?.copyWith(
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 20,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Showing relevant results first. Use "Show all" if needed.',
+                                  showAll 
+                                    ? 'Showing all packages (${allCandidates.length} items)'
+                                    : 'Showing ${mode == _ManualSelectionMode.addon ? 'Add-ons' : 'Main packages'} only (${scopedCandidates.length} items)',
                                   style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
                                     color: Colors.grey[600],
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ],
@@ -2988,7 +3197,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                           ),
                           IconButton(
                             onPressed: () => Navigator.of(dialogContext).pop(),
-                            icon: const Icon(Icons.close),
+                            icon: const Icon(Icons.close_rounded),
+                            style: IconButton.styleFrom(
+                              backgroundColor: Colors.grey[200],
+                            ),
                           ),
                         ],
                       ),
@@ -2997,34 +3209,56 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: TextField(
                         controller: controller,
-                        decoration: const InputDecoration(
-                          hintText: 'Search code, name, specialty',
-                          prefixIcon: Icon(Icons.search),
-                          border: OutlineInputBorder(),
+                        decoration: InputDecoration(
+                          hintText: 'Search code, name, specialty...',
+                          prefixIcon: const Icon(Icons.search_rounded),
+                          filled: true,
+                          fillColor: Colors.grey[100],
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide.none,
+                          ),
+                          contentPadding: const EdgeInsets.symmetric(vertical: 0),
                         ),
                         onChanged: applyFilter,
                       ),
                     ),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
                       child: Row(
                         children: [
                           ChoiceChip(
                             label: const Text('Relevant only'),
                             selected: !showAll,
-                            onSelected: (_) {
-                              showAll = false;
-                              applyFilter(controller.text);
+                            onSelected: (val) {
+                              if (val) {
+                                setDialogState(() => showAll = false);
+                                applyFilter(controller.text);
+                              }
                             },
+                            showCheckmark: true,
+                            selectedColor: Theme.of(dialogContext).colorScheme.primary.withOpacity(0.12),
+                            labelStyle: TextStyle(
+                              color: !showAll ? Theme.of(dialogContext).colorScheme.primary : Colors.grey[700],
+                              fontWeight: !showAll ? FontWeight.w700 : FontWeight.w500,
+                            ),
                           ),
                           const SizedBox(width: 8),
                           ChoiceChip(
                             label: const Text('Show all'),
                             selected: showAll,
-                            onSelected: (_) {
-                              showAll = true;
-                              applyFilter(controller.text);
+                            onSelected: (val) {
+                              if (val) {
+                                setDialogState(() => showAll = true);
+                                applyFilter(controller.text);
+                              }
                             },
+                            showCheckmark: false,
+                            selectedColor: Colors.grey[200],
+                            labelStyle: TextStyle(
+                              color: showAll ? Colors.black : Colors.grey[700],
+                              fontWeight: showAll ? FontWeight.w700 : FontWeight.w500,
+                            ),
                           ),
                         ],
                       ),

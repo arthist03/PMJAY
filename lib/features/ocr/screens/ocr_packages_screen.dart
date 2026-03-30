@@ -234,6 +234,20 @@ class OcrPackagesScreen extends StatelessWidget {
         typeIcon = Icons.local_hospital_outlined;
     }
 
+    String packageName = (pkgMap['package_name'] ?? 'Unknown Package').toString();
+    bool isGovtReserved = pkgMap['govt_reserve'] == 'YES';
+    
+    // Robust Govt Reserve check & cleaning
+    final govtReserveRegex = RegExp(r'\s*-\s*\(?\s*Govt\.?\s*Reserv(?:e|ed)\s*\)?', caseSensitive: false);
+    final govtReserveSimpleRegex = RegExp(r'\(?\s*Govt\.?\s*Reserv(?:e|ed)\s*\)?', caseSensitive: false);
+
+    if (packageName.contains(RegExp(r'Govt\.?\s*Reserv', caseSensitive: false))) {
+      isGovtReserved = true;
+      packageName = packageName.replaceAll(govtReserveRegex, '').trim();
+      packageName = packageName.replaceAll(govtReserveSimpleRegex, '').trim();
+      if (packageName.endsWith('-')) packageName = packageName.substring(0, packageName.length - 1).trim();
+    }
+
     return FadeInUp(
       delay: Duration(milliseconds: index * 80),
       child: Container(
@@ -265,7 +279,7 @@ class OcrPackagesScreen extends StatelessWidget {
                   _chip(context, '${pkgMap['alignment_score'] ?? 0}% match', Colors.green),
                   if (pkgMap['has_implant'] == true)
                     _chip(context, '🔗 Has Implant', Colors.deepPurple),
-                  if (pkgMap['govt_reserve'] == 'YES')
+                  if (isGovtReserved)
                     _chip(context, 'GOVT', Colors.orange),
                 ],
               ),
