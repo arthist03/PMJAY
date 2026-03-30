@@ -49,19 +49,20 @@ class _MedicalMagnifierPainter extends CustomPainter {
 
     // Magnifying Glass
     canvas.save();
-    canvas.translate(54, 38);
+    canvas.translate(54, 54);
     canvas.rotate(rockAngle);
-    canvas.translate(-54, -38);
+    canvas.translate(-54, -54);
 
-    canvas.drawCircle(const Offset(54, 38), 16, whitePaint);
-    canvas.drawCircle(const Offset(54, 38), 11, bluePaint);
+    canvas.drawCircle(const Offset(54, 54), 16, whitePaint);
+    canvas.drawCircle(const Offset(54, 54), 11, bluePaint);
 
     final Path handlePath = Path();
-    handlePath.moveTo(63, 61);
-    handlePath.lineTo(72, 70);
-    // Draw an arc for the rounded cap at the end of the handle
-    handlePath.arcToPoint(const Offset(66, 76), radius: const Radius.circular(4.2), clockwise: true);
-    handlePath.lineTo(57, 67);
+    // Handle starts from the edge of the circle (54,54) + (r*cos(45), r*sin(45))
+    // Radius is 16. 16/sqrt(2) approx 11.3
+    handlePath.moveTo(54 + 11.3, 54 + 11.3);
+    handlePath.lineTo(54 + 25, 54 + 25);
+    handlePath.arcToPoint(Offset(54 + 19, 54 + 31), radius: const Radius.circular(4.2), clockwise: true);
+    handlePath.lineTo(54 + 5.3, 54 + 17.3);
     handlePath.close();
     canvas.drawPath(handlePath, whitePaint);
 

@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +14,36 @@ import '../models/smart_search_result.dart';
 import '../services/smart_search_service.dart';
 import '../widgets/implant_stratification_selector.dart';
 import 'cart_screen.dart';
+
+class _Debouncer {
+  final Duration duration;
+  Timer? _timer;
+  _Debouncer({required this.duration});
+  void run(VoidCallback action) {
+    _timer?.cancel();
+    _timer = Timer(duration, action);
+  }
+}
+
+/// BACKGROUND PARSING: This runs in a separate isolate via 'compute' to prevent UI freezing
+List<MedicalPackage> _parseManualPackages(List<Map<String, String>> sources) {
+  final out = <MedicalPackage>[];
+  for (final source in sources) {
+    final rawString = source['data'] ?? '';
+    final listType = source['type'] ?? 'Standard';
+    if (rawString.isEmpty) continue;
+    
+    final List<dynamic> decoded = json.decode(rawString);
+    for (final row in decoded) {
+      if (row is Map<String, dynamic>) {
+        try {
+          out.add(MedicalPackage.fromJson(row, packageList: listType));
+        } catch (_) {}
+      }
+    }
+  }
+  return out;
+}
 
 enum _ManualSelectionMode { main, addon }
 
@@ -89,10 +121,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             decoration: BoxDecoration(
               color: const Color(0xFF0F172A), // Dark Navy
               borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.3)),
+              border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.5),
+                  color: Colors.black.withValues(alpha: 0.5),
                   blurRadius: 20,
                   spreadRadius: 5,
                 ),
@@ -106,7 +138,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   width: 64,
                   height: 64,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF59E0B).withOpacity(0.12),
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.gavel_rounded, color: Color(0xFFF59E0B), size: 32),
@@ -143,9 +175,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.04),
+                      color: Colors.white.withValues(alpha: 0.04),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white.withOpacity(0.08)),
+                      border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
                     ),
                     child: Text(
                       ruleLabel,
@@ -598,6 +630,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               TextButton(
                 onPressed: () {
                   Navigator.pop(ctx);
+                  if (!mounted) return;
                   Navigator.pop(context);
                 },
                 child: const Text('Cancel & Go Back'),
@@ -642,6 +675,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           // If we have a final recommendation, back should reset and exit
           if (_service.finalRecommendation != null) {
             _service.reset();
+            if (!mounted) return;
             Navigator.of(context).pop();
             return;
           }
@@ -676,10 +710,12 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               
               if (canPop) {
                 _service.reset();
+                if (!mounted) return;
                 Navigator.of(context).pop();
               } else {
                 if (_service.finalRecommendation != null) {
                   _service.reset();
+                  if (!mounted) return;
                   Navigator.of(context).pop();
                 } else if (_service.currentStep != null && _service.currentStep!.stepNumber > 1) {
                   await _service.undoLastSelection();
@@ -798,7 +834,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   ? [const Color(0xFF2E1B1B), const Color(0xFF1A1010)]
                   : [const Color(0xFFFFF4F3), const Color(0xFFFFFBFA)],
             ),
-            border: Border.all(color: const Color(0xFFEF4444).withOpacity(0.45)),
+            border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.45)),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -810,7 +846,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEF4444).withOpacity(0.16),
+                      color: const Color(0xFFEF4444).withValues(alpha: 0.16),
                       borderRadius: BorderRadius.circular(11),
                     ),
                     child: const Icon(Icons.lock_clock_rounded, color: Color(0xFFEF4444)),
@@ -844,7 +880,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   child: LinearProgressIndicator(
                     minHeight: 7,
                     value: progress,
-                    backgroundColor: const Color(0xFFEF4444).withOpacity(0.16),
+                    backgroundColor: const Color(0xFFEF4444).withValues(alpha: 0.16),
                     valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFEF4444)),
                   ),
                 ),
@@ -887,7 +923,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 width: 72,
                 height: 72,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF59E0B).withOpacity(0.12),
+                  color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.gavel_rounded, color: Color(0xFFF59E0B), size: 36),
@@ -904,9 +940,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withOpacity(0.04) : Colors.white,
+                  color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.white,
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.3)),
+                  border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
                 ),
                 child: Text(
                   message,
@@ -970,7 +1006,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(isDark ? 0.4 : 0.06),
+                color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.06),
                 blurRadius: 20,
                 offset: const Offset(0, 8),
               ),
@@ -983,7 +1019,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 width: 56,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: Colors.grey.withOpacity(0.1),
+                  color: Colors.grey.withValues(alpha: 0.1),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(Icons.error_outline_rounded, color: Colors.grey[500], size: 32),
@@ -1249,7 +1285,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       clipBehavior: Clip.antiAlias, // Ensure ripple doesn't bleed out
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.dividerColor.withOpacity(0.08)),
+        side: BorderSide(color: theme.dividerColor.withValues(alpha: 0.08)),
       ),
       child: InkWell(
         onTap: service.isLoading
@@ -1272,7 +1308,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.primary.withOpacity(0.08),
+                              color: theme.colorScheme.primary.withValues(alpha: 0.08),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -1328,7 +1364,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                           decoration: BoxDecoration(
                             color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: isDark ? Colors.white10 : Colors.black.withOpacity(0.03)),
+                            border: Border.all(color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.03)),
                           ),
                           child: Text(
                             cleanDescription,
@@ -1380,9 +1416,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                    Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: packageTypeColor.withOpacity(0.08),
+                      color: packageTypeColor.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: packageTypeColor.withOpacity(0.2)),
+                      border: Border.all(color: packageTypeColor.withValues(alpha: 0.2)),
                     ),
                     child: Text(
                       packageType,
@@ -1397,9 +1433,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: Colors.orange.withOpacity(0.08),
+                        color: Colors.orange.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: Colors.orange.withOpacity(0.2)),
+                        border: Border.all(color: Colors.orange.withValues(alpha: 0.2)),
                       ),
                       child: Text(
                         'GOVT RESERVED',
@@ -1414,13 +1450,13 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.secondary.withOpacity(0.06),
+                        color: theme.colorScheme.secondary.withValues(alpha: 0.06),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         option.specialty!,
                         style: theme.textTheme.labelSmall?.copyWith(
-                          color: isDark ? theme.colorScheme.secondary.withOpacity(0.8) : theme.colorScheme.secondary,
+                          color: isDark ? theme.colorScheme.secondary.withValues(alpha: 0.8) : theme.colorScheme.secondary,
                           fontWeight: FontWeight.w700,
                           fontSize: 10,
                         ),
@@ -1560,7 +1596,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   width: 42,
                   height: 42,
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.22),
+                    color: Colors.white.withValues(alpha: 0.22),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(Icons.check_circle_rounded, color: Colors.white, size: 24),
@@ -1583,7 +1619,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                       Text(
                         'Smart package selection complete',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.75),
+                          color: Colors.white.withValues(alpha: 0.75),
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                         ),
@@ -1595,7 +1631,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.20),
+                    color: Colors.white.withValues(alpha: 0.20),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
@@ -1928,10 +1964,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF059669).withOpacity(isDark ? 0.18 : 0.10),
+                      color: const Color(0xFF059669).withValues(alpha: isDark ? 0.18 : 0.10),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: const Color(0xFF059669).withOpacity(0.30),
+                        color: const Color(0xFF059669).withValues(alpha: 0.30),
                       ),
                     ),
                     child: Text(
@@ -1976,8 +2012,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   flex: 2,
                   child: FilledButton.icon(
                     onPressed: () async {
-                      final proceed = await _confirmFinalAiSuggestion(context);
-                      if (!proceed) return;
+                      final proceeds = await _confirmFinalAiSuggestion(context);
+                      if (!mounted) return;
+                      if (!proceeds) return;
                       await _useSelection(context, recommendation);
                     },
                     icon: const Icon(Icons.check_rounded, size: 20),
@@ -2024,7 +2061,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           Expanded(
             child: Container(
               height: 1,
-              color: color.withOpacity(0.20),
+              color: color.withValues(alpha: 0.20),
             ),
           ),
         ],
@@ -2076,7 +2113,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.20 : 0.05),
+              color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.05),
               blurRadius: 10,
               offset: const Offset(0, 2),
             ),
@@ -2109,7 +2146,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     width: 30,
                     height: 30,
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.20),
+                      color: Colors.white.withValues(alpha: 0.20),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     alignment: Alignment.center,
@@ -2139,7 +2176,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.20),
+                        color: Colors.white.withValues(alpha: 0.20),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -2182,7 +2219,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
                 child: Row(
                   children: [
-                    Icon(Icons.layers_rounded, size: 14, color: const Color(0xFF7C3AED).withOpacity(0.80)),
+                    Icon(Icons.layers_rounded, size: 14, color: const Color(0xFF7C3AED).withValues(alpha: 0.80)),
                     const SizedBox(width: 6),
                     Text(
                       'Stratification Packages (${group.stratificationPackages.length})',
@@ -2195,7 +2232,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Container(height: 1, color: const Color(0xFF7C3AED).withOpacity(0.15)),
+                      child: Container(height: 1, color: const Color(0xFF7C3AED).withValues(alpha: 0.15)),
                     ),
                   ],
                 ),
@@ -2225,7 +2262,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
                 child: Row(
                   children: [
-                    Icon(Icons.settings_rounded, size: 14, color: Colors.orange.withOpacity(0.80)),
+                    Icon(Icons.settings_rounded, size: 14, color: Colors.orange.withValues(alpha: 0.80)),
                     const SizedBox(width: 6),
                     Text(
                       'Implant Packages (${group.implantPackages.length})',
@@ -2238,7 +2275,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: Container(height: 1, color: Colors.orange.withOpacity(0.15)),
+                      child: Container(height: 1, color: Colors.orange.withValues(alpha: 0.15)),
                     ),
                   ],
                 ),
@@ -2290,10 +2327,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF059669).withOpacity(isDark ? 0.15 : 0.08),
+                      color: const Color(0xFF059669).withValues(alpha: isDark ? 0.15 : 0.08),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: const Color(0xFF059669).withOpacity(0.25),
+                        color: const Color(0xFF059669).withValues(alpha: 0.25),
                       ),
                     ),
                     child: Text(
@@ -2474,7 +2511,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.2 : 0.04),
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -2492,9 +2529,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withOpacity(0.08),
+                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Theme.of(context).colorScheme.primary.withOpacity(0.2)),
+                      border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
                     ),
                     child: Text(
                       packageCode,
@@ -2510,7 +2547,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: accentColor.withOpacity(isDark ? 0.20 : 0.12),
+                      color: accentColor.withValues(alpha: isDark ? 0.20 : 0.12),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
@@ -2564,10 +2601,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
-                        color: tag.color.withOpacity(0.10),
+                        color: tag.color.withValues(alpha: 0.10),
                         borderRadius: BorderRadius.circular(4),
                         border: tag.hasBorder
-                            ? Border.all(color: tag.color.withOpacity(0.30))
+                            ? Border.all(color: tag.color.withValues(alpha: 0.30))
                             : null,
                       ),
                       child: Text(
@@ -2589,7 +2626,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                       return Container(
                         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                         decoration: BoxDecoration(
-                          color: accentColor.withOpacity(0.08),
+                          color: accentColor.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
@@ -2616,7 +2653,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 decoration: BoxDecoration(
                   color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isDark ? Colors.white10 : Colors.black.withOpacity(0.02)),
+                  border: Border.all(color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.02)),
                 ),
                 child: Text(
                   extraDetails.join(' • '),
@@ -2941,11 +2978,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         _isMainSurgicalInFlow = !isMedical && (selectedOption?.rate ?? 0) > 0;
       }
 
-      // ALWAYS open the stratification selector if we manually added a package.
-      // Because even Add-Ons (like Extended LOS) can have sub-stratifications.
+      final isStandalone = selectedType == 'Stand Alone';
       final isManualFlow = optionId.startsWith('manual_add');
 
-      if ((pickedPrimary || isManualFlow) && selectedOption != null) {
+      if ((pickedPrimary || isManualFlow) && selectedOption != null && !isStandalone) {
         await _openImplantStratificationSelectorIfNeeded(
           context,
           selectedOption,
@@ -3074,30 +3110,19 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
   Future<void> _ensureManualSearchPoolLoaded() async {
     if (_manualSearchLoaded) return;
+    
+    // Performance: Load assets first in main thread
+    final packagesRaw = await rootBundle.loadString('assets/maa_packages.json');
+    final roboticRaw = await rootBundle.loadString('assets/maa_robotic_surgeries.json');
 
-    Future<List<MedicalPackage>> parseAsset(String path) async {
-      final raw = await rootBundle.loadString(path);
-      final decoded = jsonDecode(raw);
-      if (decoded is! List) return [];
-      final out = <MedicalPackage>[];
-      for (final row in decoded) {
-        if (row is Map<String, dynamic>) {
-          try {
-            out.add(MedicalPackage.fromJson(row));
-          } catch (_) {
-            // Ignore malformed rows.
-          }
-        }
-      }
-      return out;
-    }
-
-    final combined = <MedicalPackage>[];
-    combined.addAll(await parseAsset('assets/maa_packages.json'));
-    combined.addAll(await parseAsset('assets/maa_robotic_surgeries.json'));
+    // Performance: Use compute to parse large JSON off-thread to prevent UI jank
+    final results = await compute(_parseManualPackages, [
+      {'data': packagesRaw, 'type': 'Standard'},
+      {'data': roboticRaw, 'type': 'Robotic'},
+    ]);
 
     final dedup = <String, MedicalPackage>{};
-    for (final pkg in combined) {
+    for (final pkg in results) {
       final code = pkg.packageCode.trim();
       if (code.isNotEmpty) {
         dedup[code] = pkg;
@@ -3116,6 +3141,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     if (!mounted) return null;
 
     final controller = TextEditingController();
+    final debouncer = _Debouncer(duration: const Duration(milliseconds: 300));
     final allCandidates = _manualSearchPool.where(_isValidManualPackage).toList();
     final scopedCandidates = _manualCandidatesForMode(mode);
     bool showAll = false;
@@ -3131,17 +3157,20 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         return StatefulBuilder(
           builder: (dialogContext, setDialogState) {
             void applyFilter(String query) {
-              final q = query.trim().toLowerCase();
-              final source = showAll ? allCandidates : scopedCandidates;
-              if (q.isEmpty) {
-                filtered = List.from(source);
-              } else {
-                filtered = source.where((pkg) {
-                  final hay = '${pkg.packageCode} ${pkg.packageName} ${pkg.speciality} ${pkg.packageCategory}'.toLowerCase();
-                  return hay.contains(q);
-                }).toList();
-              }
-              setDialogState(() {});
+              debouncer.run(() {
+                if (!dialogContext.mounted) return;
+                final q = query.trim().toLowerCase();
+                final source = showAll ? allCandidates : scopedCandidates;
+                
+                final newFiltered = q.isEmpty
+                  ? List<MedicalPackage>.from(source)
+                  : source.where((pkg) {
+                      final hay = '${pkg.packageCode} ${pkg.packageName} ${pkg.speciality} ${pkg.packageCategory}'.toLowerCase();
+                      return hay.contains(q);
+                    }).toList();
+                
+                setDialogState(() => filtered = newFiltered);
+              });
             }
 
             final title = mode == _ManualSelectionMode.addon
@@ -3237,7 +3266,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                               }
                             },
                             showCheckmark: true,
-                            selectedColor: Theme.of(dialogContext).colorScheme.primary.withOpacity(0.12),
+                            selectedColor: Theme.of(dialogContext).colorScheme.primary.withValues(alpha: 0.12),
                             labelStyle: TextStyle(
                               color: !showAll ? Theme.of(dialogContext).colorScheme.primary : Colors.grey[700],
                               fontWeight: !showAll ? FontWeight.w700 : FontWeight.w500,
@@ -3331,7 +3360,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                                               Container(
                                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                                 decoration: BoxDecoration(
-                                                  color: (isAddon ? Colors.orange : Colors.blue).withOpacity(0.12),
+                                                  color: (isAddon ? Colors.orange : Colors.blue).withValues(alpha: 0.12),
                                                   borderRadius: BorderRadius.circular(10),
                                                 ),
                                                 child: Text(
@@ -3494,12 +3523,13 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       }
     }
 
-    int addedCount = 0;
     final failedReasons = <String>{};
     for (final pkg in packagesToSave) {
+      if (!mounted) return;
       final added = await cartService.addPackageToCart(pkg);
+      if (!mounted) return;
       if (added) {
-        addedCount++;
+        // Success
       } else {
         final failure = cartService.lastAddError ?? 'Unable to add one package';
         if (cartService.lastAddWasRuleViolation) {
@@ -3507,9 +3537,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           if (!mounted) return;
           if (proceed) {
             final forced = await cartService.forceAddPackageToCart(pkg);
-            if (forced) {
-              addedCount++;
-            } else {
+            if (!mounted) return;
+            if (!forced) {
               failedReasons.add(cartService.lastAddError ?? failure);
             }
             continue;
@@ -3532,6 +3561,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     FunnelAnalyticsService.trackSmartSearchComplete(widget.initialQuery);
     _flowCompleted = true;
 
+    if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const CartScreen()),
       (_) => false,
