@@ -1,6 +1,6 @@
 class AppConfig {
   /// The base URL for all AI Search and Interactive Search services.
-  static const String baseUrl = 'https://idaho-metric-sporting-encountered.trycloudflare.com'; // Cloudflare tunnel
+  static const String baseUrl = 'https://medipackages.vercel.app/'; // Cloudflare tunnel
   /// Institution Branding
   static const String developedBy = 'Developed by Team MediPackages';
   static const String institutionName = 'AIIMS Jodhpur';
