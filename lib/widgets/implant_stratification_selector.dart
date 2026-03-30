@@ -298,16 +298,12 @@ class _ImplantStratificationSelectorState
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: InkWell(
-          onTap: () {
+          onTap: isSelected ? null : () {
             setState(() {
-              if (isSelected) {
-                selectedCodes.remove(option.packageCode);
-              } else {
-                selectedCodes.clear(); // Enforce single selection
-                if (!isImplant) _stratificationDays.clear();
-                selectedCodes.add(option.packageCode);
-                if (!isImplant) _stratificationDays[option.packageCode] = 1;
-              }
+              selectedCodes.clear(); // Enforce single selection
+              if (!isImplant) _stratificationDays.clear();
+              selectedCodes.add(option.packageCode);
+              if (!isImplant) _stratificationDays[option.packageCode] = 1;
             });
           },
           borderRadius: BorderRadius.circular(12),
@@ -389,64 +385,67 @@ class _ImplantStratificationSelectorState
                         ],
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        option.packageName.split('\n').first,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (option.implantType != null && option.implantType!.isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Builder(
-                          builder: (context) {
-                            final isExpanded = _expandedDescriptions.contains(option.packageCode);
-                            final bool isLong = option.implantType!.length > 80;
-                            
-                            return Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
+                      Builder(
+                        builder: (context) {
+                          final isExpanded = _expandedDescriptions.contains(option.packageCode);
+                          final hasImplantType = option.implantType != null && option.implantType!.isNotEmpty;
+                          final bool isLongName = option.packageName.length > 50;
+                          final bool isLongType = hasImplantType && option.implantType!.length > 60;
+                          final bool isLong = isLongName || isLongType;
+                          
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                option.packageName.split('\n').first,
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                maxLines: isExpanded ? null : 2,
+                                overflow: isExpanded ? null : TextOverflow.ellipsis,
+                              ),
+                              if (hasImplantType) ...[
+                                const SizedBox(height: 4),
                                 Text(
                                   option.implantType!,
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                     color: isSelected 
-                                        ? (isDark ? Colors.white.withOpacity(0.9) : Colors.black.withOpacity(0.7))
-                                        : (isDark ? Colors.white.withOpacity(0.7) : Colors.grey[700]),
+                                        ? (isDark ? Colors.white.withValues(alpha: 0.9) : Colors.black.withValues(alpha: 0.7))
+                                        : (isDark ? Colors.white.withValues(alpha: 0.7) : Colors.grey[700]),
                                     fontStyle: FontStyle.italic,
                                     height: 1.3,
                                   ),
-                                  maxLines: isExpanded ? null : 3,
+                                  maxLines: isExpanded ? null : 2,
                                   overflow: isExpanded ? null : TextOverflow.ellipsis,
                                 ),
-                                if (isLong)
-                                  InkWell(
-                                    onTap: () {
-                                      setState(() {
-                                        if (isExpanded) {
-                                          _expandedDescriptions.remove(option.packageCode);
-                                        } else {
-                                          _expandedDescriptions.add(option.packageCode);
-                                        }
-                                      });
-                                    },
-                                    child: Padding(
-                                      padding: const EdgeInsets.only(top: 4, bottom: 2, right: 8),
-                                      child: Text(
-                                        isExpanded ? 'Show less' : 'Read more',
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: accentColor,
-                                          fontWeight: FontWeight.bold,
-                                        ),
+                              ],
+                              if (isLong)
+                                InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      if (isExpanded) {
+                                        _expandedDescriptions.remove(option.packageCode);
+                                      } else {
+                                        _expandedDescriptions.add(option.packageCode);
+                                      }
+                                    });
+                                  },
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 6, bottom: 2, right: 8),
+                                    child: Text(
+                                      isExpanded ? 'Show less' : 'Read more',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: accentColor,
+                                        fontWeight: FontWeight.bold,
                                       ),
                                     ),
                                   ),
-                              ],
-                            );
-                          }
-                        ),
-                      ],
+                                ),
+                            ],
+                          );
+                        }
+                      ),
                       if (option.maxQuantity != null) ...[
                         const SizedBox(height: 2),
                         Text(

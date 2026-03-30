@@ -82,6 +82,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   bool _flowCompleted = false;
   final Set<String> _shownRuleViolationMessages = <String>{};
   final Set<String> _expandedOptionDescriptions = {};
+  final Set<String> _expandedResultCards = {};
+  final Set<String> _expandedManualSearchItems = {};
   int? _autoWarnedStepNumber;
 
 
@@ -94,10 +96,6 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         lower.contains('quota exceeded');
   }
 
-  Future<void> _showAiLimitReachedDialog(BuildContext context, String message) async {
-    return;
-  }
-  
   // AI Limit Dialog logic removed as it's handled by the integrated full-screen UI.
 
 
@@ -376,6 +374,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
     if (!mounted) return;
 
+    if (!mounted) return;
+
     if (!confirmed) {
       // User canceled the sub-selection modal.
       // We must undo the main package selection on the backend to keep state in sync.
@@ -598,54 +598,76 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
   Future<void> _startSearch() async {
     _primarySelectedInFlow = false;
+    _isMainSurgicalInFlow = false;
     _standaloneSelectedInFlow = false;
-    _selectedImplantsInFlow = [];
-    _selectedStratificationsInFlow = [];
-    _stratificationsByMainCode.clear();
-    _implantsByMainCode.clear();
-    final success = await _service.startSearch(
-      query: widget.initialQuery,
-      procedure: widget.procedure,
-      disease: widget.disease,
-      symptoms: widget.symptoms ?? [],
-    );
+    _initialized = true;
 
-    if (!success) {
-      final err = (_service.error ?? '').trim();
-      if (!_isAiLimitReachedMessage(err)) {
-        // Error state handled by build method
+    // Pre-load manual pool so we can show full package details (read more) in Step cards
+    unawaited(_ensureManualSearchPoolLoaded());
+
+    try {
+      await _service.startSearch(
+        query: widget.initialQuery,
+        procedure: widget.procedure,
+        disease: widget.disease,
+        symptoms: widget.symptoms ?? [],
+      );
+      if (mounted) {
+        await _autoSkipProcedureApproachStepIfNeeded();
       }
-    } else {
-      FunnelAnalyticsService.trackSmartSearchStart(widget.initialQuery);
-      await _autoSkipProcedureApproachStepIfNeeded();
-
-      final message = _service.startMessage.trim();
-      if (message.toLowerCase().startsWith('did you mean:')) {
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Did you mean?'),
-            content: Text(message),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  if (!mounted) return;
-                  Navigator.pop(context);
-                },
-                child: const Text('Cancel & Go Back'),
-              ),
-              ElevatedButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Continue'),
-              ),
-            ],
-          ),
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Search failed: $e')),
         );
       }
     }
+  }
 
-    setState(() => _initialized = true);
+  Future<void> _ensureManualSearchPoolLoaded() async {
+    if (_manualSearchLoaded) return;
+    try {
+      // Performance: Load assets first in main thread
+      final packagesRaw = await rootBundle.loadString('assets/maa_packages.json');
+      final roboticRaw = await rootBundle.loadString('assets/maa_robotic_surgeries.json');
+
+      // Performance: Use compute to parse large JSON off-thread to prevent UI jank
+      final results = await compute(_parseManualPackages, [
+        {'data': packagesRaw, 'type': 'Standard'},
+        {'data': roboticRaw, 'type': 'Robotic'},
+      ]);
+
+      final dedup = <String, MedicalPackage>{};
+      for (final pkg in results) {
+        final code = pkg.packageCode.trim();
+        if (code.isNotEmpty) {
+          dedup[code] = pkg;
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _manualSearchPool = dedup.values.toList();
+          _manualSearchLoaded = true;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading manual search pool: $e');
+    }
+  }
+
+
+
+  MedicalPackage? _getPackageByCode(String? code) {
+    if (code == null || code.isEmpty || !_manualSearchLoaded) return null;
+    final target = code.trim().toUpperCase();
+    try {
+      return _manualSearchPool.firstWhere(
+        (p) => p.packageCode.trim().toUpperCase() == target,
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   @override
@@ -683,6 +705,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           // Otherwise, try to undo the last step
           if (_service.currentStep != null && _service.currentStep!.stepNumber > 1) {
             final success = await _service.undoLastSelection();
+            if (!mounted) return;
             if (success) {
               final step = _service.currentStep;
               if (step != null && _isMainProcedureStep(step)) {
@@ -719,6 +742,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   Navigator.of(context).pop();
                 } else if (_service.currentStep != null && _service.currentStep!.stepNumber > 1) {
                   await _service.undoLastSelection();
+                  if (!mounted) return;
                   if (_service.currentStep != null && _isMainProcedureStep(_service.currentStep!)) {
                     _primarySelectedInFlow = false;
                     _isMainSurgicalInFlow = false;
@@ -1280,15 +1304,31 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     final packageTypeColor = _packageTypeColor(packageType);
     final isDark = theme.brightness == Brightness.dark;
 
+    final stepNum = service.currentStep?.stepNumber ?? 0;
+    final isSelected = service.selections['step_$stepNum'] == option.id;
+    final fullPkg = _getPackageByCode(_extractPackageCode({
+      'code': option.code, 
+      'id': option.id, 
+      'name': option.label
+    }));
+
     return Card(
-      elevation: 0,
+      elevation: isSelected ? 2 : 0,
       clipBehavior: Clip.antiAlias, // Ensure ripple doesn't bleed out
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.dividerColor.withValues(alpha: 0.08)),
+        side: BorderSide(
+          color: isSelected 
+              ? theme.colorScheme.primary 
+              : theme.dividerColor.withValues(alpha: 0.08),
+          width: isSelected ? 2 : 1,
+        ),
       ),
+      color: isSelected 
+          ? (isDark ? theme.colorScheme.primary.withValues(alpha: 0.12) : theme.colorScheme.primary.withValues(alpha: 0.04))
+          : null,
       child: InkWell(
-        onTap: service.isLoading
+        onTap: (service.isLoading || isSelected)
             ? null
             : () => _selectOption(context, service, option.id),
         child: Padding(
@@ -1335,6 +1375,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                       ],
                     ),
                   ),
+                  if (isSelected) ...[
+                    const SizedBox(width: 8),
+                    Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary, size: 24),
+                  ],
                   if (option.rate != null) ...[
                     const SizedBox(width: 12),
                     Text(
@@ -1352,37 +1396,71 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 const SizedBox(height: 10),
                 Builder(
                   builder: (context) {
-                    final isExpanded = _expandedOptionDescriptions.contains(option.code ?? option.id);
-                    final isLong = cleanDescription.length > 80;
+                    final key = option.code ?? option.id;
+                    final isExpanded = _expandedOptionDescriptions.contains(key);
+                    
+                    final isLong = (fullPkg != null && fullPkg.packageName.length > 50) || cleanDescription.length > 70;
                     
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Container(
                           width: double.infinity,
-                          padding: const EdgeInsets.all(10),
+                          padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.03)),
+                            color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
                           ),
-                          child: Text(
-                            cleanDescription,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: isDark ? Colors.grey[300] : Colors.grey[800],
-                              height: 1.5,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                            maxLines: isExpanded ? null : 2,
-                            overflow: isExpanded ? null : TextOverflow.ellipsis,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isExpanded && fullPkg != null ? fullPkg.packageName : cleanDescription,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: isDark ? Colors.grey[200] : Colors.grey[800],
+                                  height: 1.6,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                maxLines: isExpanded ? null : 3,
+                                overflow: isExpanded ? null : TextOverflow.ellipsis,
+                              ),
+                              if (isExpanded && fullPkg != null) ...[
+                                const Divider(height: 16, thickness: 0.5),
+                                Row(
+                                  children: [
+                                    Icon(Icons.medical_services_outlined, size: 14, color: isDark ? Colors.grey[400] : Colors.grey[600]),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: RichText(
+                                        text: TextSpan(
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                                            height: 1.4,
+                                            fontFamily: 'Roboto',
+                                          ),
+                                          children: [
+                                            const TextSpan(
+                                              text: 'Specialty: ',
+                                              style: TextStyle(fontWeight: FontWeight.bold),
+                                            ),
+                                            TextSpan(text: fullPkg.speciality),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
                           ),
                         ),
-                      if (isLong)
+                      if (isLong || (fullPkg != null))
                         InkWell(
                           onTap: () {
                             setState(() {
-                              final key = option.code ?? option.id;
                               if (isExpanded) {
                                 _expandedOptionDescriptions.remove(key);
                               } else {
@@ -1392,13 +1470,23 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                           },
                           child: Padding(
                             padding: const EdgeInsets.only(top: 8, bottom: 2),
-                            child: Text(
-                              isExpanded ? 'Show less' : 'Read more',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.bold,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  isExpanded ? 'Show less' : 'Read more detail',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    color: theme.colorScheme.primary,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                                Icon(
+                                  isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                                  size: 16,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -1425,6 +1513,23 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: isDark ? packageTypeColor : Color.lerp(packageTypeColor, Colors.black, 0.2),
                         fontWeight: FontWeight.w900,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+                  if (fullPkg != null)
+                   Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.2)),
+                    ),
+                    child: Text(
+                      fullPkg.speciality,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: isDark ? const Color(0xFF10B981) : const Color(0xFF065F46),
+                        fontWeight: FontWeight.w700,
                         fontSize: 10,
                       ),
                     ),
@@ -2210,6 +2315,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   'MAIN PACKAGE',
                   group.mainPackage!,
                   const Color(0xFF059669),
+                  rank: 1,
                 ),
               ),
 
@@ -2408,8 +2514,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     BuildContext context,
     String label,
     Map<String, dynamic> package,
-    Color accentColor,
-  ) {
+    Color accentColor, {
+    int rank = 0,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     num packageRate = 0;
     final rawRate = package['rate'] ?? package['RATE'] ?? package['Rate'];
@@ -2470,6 +2577,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
     final categoryTag = (package['category'] ?? package['PACKAGE CATEGORY'] ?? package['PACKAGE TYPE'] ?? '').toString();
     final packageCode = _extractPackageCode(package);
+    final fullPkgResult = _getPackageByCode(packageCode);
     final packageType = _resolvePackageTypeLabel(
       name: packageNameRaw,
       category: categoryTag,
@@ -2573,131 +2681,214 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             ),
           ),
 
-          // ── Title ──
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: isDark ? Colors.white : Colors.black87,
-                fontWeight: FontWeight.w900,
-                fontSize: 16,
-                height: 1.3,
-                letterSpacing: -0.2,
-              ),
-            ),
+          // ── Title Expandable ──
+          Builder(
+            builder: (context) {
+              final cardId = '${packageCode}_${label}_${title.hashCode}';
+              final isExpanded = _expandedResultCards.contains(cardId);
+              final isLongTitle = title.length > 60;
+              final hasExtra = extraDetails.isNotEmpty;
+              final showReadMore = isLongTitle || hasExtra || hasSpecialty;
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                    child: Text(
+                      title,
+                      maxLines: isExpanded ? null : 2,
+                      overflow: isExpanded ? null : TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: isDark ? Colors.white : Colors.black87,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16,
+                        height: 1.3,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                  ),
+                  
+                  if (isExpanded)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              fullPkgResult != null 
+                                ? fullPkgResult.packageName 
+                                : [packageNameRaw, ...extraDetails].join(' | '),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isDark ? Colors.grey[200] : Colors.grey[800],
+                                height: 1.5,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            if (hasSpecialty) ...[
+                              const Divider(height: 16, thickness: 0.5),
+                              Row(
+                                children: [
+                                  Icon(Icons.medical_services_outlined, size: 14, color: isDark ? Colors.grey[400] : Colors.grey[600]),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Specialty: ',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: isDark ? Colors.grey[400] : Colors.grey[600],
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Flexible(
+                                    child: Text(
+                                      specialtyRaw,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: isDark ? Colors.white70 : Colors.black87,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+
+                  if (showReadMore)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+                      child: InkWell(
+                        onTap: () {
+                          setState(() {
+                            if (isExpanded) {
+                              _expandedResultCards.remove(cardId);
+                            } else {
+                              _expandedResultCards.add(cardId);
+                            }
+                          });
+                        },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              isExpanded ? 'Show less' : 'Read more details',
+                              style: TextStyle(
+                                color: Theme.of(context).colorScheme.primary,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                            Icon(
+                              isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                              size: 16,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            }
           ),
 
 
           // ── Tags Row ──
-          if (tags.isNotEmpty || normalizedProcedureTag.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  for (final tag in tags)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: tag.color.withValues(alpha: 0.10),
-                        borderRadius: BorderRadius.circular(4),
-                        border: tag.hasBorder
-                            ? Border.all(color: tag.color.withValues(alpha: 0.30))
-                            : null,
-                      ),
-                      child: Text(
-                        tag.label,
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          color: isDark ? tag.color : Color.lerp(tag.color, Colors.black, 0.3),
-                        ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final tag in tags)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: tag.color.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: tag.color.withValues(alpha: 0.2)),
+                    ),
+                    child: Text(
+                      tag.label,
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? tag.color : Color.lerp(tag.color, Colors.black, 0.2),
                       ),
                     ),
-                  if (normalizedProcedureTag.isNotEmpty)
-                    ...normalizedProcedureTag.split('•').map((segment) {
-                      final s = segment.trim();
-                      if (s.isEmpty) return const SizedBox.shrink();
-                      // Wrap bracket-style tags like [ROUTINE WARD]
-                      final isBracket = s.startsWith('[') && s.endsWith(']');
-                      final display = isBracket ? s.substring(1, s.length - 1) : s;
-                      return Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: accentColor.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                        child: Text(
-                          display,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: isDark ? accentColor : Color.lerp(accentColor, Colors.black, 0.3),
-                          ),
-                        ),
-                      );
-                    }),
-                ],
-              ),
-            ),
-
-          // ── Extra Detail Lines (from pipe-separated descriptions) ──
-          if (extraDetails.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.02)),
-                ),
-                child: Text(
-                  extraDetails.join(' • '),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark ? Colors.grey[300] : Colors.grey[800],
-                    height: 1.5,
-                    fontWeight: FontWeight.w500,
                   ),
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ),
-
-          // ── Specialty (only if non-empty) ──
-          if (hasSpecialty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-              child: Row(
-                children: [
-                  Text(
-                    'Specialty: ',
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: isDark ? Colors.grey[400] : Colors.grey[600],
-                      fontWeight: FontWeight.w600,
+                if (hasSpecialty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.2)),
                     ),
-                  ),
-                  Flexible(
                     child: Text(
                       specialtyRaw,
                       style: TextStyle(
-                        fontSize: 11,
-                        color: isDark ? Colors.white70 : Colors.black87,
+                        fontSize: 10,
                         fontWeight: FontWeight.w700,
+                        color: isDark ? const Color(0xFF10B981) : const Color(0xFF065F46),
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ),
-                ],
+                if (normalizedProcedureTag.isNotEmpty)
+                  ...normalizedProcedureTag.split('•').map((segment) {
+                    final s = segment.trim();
+                    if (s.isEmpty) return const SizedBox.shrink();
+                    final isBracket = s.startsWith('[') && s.endsWith(']');
+                    final display = isBracket ? s.substring(1, s.length - 1) : s;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: accentColor.withValues(alpha: 0.2)),
+                      ),
+                      child: Text(
+                        display,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? accentColor : Color.lerp(accentColor, Colors.black, 0.2),
+                        ),
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
+
+          if (rank > 0) 
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+              child: Text(
+                'Top-ranked match #$rank for selected approach',
+                style: const TextStyle(
+                  color: Colors.orange,
+                  fontStyle: FontStyle.italic,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
+
 
           const SizedBox(height: 12),
         ],
@@ -2817,6 +3008,11 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     InteractiveSearchService service,
     String optionId,
   ) async {
+    final stepNum = service.currentStep?.stepNumber ?? 0;
+    if (service.selections['step_$stepNum'] == optionId) {
+      return;
+    }
+
     SearchOption? selectedOption;
     for (final option in service.currentOptions) {
       if (option.id == optionId) {
@@ -2828,7 +3024,6 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     final isPackageLike = optionId.startsWith('package_') || optionId.startsWith('addon_') || optionId.startsWith('implant_');
     final isSkip = optionId.toLowerCase().contains('skip');
     final isManual = optionId.startsWith('manual_add');
-    final stepNum = service.currentStep?.stepNumber ?? 0;
     final stepName = service.currentStep?.stepName ?? '';
 
     // Track step action
@@ -2868,6 +3063,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         message: 'Add-on packages cannot be selected as the primary procedure. Please select a main procedure first.',
         ruleLabel: 'Rule: Primary Package Required',
       );
+      if (!mounted) return;
       return;
     }
 
@@ -2878,6 +3074,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         message: 'Rule 5: Extended Length of Stay (LOS) packages can only be combined with surgical procedures. The currently selected primary package is not surgical.',
         ruleLabel: 'Rule 5 Violation: Surgery Required',
       );
+      if (!mounted) return;
       return;
     }
 
@@ -2893,9 +3090,11 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           message: 'Add-on packages cannot be selected manually as the first item. Please select a main procedure first.',
           ruleLabel: 'Rule: Primary Package Required',
         );
+        if (!mounted) return;
         return;
       }
       final selected = await _pickPackageManually(context, mode: manualMode);
+      if (!mounted) return;
       if (selected == null) {
         return;
       }
@@ -2908,7 +3107,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               content: const Text('Please select a valid package with code and name.'),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.pop(ctx),
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    if (!mounted) return;
+                  },
                   child: const Text('Close'),
                 ),
               ],
@@ -2948,6 +3150,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           message: 'This manual package is an add-on. You must select a primary package first.',
           ruleLabel: 'Rule: Primary Package Required',
         );
+        if (!mounted) return;
         return;
       }
     }
@@ -2956,6 +3159,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       optionId,
       manualPackage: manualPackagePayload,
     );
+
+    if (!mounted) return;
 
     if (success && _isStandaloneSelection(selectedOption)) {
       await _fastForwardStandaloneSelection(service);
@@ -2986,6 +3191,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           context,
           selectedOption,
         );
+        if (!mounted) return;
       }
     }
 
@@ -3042,6 +3248,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       }
 
       final moved = await service.submitSelection(skip.id);
+      if (!mounted) return;
       if (!moved) return;
     }
   }
@@ -3108,30 +3315,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     return scoped.isNotEmpty ? scoped : valid;
   }
 
-  Future<void> _ensureManualSearchPoolLoaded() async {
-    if (_manualSearchLoaded) return;
-    
-    // Performance: Load assets first in main thread
-    final packagesRaw = await rootBundle.loadString('assets/maa_packages.json');
-    final roboticRaw = await rootBundle.loadString('assets/maa_robotic_surgeries.json');
 
-    // Performance: Use compute to parse large JSON off-thread to prevent UI jank
-    final results = await compute(_parseManualPackages, [
-      {'data': packagesRaw, 'type': 'Standard'},
-      {'data': roboticRaw, 'type': 'Robotic'},
-    ]);
-
-    final dedup = <String, MedicalPackage>{};
-    for (final pkg in results) {
-      final code = pkg.packageCode.trim();
-      if (code.isNotEmpty) {
-        dedup[code] = pkg;
-      }
-    }
-
-    _manualSearchPool = dedup.values.toList();
-    _manualSearchLoaded = true;
-  }
 
   Future<MedicalPackage?> _pickPackageManually(
     BuildContext context, {
@@ -3160,11 +3344,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               debouncer.run(() {
                 if (!dialogContext.mounted) return;
                 final q = query.trim().toLowerCase();
-                final source = showAll ? allCandidates : scopedCandidates;
                 
                 final newFiltered = q.isEmpty
-                  ? List<MedicalPackage>.from(source)
-                  : source.where((pkg) {
+                  ? List<MedicalPackage>.from(showAll ? allCandidates : scopedCandidates)
+                  : (showAll ? allCandidates : scopedCandidates).where((pkg) {
                       final hay = '${pkg.packageCode} ${pkg.packageName} ${pkg.speciality} ${pkg.packageCategory}'.toLowerCase();
                       return hay.contains(q);
                     }).toList();
@@ -3325,22 +3508,161 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                                                   ),
                                                 ),
                                                 const SizedBox(height: 4),
-                                                Text(
-                                                  pkg.packageName,
-                                                  maxLines: 2,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                                const SizedBox(height: 4),
-                                                Text(
-                                                  pkg.speciality,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
-                                                    color: Colors.grey[600],
-                                                  ),
+                                                Builder(
+                                                  builder: (context) {
+                                                    final isExpanded = _expandedManualSearchItems.contains(pkg.packageCode);
+                                                    final isLong = pkg.packageName.length > 50 || pkg.speciality.length > 40;
+
+                                                    return Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        Text(
+                                                          pkg.packageName,
+                                                          maxLines: isExpanded ? null : 2,
+                                                          overflow: isExpanded ? null : TextOverflow.ellipsis,
+                                                          style: Theme.of(dialogContext).textTheme.bodyMedium?.copyWith(
+                                                            fontWeight: FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                        const SizedBox(height: 4),
+                                                        Text(
+                                                          pkg.speciality,
+                                                          maxLines: isExpanded ? null : 1,
+                                                          overflow: isExpanded ? null : TextOverflow.ellipsis,
+                                                          style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                                                            color: Colors.grey[600],
+                                                          ),
+                                                        ),
+                                                        if (isExpanded) ...[
+                                                          const SizedBox(height: 10),
+                                                          Container(
+                                                            width: double.infinity,
+                                                            padding: const EdgeInsets.all(12),
+                                                            decoration: BoxDecoration(
+                                                              color: Theme.of(dialogContext).brightness == Brightness.dark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                                                              borderRadius: BorderRadius.circular(10),
+                                                              border: Border.all(color: Theme.of(dialogContext).brightness == Brightness.dark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
+                                                            ),
+                                                            child: Column(
+                                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                                              children: [
+                                                                Text(
+                                                                  pkg.packageName,
+                                                                  style: Theme.of(dialogContext).textTheme.bodySmall?.copyWith(
+                                                                    color: Theme.of(dialogContext).brightness == Brightness.dark ? Colors.grey[200] : Colors.grey[800],
+                                                                    height: 1.6,
+                                                                    fontSize: 12.5,
+                                                                    fontWeight: FontWeight.w500,
+                                                                  ),
+                                                                ),
+                                                                const Divider(height: 16, thickness: 0.5),
+                                                                Row(
+                                                                  children: [
+                                                                    Icon(Icons.medical_services_outlined, size: 14, color: Theme.of(dialogContext).brightness == Brightness.dark ? Colors.grey[400] : Colors.grey[600]),
+                                                                    const SizedBox(width: 8),
+                                                                    Expanded(
+                                                                      child: RichText(
+                                                                        text: TextSpan(
+                                                                          style: TextStyle(
+                                                                            fontSize: 11.5,
+                                                                            color: Theme.of(dialogContext).brightness == Brightness.dark ? const Color(0xFFCBD5E1) : const Color(0xFF475569),
+                                                                            height: 1.4,
+                                                                            fontFamily: 'Roboto',
+                                                                          ),
+                                                                          children: [
+                                                                            const TextSpan(
+                                                                              text: 'Specialty: ',
+                                                                              style: TextStyle(fontWeight: FontWeight.bold),
+                                                                            ),
+                                                                            TextSpan(text: pkg.speciality),
+                                                                          ],
+                                                                        ),
+                                                                      ),
+                                                                    ),
+                                                                  ],
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        ],
+                                                        
+                                                        if (isLong)
+                                                          InkWell(
+                                                            onTap: () {
+                                                              setDialogState(() {
+                                                                if (isExpanded) {
+                                                                  _expandedManualSearchItems.remove(pkg.packageCode);
+                                                                } else {
+                                                                  _expandedManualSearchItems.add(pkg.packageCode);
+                                                                }
+                                                              });
+                                                            },
+                                                            child: Padding(
+                                                              padding: const EdgeInsets.symmetric(vertical: 6),
+                                                              child: Row(
+                                                                mainAxisSize: MainAxisSize.min,
+                                                                children: [
+                                                                  Text(
+                                                                    isExpanded ? 'Show less' : 'Read more detail',
+                                                                    style: TextStyle(
+                                                                      fontSize: 11.5,
+                                                                      color: Theme.of(dialogContext).colorScheme.primary,
+                                                                      fontWeight: FontWeight.w800,
+                                                                    ),
+                                                                  ),
+                                                                  Icon(
+                                                                    isExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                                                                    size: 16,
+                                                                    color: Theme.of(dialogContext).colorScheme.primary,
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        Row(
+                                                          children: [
+                                                            Container(
+                                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                              decoration: BoxDecoration(
+                                                                color: (isAddon ? const Color(0xFF0EA5E9) : const Color(0xFF10B981)).withValues(alpha: 0.1),
+                                                                borderRadius: BorderRadius.circular(6),
+                                                                border: Border.all(color: (isAddon ? const Color(0xFF0EA5E9) : const Color(0xFF10B981)).withValues(alpha: 0.2)),
+                                                              ),
+                                                              child: Text(
+                                                                isAddon ? 'Add On' : 'Regular',
+                                                                style: Theme.of(dialogContext).textTheme.labelSmall?.copyWith(
+                                                                  fontSize: 9.5,
+                                                                  fontWeight: FontWeight.w800,
+                                                                  color: Theme.of(dialogContext).brightness == Brightness.dark 
+                                                                    ? (isAddon ? const Color(0xFF38BDF8) : const Color(0xFF34D399))
+                                                                    : (isAddon ? const Color(0xFF0369A1) : const Color(0xFF065F46)),
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            const SizedBox(width: 8),
+                                                            Container(
+                                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                                              decoration: BoxDecoration(
+                                                                color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                                                                borderRadius: BorderRadius.circular(6),
+                                                                border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.2)),
+                                                              ),
+                                                              child: Text(
+                                                                pkg.speciality,
+                                                                style: Theme.of(dialogContext).textTheme.labelSmall?.copyWith(
+                                                                  fontSize: 9.5,
+                                                                  fontWeight: FontWeight.w800,
+                                                                  color: Theme.of(dialogContext).brightness == Brightness.dark 
+                                                                    ? const Color(0xFF34D399)
+                                                                    : const Color(0xFF065F46),
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ],
+                                                    );
+                                                  },
                                                 ),
                                               ],
                                             ),
@@ -3398,6 +3720,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     final cartService = context.read<CartService>();
     if (!cartService.isLoaded) {
       await cartService.loadCarts();
+      if (!mounted) return;
     }
 
     // ── Build merged term groups (same logic as _buildFinalRecommendation) ──
@@ -3551,17 +3874,15 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     if (!mounted) return;
     // Feedback provided by navigation to Cart screen and UI state
     
-    // Count final "Use This Selection" as one smart-search usage event.
+    FunnelAnalyticsService.trackSmartSearchComplete(widget.initialQuery);
+    _flowCompleted = true;
+
     await AiUsageTrackerService.recordSmartSearch(
       promptTokens: 1,
       completionTokens: 1,
     );
-
-    FunnelAnalyticsService.trackUseSelection(packagesToSave.length);
-    FunnelAnalyticsService.trackSmartSearchComplete(widget.initialQuery);
-    _flowCompleted = true;
-
     if (!mounted) return;
+
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const CartScreen()),
       (_) => false,

@@ -361,7 +361,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                                   shape: BoxShape.circle,
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.white.withOpacity(0.3),
+                                      color: Colors.white.withValues(alpha: 0.3),
                                       blurRadius: 30,
                                       spreadRadius: 10,
                                     ),
@@ -378,23 +378,38 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                               position: _logoSlide,
                               child: Transform.scale(
                                 scale: _logoScale.value * _logoPulse.value,
-                                child: Container(
-                                  width: 100,
-                                  height: 100,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF0068F0), // Matches android_12 icon background
-                                    shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withOpacity(0.2),
-                                        blurRadius: 30,
-                                        offset: const Offset(0, 10),
+                                child: Transform.rotate(
+                                  angle: _logoRock.value,
+                                  child: Container(
+                                    width: 110,
+                                    height: 110,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(28),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.12),
+                                          blurRadius: 15,
+                                          offset: const Offset(0, 8),
+                                        ),
+                                        BoxShadow(
+                                          color: Colors.white.withValues(alpha: 0.1),
+                                          blurRadius: 1,
+                                          spreadRadius: 1,
+                                        ),
+                                      ],
+                                      border: Border.all(
+                                        color: Colors.white.withValues(alpha: 0.4),
+                                        width: 1.5,
                                       ),
-                                    ],
-                                  ),
-                                  child: MedicalMagnifierIcon(
-                                    rockAngle: _logoRock.value,
-                                    size: 100,
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(28),
+                                      child: Image.asset(
+                                        'assets/icon.png',
+                                        fit: BoxFit.cover,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
@@ -441,9 +456,9 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                           borderRadius: BorderRadius.circular(2),
                           gradient: LinearGradient(
                             colors: [
-                              Colors.white.withOpacity(0),
-                              Colors.white.withOpacity(0.8),
-                              Colors.white.withOpacity(0),
+                              Colors.white.withValues(alpha: 0),
+                              Colors.white.withValues(alpha: 0.8),
+                              Colors.white.withValues(alpha: 0),
                             ],
                           ),
                         ),
@@ -462,7 +477,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,
-                              color: Colors.white.withOpacity(0.85),
+                              color: Colors.white.withValues(alpha: 0.85),
                               letterSpacing: 0.8,
                             ),
                           ),
@@ -472,7 +487,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w400,
-                              color: Colors.white.withOpacity(0.6),
+                              color: Colors.white.withValues(alpha: 0.6),
                               letterSpacing: 1.2,
                             ),
                           ),
@@ -488,16 +503,16 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.12),
+                          color: Colors.white.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white.withOpacity(0.15)),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
                         ),
                         child: Text(
                           '✦ Search · Select · Verify ✦',
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
-                            color: Colors.white.withOpacity(0.9),
+                            color: Colors.white.withValues(alpha: 0.9),
                             letterSpacing: 1.5,
                           ),
                         ),
@@ -525,7 +540,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                               'Presented by',
                               style: TextStyle(
                                 fontSize: 10,
-                                color: Colors.white.withOpacity(0.4),
+                                color: Colors.white.withValues(alpha: 0.4),
                                 letterSpacing: 1,
                               ),
                             ),
@@ -535,7 +550,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
-                                color: Colors.white.withOpacity(0.6),
+                                color: Colors.white.withValues(alpha: 0.6),
                                 letterSpacing: 1.2,
                               ),
                             ),
@@ -568,7 +583,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.white.withOpacity(0.3),
+                  color: Colors.white.withValues(alpha: 0.3),
                   blurRadius: 6,
                 ),
               ],
@@ -599,7 +614,7 @@ class _DashedCirclePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withOpacity(0.15)
+      ..color = Colors.white.withValues(alpha: 0.15)
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
 
@@ -612,7 +627,7 @@ class _DashedCirclePainter extends CustomPainter {
 
     for (int i = 0; i < dashCount; i++) {
       final startAngle = i * dashAngle;
-      final sweepAngle = dashAngle * (1 - gapRatio);
+      const sweepAngle = dashAngle * (1 - gapRatio);
       canvas.drawArc(
         Rect.fromCircle(center: center, radius: radius),
         startAngle,
@@ -669,11 +684,11 @@ class _PulsingDotsState extends State<_PulsingDots> with SingleTickerProviderSta
                 width: 10,
                 height: 10,
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.7 + 0.3 * scale),
+                  color: Colors.white.withValues(alpha: 0.7 + 0.3 * scale),
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.white.withOpacity(0.3 * scale),
+                      color: Colors.white.withValues(alpha: 0.3 * scale),
                       blurRadius: 8,
                       spreadRadius: 2,
                     ),
