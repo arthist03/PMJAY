@@ -11,7 +11,7 @@ import 'home_screen.dart';
 import 'auth/onboarding_screen.dart';
 import 'disclaimer_screen.dart';
 import 'auth/login_screen.dart';
-import '../widgets/app_logo.dart';
+import '../widgets/animated_medical_magnifier.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -378,20 +378,23 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                               position: _logoSlide,
                               child: Transform.scale(
                                 scale: _logoScale.value * _logoPulse.value,
-                                child: Transform.rotate(
-                                  angle: _logoRock.value,
-                                  child: Container(
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(30),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: Colors.black.withOpacity(0.2),
-                                          blurRadius: 30,
-                                          offset: const Offset(0, 10),
-                                        ),
-                                      ],
-                                    ),
-                                    child: const AppLogo(size: 100),
+                                child: Container(
+                                  width: 100,
+                                  height: 100,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF0068F0), // Matches android_12 icon background
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withOpacity(0.2),
+                                        blurRadius: 30,
+                                        offset: const Offset(0, 10),
+                                      ),
+                                    ],
+                                  ),
+                                  child: MedicalMagnifierIcon(
+                                    rockAngle: _logoRock.value,
+                                    size: 100,
                                   ),
                                 ),
                               ),
