@@ -27,12 +27,12 @@ const Users = () => {
         );
         if (toMigrate.length === 0) return;
         toMigrate.forEach(u => {
-            updateDocument(u.id, { aiEnabled: true }).catch(() => {});
+            updateDocument(u.id, { aiEnabled: true }).catch(() => { });
         });
         if (toMigrate.length > 0) {
             console.log(`[AI Migration] Granted aiEnabled=true to ${toMigrate.length} existing active users.`);
         }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [users?.length]);
 
 
@@ -45,7 +45,7 @@ const Users = () => {
     const [editUser, setEditUser] = useState(null);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isViewModalOpen, setIsViewModalOpen] = useState(false);
-    
+
     // Push Notification State
     const [isPushModalOpen, setIsPushModalOpen] = useState(false);
     const [pushTargetType, setPushTargetType] = useState('all'); // 'all' | 'selected' | 'individual'
@@ -176,7 +176,7 @@ const Users = () => {
 
     const handleSendPush = async (e) => {
         e.preventDefault();
-        
+
         let targetUsers = [];
         if (pushTargetType === 'selected') {
             targetUsers = users.filter(u => pushTargetIds.includes(u.id) && u.fcmToken);
@@ -230,7 +230,7 @@ const Users = () => {
 
             const data = await response.json();
             const successful = data.sent || 0;
-            
+
             if (successful === 0) {
                 toast.error("All push notifications failed. Check Server Key.", { id: toastId });
             } else {
@@ -249,19 +249,28 @@ const Users = () => {
 
     const isSuperAdmin = currentUser && currentUser.role === 'super_admin';
 
+    const isActuallyOnline = (row) => {
+        if (!row.isOnline) return false;
+        if (!row.lastActiveAt) return true; // Fallback if old code set isOnline without timestamp
+        const lastActiveMs = typeof row.lastActiveAt.toDate === 'function' ? row.lastActiveAt.toDate().getTime() : new Date(row.lastActiveAt).getTime();
+        const now = Date.now();
+        // Considered online if the last ping was within the last 10 seconds (10000 ms)
+        return (now - lastActiveMs) <= 10000;
+    };
+
     const columns = [
         { header: '#', width: '50px', render: (_, index) => index + 1 },
-        { 
-            header: 'Name', 
-            accessor: 'fullName', 
+        {
+            header: 'Name',
+            accessor: 'fullName',
             render: (row) => (
                 <div className="font-medium" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    {row.isOnline && (
+                    {isActuallyOnline(row) && (
                         <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10B981', boxShadow: '0 0 6px #10B981', flexShrink: 0 }} title="Online"></div>
                     )}
                     {row.fullName || 'N/A'}
                 </div>
-            ) 
+            )
         },
         { header: 'Department', accessor: 'department' },
         { header: 'Position', accessor: 'position' },
@@ -280,7 +289,7 @@ const Users = () => {
             header: 'AI Access',
             width: '130px',
             render: (row) => (
-                <div 
+                <div
                     className="ai-toggle-wrapper"
                     onClick={() => handleToggleAiAccess(row)}
                     title={row.aiEnabled !== false ? 'AI enabled — click to revoke' : 'AI disabled — click to grant'}
@@ -312,7 +321,7 @@ const Users = () => {
         <Layout>
             <div className="page-header">
                 <div style={{ minWidth: 0 }}>
-                  <h1 style={{ fontSize: 'clamp(1.1rem, 4vw, 1.75rem)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Users Management</h1>
+                    <h1 style={{ fontSize: 'clamp(1.1rem, 4vw, 1.75rem)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Users Management</h1>
                 </div>
                 <div className="page-header-actions">
                     {currentUser && currentUser.role === 'super_admin' && (
@@ -365,10 +374,10 @@ const Users = () => {
             </div>
 
             <div className="card">
-                <DataTable 
-                    columns={columns} 
-                    data={filteredUsers} 
-                    rowClassName={(row) => row.isOnline ? 'online-row' : ''} 
+                <DataTable
+                    columns={columns}
+                    data={filteredUsers}
+                    rowClassName={(row) => isActuallyOnline(row) ? 'online-row' : ''}
                 />
                 {loading && <div style={{ padding: '1rem' }}><p>Loading...</p></div>}
             </div>
@@ -477,9 +486,9 @@ const Users = () => {
 
             {/* Push Notification Modal (Super Admin Only) */}
             {currentUser && currentUser.role === 'super_admin' && (
-                <Modal 
-                    isOpen={isPushModalOpen} 
-                    onClose={() => setIsPushModalOpen(false)} 
+                <Modal
+                    isOpen={isPushModalOpen}
+                    onClose={() => setIsPushModalOpen(false)}
                     title="Broadcast Push"
                     size="lg"
                 >
@@ -519,24 +528,24 @@ const Users = () => {
                                 <div className="modern-user-selector">
                                     <div className="selector-header">
                                         <Search size={14} className="selector-icon" />
-                                        <input 
-                                            type="text" 
-                                            placeholder="Search users..." 
-                                            value={pushUserSearch} 
+                                        <input
+                                            type="text"
+                                            placeholder="Search users..."
+                                            value={pushUserSearch}
                                             onChange={e => setPushUserSearch(e.target.value)}
                                         />
                                         <div className="selection-count">
-                                            {pushTargetIds.length} <span style={{opacity: 0.7}}>Selected</span>
+                                            {pushTargetIds.length} <span style={{ opacity: 0.7 }}>Selected</span>
                                         </div>
                                     </div>
                                     <div className="user-list-scroller">
                                         {filteredPushUsers.map(user => (
                                             <label key={user.id} className={`user-item-row ${pushTargetIds.includes(user.id) ? 'selected' : ''} ${!user.fcmToken ? 'row-disabled' : ''}`}>
                                                 <div className="checkbox-wrap">
-                                                    <input 
-                                                        type="checkbox" 
-                                                        checked={pushTargetIds.includes(user.id)} 
-                                                        onChange={() => togglePushUser(user.id)} 
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={pushTargetIds.includes(user.id)}
+                                                        onChange={() => togglePushUser(user.id)}
                                                         disabled={!user.fcmToken}
                                                     />
                                                 </div>

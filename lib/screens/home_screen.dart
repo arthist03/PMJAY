@@ -46,6 +46,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   SearchMode _searchMode = SearchMode.normal;
   Timer? _debounce;
   Timer? _internetTimer;
+  Timer? _presenceTimer;
   Map<String, dynamic>? _updateInfo; // Store update info for banner
   bool _hasInternet = true;
 
@@ -103,6 +104,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     _checkInternetStatus();
     _internetTimer = Timer.periodic(const Duration(seconds: 6), (_) {
       _checkInternetStatus();
+    });
+
+    _presenceTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+      final auth = context.read<AuthService>();
+      if (auth.currentUser != null && mounted) {
+        auth.setOnlineStatus(true);
+      }
     });
   }
 
@@ -181,10 +189,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _internetTimer?.cancel();
+    _presenceTimer?.cancel();
+    _debounce?.cancel();
     _searchController.dispose();
     _scrollController.dispose();
-    _debounce?.cancel();
-    _internetTimer?.cancel();
     _pulseController?.dispose();
     super.dispose();
   }
@@ -314,7 +323,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                         color: const Color(0xFF4F46E5).withOpacity(0.7)),
                     const SizedBox(width: 5),
                     Text(
-                      'Managed by your Super Admin',
+                      'Managed by Team MediPackages',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: const Color(0xFF4F46E5).withOpacity(0.7),
                         fontWeight: FontWeight.w600,

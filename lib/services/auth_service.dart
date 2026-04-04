@@ -328,6 +328,7 @@ class AuthService extends ChangeNotifier {
         'lastLogin': FieldValue.serverTimestamp(),
         'loginCount': FieldValue.increment(1),
         'isOnline': true, // also set online when logging in
+        'lastActiveAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
       // Non-critical, just log
