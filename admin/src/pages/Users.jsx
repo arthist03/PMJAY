@@ -10,7 +10,6 @@ import Modal from '../components/Modal';
 import { useCollection, useFirestore } from '../hooks/useFirestore';
 import { useExport } from '../hooks/useExport';
 import { useAuth } from '../hooks/authContext';
-import { getFcmAccessToken } from '../utils/fcmAuth';
 import '../styles/global.css';
 
 const Users = () => {
@@ -153,60 +152,44 @@ const Users = () => {
             }
         }
 
-        const saKey = import.meta.env.VITE_FIREBASE_SERVICE_ACCOUNT;
-        if (!saKey) {
-            toast.error("VITE_FIREBASE_SERVICE_ACCOUNT is missing in environment.");
+        const backendUrl = import.meta.env.VITE_BACKEND_URL;
+        const backendKey = import.meta.env.VITE_BACKEND_API_KEY;
+
+        if (!backendUrl || !backendKey) {
+            toast.error("Backend config (VITE_BACKEND_URL/API_KEY) is missing.");
             return;
         }
 
         setIsPushing(true);
-        const toastId = toast.loading(`Authenticating & Sending to ${targetUsers.length} user(s)...`);
+        const toastId = toast.loading(`Broadcasting via secure backend to ${targetUsers.length} user(s)...`);
 
         try {
-            // Generate OAuth Access Token client-side using native Web Crypto API
-            const { token: accessToken, projectId } = await getFcmAccessToken(saKey);
+            // Prepare messages for batch proxying
+            const messages = targetUsers.map(user => ({
+                token: user.fcmToken,
+                title: pushTitle.replace(/{{name}}/g, user.fullName?.split(' ')[0] || 'User'),
+                body: pushBody.replace(/{{name}}/g, user.fullName?.split(' ')[0] || 'User'),
+                icon: "not_icon",
+                color: "#0052D4"
+            }));
 
-            // Send HTTP v1 requests concurrently with Promise.allSettled
-            const fetchPromises = targetUsers.map(user => {
-                const personalizedTitle = pushTitle.replace(/{{name}}/g, user.fullName?.split(' ')[0] || 'User');
-                const personalizedBody = pushBody.replace(/{{name}}/g, user.fullName?.split(' ')[0] || 'User');
-
-                return fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${accessToken}`
-                    },
-                    body: JSON.stringify({
-                        message: {
-                            token: user.fcmToken,
-                            notification: {
-                                title: personalizedTitle,
-                                body: personalizedBody,
-                            },
-                            android: {
-                                notification: {
-                                    icon: "not_icon",
-                                    color: "#0052D4"
-                                }
-                            },
-                            apns: {
-                                payload: {
-                                    aps: {
-                                        sound: "default"
-                                    }
-                                }
-                            },
-                            data: {
-                                click_action: "FLUTTER_NOTIFICATION_CLICK"
-                            }
-                        }
-                    })
-                });
+            // Proxy to backend (Secures the Service Account Key)
+            const response = await fetch(`${backendUrl}/send-push`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-API-Key': backendKey
+                },
+                body: JSON.stringify({ messages })
             });
 
-            const results = await Promise.allSettled(fetchPromises);
-            const successful = results.filter(r => r.status === 'fulfilled' && r.value.ok).length;
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.detail || "Backend proxy failed");
+            }
+
+            const data = await response.json();
+            const successful = data.sent || 0;
             
             if (successful === 0) {
                 toast.error("All push notifications failed. Check Server Key.", { id: toastId });
