@@ -87,6 +87,8 @@ class NotificationService {
       'Admin Notifications',
       importance: Importance.max,
       priority: Priority.high,
+      icon: 'not_icon',
+      largeIcon: DrawableResourceAndroidBitmap('app_icon'),
       color: Color(0xFF0052D4),
     );
     const NotificationDetails details = NotificationDetails(android: androidDetails, iOS: DarwinNotificationDetails());
@@ -122,6 +124,8 @@ class NotificationService {
                     'Daily Motivation',
                     importance: Importance.defaultImportance,
                     priority: Priority.defaultPriority,
+                    icon: 'not_icon',
+                    largeIcon: DrawableResourceAndroidBitmap('app_icon'),
                     color: Color(0xFF0052D4),
                 ),
             ),

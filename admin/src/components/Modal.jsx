@@ -1,12 +1,12 @@
 import { X } from 'lucide-react';
 import '../styles/global.css';
 
-const Modal = ({ isOpen, onClose, title, children }) => {
+const Modal = ({ isOpen, onClose, title, children, size }) => {
     if (!isOpen) return null;
 
     return (
         <div className="modal-backdrop" onClick={onClose}>
-            <div className="modal-content" onClick={e => e.stopPropagation()}>
+            <div className={`modal-content ${size || 'md'}`} onClick={e => e.stopPropagation()}>
                 <div className="modal-header">
                     <h2 className="modal-title">{title}</h2>
                     <button className="close-btn" onClick={onClose}>
@@ -36,13 +36,18 @@ const Modal = ({ isOpen, onClose, title, children }) => {
         .modal-content {
           background: white;
           border-radius: var(--radius-lg);
-          width: 100%;
-          max-width: 500px;
+          width: 95%;
+          max-width: var(--modal-width, 500px);
           max-height: 90vh;
           overflow-y: auto;
           box-shadow: var(--shadow-md);
           animation: scaleIn 0.2s ease-out;
         }
+
+        .modal-content.sm { --modal-width: 400px; }
+        .modal-content.md { --modal-width: 600px; }
+        .modal-content.lg { --modal-width: 850px; }
+        .modal-content.xl { --modal-width: 1100px; }
 
         .modal-header {
           display: flex;
