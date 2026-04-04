@@ -68,6 +68,7 @@ class InteractiveSearchScreen extends StatefulWidget {
 class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   late InteractiveSearchService _service;
   bool _initialized = false;
+  bool _aiAccessDenied = false;  // ← AI access gate flag
   List<MedicalPackage> _manualSearchPool = [];
   bool _manualSearchLoaded = false;
   List<Map<String, dynamic>> _selectedImplantsInFlow = [];
@@ -602,6 +603,13 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     _standaloneSelectedInFlow = false;
     _initialized = true;
 
+    // ━━ AI Access Gate ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    final hasAccess = await AiUsageTrackerService.checkAiAccess();
+    if (!hasAccess) {
+      if (mounted) setState(() => _aiAccessDenied = true);
+      return;
+    }
+
     // Pre-load manual pool so we can show full package details (read more) in Step cards
     unawaited(_ensureManualSearchPoolLoaded());
 
@@ -676,6 +684,20 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       return Scaffold(
         appBar: AppBar(title: const Text('Interactive Smart Search')),
         body: const Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    // ━━ AI Access Denied ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+    if (_aiAccessDenied) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Smart Package Selection'),
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+        body: _buildAiAccessDeniedState(context),
       );
     }
 
@@ -921,6 +943,134 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Full-screen widget shown when the user doesn't have aiEnabled permission.
+  Widget _buildAiAccessDeniedState(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: Container(
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? [const Color(0xFF1A1E2E), const Color(0xFF0F1320)]
+                  : [const Color(0xFFFFFFFF), const Color(0xFFF6F8FF)],
+            ),
+            border: Border.all(
+              color: const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.3 : 0.2),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.3 : 0.15),
+                blurRadius: 36,
+                offset: const Offset(0, 14),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Icon
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF4F46E5).withValues(alpha: 0.4),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.lock_outline_rounded, color: Colors.white, size: 34),
+              ),
+              const SizedBox(height: 24),
+
+              Text(
+                'AI Access Required',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.055)
+                      : const Color(0xFFEEF2FF),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.25 : 0.18),
+                  ),
+                ),
+                child: Text(
+                  'Smart Search and OCR Scanner are premium AI features.\n\nTo activate AI on your account, please contact the MediPackages Team.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: isDark ? Colors.white70 : const Color(0xFF374151),
+                    height: 1.6,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.verified_rounded, size: 13,
+                      color: const Color(0xFF4F46E5).withValues(alpha: 0.7)),
+                  const SizedBox(width: 5),
+                  Text(
+                    'Access managed by your Super Admin',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: const Color(0xFF4F46E5).withValues(alpha: 0.7),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 28),
+
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.arrow_back_rounded, size: 18),
+                  label: const Text('Go Back',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF4F46E5),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
                   ),
                 ),
               ),

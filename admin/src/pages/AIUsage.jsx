@@ -19,6 +19,8 @@ const AIUsage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selectedUserId, setSelectedUserId] = useState(null);
+  const [isEditingLimit, setIsEditingLimit] = useState(false);
+  const [editLimitVal, setEditLimitVal] = useState('');
 
   const rows = useMemo(() => {
     return users
@@ -68,6 +70,23 @@ const AIUsage = () => {
     } catch (error) {
       console.error('Failed to reset tokens:', error);
       toast.error('Failed to reset tokens.');
+    }
+  };
+
+  const handleSaveLimit = async () => {
+    if (!selectedUserId || editLimitVal === '') return;
+    const parsed = parseInt(editLimitVal, 10);
+    if (isNaN(parsed) || parsed < 1) {
+      toast.error('Enter a valid limit greater than 0.');
+      return;
+    }
+    try {
+      await updateDoc(doc(db, 'users', selectedUserId), { aiLimit: parsed });
+      toast.success(`User AI limit updated to ${parsed}`);
+      setIsEditingLimit(false);
+    } catch (error) {
+      console.error(error);
+      toast.error('Failed to update limit.');
     }
   };
 
@@ -301,7 +320,7 @@ const AIUsage = () => {
 
       <Modal
         isOpen={Boolean(selectedUserId)}
-        onClose={() => setSelectedUserId(null)}
+        onClose={() => { setSelectedUserId(null); setIsEditingLimit(false); }}
         title="AI Usage Details"
       >
         {selectedUser && (
@@ -332,9 +351,34 @@ const AIUsage = () => {
                 <label>Tokens Today</label>
                 <strong>{selectedUser.aiTokensToday}</strong>
               </div>
-              <div className="metric-card">
-                <label>Daily Limit</label>
-                <strong>{selectedUser.aiLimit}</strong>
+              <div className="metric-card" style={currentUser?.role === 'super_admin' ? { gridColumn: '1 / -1', padding: '0.85rem' } : {}}>
+                {currentUser?.role === 'super_admin' ? (
+                  <>
+                    <label style={{ marginBottom: '6px' }}>Daily Limit Override</label>
+                    {isEditingLimit ? (
+                      <div style={{ display: 'flex', gap: '0.5rem', marginTop: '4px' }}>
+                        <input 
+                          type="number" 
+                          value={editLimitVal} 
+                          onChange={e => setEditLimitVal(e.target.value)} 
+                          style={{ width: '80px', padding: '0.35rem', borderRadius: '6px', border: '1px solid var(--border-color)' }}
+                        />
+                        <button onClick={handleSaveLimit} className="btn btn-success btn-sm">Save</button>
+                        <button onClick={() => setIsEditingLimit(false)} className="btn btn-secondary btn-sm" style={{ background: '#f1f5f9', color: '#475569' }}>Cancel</button>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginTop: '2px' }}>
+                        <strong style={{ fontSize: '1.1rem' }}>{selectedUser.aiLimit} <span style={{fontSize: '0.75rem', color: '#64748b', fontWeight: 500}}>requests/day</span></strong>
+                        <button onClick={() => { setEditLimitVal(selectedUser.aiLimit); setIsEditingLimit(true); }} className="btn btn-secondary btn-sm" style={{ padding: '0.2rem 0.5rem', background: '#e0e7ff', color: '#4338ca', border: 'none' }}>Edit</button>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <label>Daily Limit</label>
+                    <strong>{selectedUser.aiLimit}</strong>
+                  </>
+                )}
               </div>
               <div className="metric-card">
                 <label>Remaining</label>

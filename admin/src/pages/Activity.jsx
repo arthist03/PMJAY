@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { collection, query, orderBy, limit, onSnapshot, where, Timestamp } from 'firebase/firestore';
 import { format, subDays, startOfDay } from 'date-fns';
 import { Activity as ActivityIcon, TrendingDown, Search, BarChart3, Zap, ArrowRight, Clock, Users } from 'lucide-react';
@@ -36,7 +36,17 @@ const useEvents = (dayRange = 7) => {
    ──────────────────────────────────────────────────────────────── */
 const Activity = () => {
   const [range, setRange] = useState(7);
+  const [fading, setFading] = useState(false);
   const { events, loading } = useEvents(range);
+
+  const handleRangeChange = useCallback((d) => {
+    if (d === range) return;
+    setFading(true);
+    setTimeout(() => {
+      setRange(d);
+      setTimeout(() => setFading(false), 50);
+    }, 180);
+  }, [range]);
 
   /* ── Derived analytics ─────────────────────────────────────── */
 
@@ -136,19 +146,29 @@ const Activity = () => {
       <div className="act-header">
         <div>
           <h1>Activity</h1>
-          <p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>App-wide user behavior & funnel analytics</p>
+          <p style={{ color: 'var(--text-secondary)', marginTop: 4 }}>App-wide user behavior &amp; funnel analytics</p>
         </div>
         <div className="act-range-pills">
           {[1, 7, 14, 30].map((d) => (
-            <button key={d} className={`act-pill ${range === d ? 'active' : ''}`} onClick={() => setRange(d)}>
+            <button
+              key={d}
+              className={`act-pill ${range === d ? 'active' : ''}`}
+              onClick={() => handleRangeChange(d)}
+            >
               {d === 1 ? 'Today' : `${d}D`}
             </button>
           ))}
         </div>
       </div>
 
-      {loading && <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>Loading events...</div>}
+      {loading && (
+        <div style={{ padding: '2rem', textAlign: 'center', color: 'var(--text-secondary)' }}>
+          <div className="act-loading-dots"><span /><span /><span /></div>
+          <p style={{ marginTop: '0.75rem', fontSize: '0.9rem' }}>Loading events…</p>
+        </div>
+      )}
 
+      <div className={`act-content ${fading ? 'act-fade-out' : 'act-fade-in'}`}>
       {!loading && analytics && (
         <>
           {/* Summary Cards */}
@@ -252,20 +272,24 @@ const Activity = () => {
                 {Object.keys(analytics.stepBreakdown).length > 0 && (
                   <>
                     <h3 style={{ margin: '1.2rem 0 0.5rem', fontSize: '0.95rem', fontWeight: 700 }}>Step Breakdown</h3>
-                    <table className="act-table">
-                      <thead><tr><th>Step</th><th>Interactions</th><th>Selected</th><th>Skipped</th><th>Manual</th></tr></thead>
-                      <tbody>
-                        {Object.entries(analytics.stepBreakdown).map(([step, data]) => (
-                          <tr key={step}>
-                            <td style={{ fontWeight: 600 }}>{step}</td>
-                            <td>{data.total}</td>
-                            <td style={{ color: '#10b981' }}>{data.select}</td>
-                            <td style={{ color: '#f59e0b' }}>{data.skip}</td>
-                            <td style={{ color: '#8b5cf6' }}>{data.manual}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                    <div style={{ maxHeight: '230px', overflowY: 'auto', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                      <table className="act-table" style={{ marginBottom: 0 }}>
+                        <thead style={{ position: 'sticky', top: 0, background: '#f8fafc', zIndex: 1 }}>
+                          <tr><th>Step</th><th>Interactions</th><th>Selected</th><th>Skipped</th><th>Manual</th></tr>
+                        </thead>
+                        <tbody>
+                          {Object.entries(analytics.stepBreakdown).map(([step, data]) => (
+                            <tr key={step}>
+                              <td style={{ fontWeight: 600 }}>{step}</td>
+                              <td>{data.total}</td>
+                              <td style={{ color: '#10b981' }}>{data.select}</td>
+                              <td style={{ color: '#f59e0b' }}>{data.skip}</td>
+                              <td style={{ color: '#8b5cf6' }}>{data.manual}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </>
                 )}
               </>
@@ -322,8 +346,39 @@ const Activity = () => {
           <p>No activity data yet. Events will appear here as users interact with the app.</p>
         </div>
       )}
+      </div>
 
       <style>{`
+        /* ── Fade transition ─────────────────────────────────── */
+        .act-content {
+          will-change: opacity, transform;
+        }
+        @keyframes actFadeIn {
+          from { opacity: 0; transform: translateY(6px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes actFadeOut {
+          from { opacity: 1; transform: translateY(0); }
+          to   { opacity: 0; transform: translateY(-4px); }
+        }
+        .act-fade-in  { animation: actFadeIn  0.22s cubic-bezier(0.4,0,0.2,1) both; }
+        .act-fade-out { animation: actFadeOut 0.18s cubic-bezier(0.4,0,0.2,1) both; }
+
+        /* ── Loading dots ────────────────────────────────────── */
+        .act-loading-dots { display: flex; justify-content: center; gap: 6px; }
+        .act-loading-dots span {
+          width: 8px; height: 8px; border-radius: 50%;
+          background: var(--primary-blue); opacity: 0.3;
+          animation: dotPulse 1.2s ease-in-out infinite;
+        }
+        .act-loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .act-loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes dotPulse {
+          0%, 80%, 100% { opacity: 0.3; transform: scale(0.8); }
+          40%            { opacity: 1;   transform: scale(1);   }
+        }
+
+        /* ── Header ──────────────────────────────────────────── */
         .act-header {
           display: flex;
           justify-content: space-between;
@@ -332,30 +387,48 @@ const Activity = () => {
           flex-wrap: wrap;
           gap: 0.75rem;
         }
+        .act-header h1 { font-size: 1.5rem; }
+
+        /* ── Range pills ─────────────────────────────────────── */
         .act-range-pills {
           display: flex;
           gap: 0.35rem;
+          flex-wrap: wrap;
         }
         .act-pill {
-          padding: 0.35rem 0.85rem;
+          padding: 0.45rem 1rem;
           border-radius: 999px;
-          border: 1px solid var(--border-color);
+          border: 1.5px solid var(--border-color);
           background: var(--bg-secondary, #f8fafc);
-          font-size: 0.82rem;
+          font-size: 0.85rem;
           font-weight: 600;
           cursor: pointer;
-          transition: all 0.15s;
+          min-width: 52px;
+          text-align: center;
+          transition:
+            background 0.25s cubic-bezier(0.4,0,0.2,1),
+            border-color 0.25s cubic-bezier(0.4,0,0.2,1),
+            color 0.25s cubic-bezier(0.4,0,0.2,1),
+            box-shadow 0.25s cubic-bezier(0.4,0,0.2,1),
+            transform 0.15s cubic-bezier(0.4,0,0.2,1);
         }
-        .act-pill:hover { border-color: var(--primary-blue); color: var(--primary-blue); }
+        .act-pill:hover:not(.active) {
+          border-color: var(--primary-blue);
+          color: var(--primary-blue);
+          background: #eff6ff;
+        }
+        .act-pill:active { transform: scale(0.94); }
         .act-pill.active {
           background: var(--primary-blue);
           color: white;
           border-color: var(--primary-blue);
+          box-shadow: 0 2px 8px rgba(37,99,235,0.25);
         }
 
+        /* ── Summary cards ───────────────────────────────────── */
         .act-cards {
           display: grid;
-          grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+          grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
           gap: 0.85rem;
           margin-bottom: 1.25rem;
         }
@@ -369,147 +442,137 @@ const Activity = () => {
           border-radius: var(--radius-lg, 12px);
           box-shadow: 0 1px 3px rgba(0,0,0,0.04);
         }
-        .act-stat-card p {
-          color: var(--text-secondary);
-          font-size: 0.8rem;
-          margin: 0;
-        }
-        .act-stat-card h3 {
-          margin: 0.15rem 0 0;
-          font-size: 1.4rem;
-        }
+        .act-stat-card p { color: var(--text-secondary); font-size: 0.8rem; margin: 0; }
+        .act-stat-card h3 { margin: 0.15rem 0 0; font-size: 1.35rem; }
 
+        /* ── Two-column row ──────────────────────────────────── */
         .act-row {
           display: grid;
           grid-template-columns: 1fr 1fr;
           gap: 1rem;
           margin-bottom: 1rem;
         }
-        @media (max-width: 900px) {
-          .act-row { grid-template-columns: 1fr; }
-        }
 
-        .act-section {
-          padding: 1.15rem;
-        }
+        /* ── Section cards ───────────────────────────────────── */
+        .act-section { padding: 1.15rem; }
         .act-section h2 {
-          display: flex;
-          align-items: center;
-          gap: 0.5rem;
-          font-size: 1rem;
-          font-weight: 700;
-          margin: 0 0 0.85rem;
+          display: flex; align-items: center; gap: 0.5rem;
+          font-size: 1rem; font-weight: 700; margin: 0 0 0.85rem;
         }
 
-        /* Bar chart */
+        /* ── Bar chart ───────────────────────────────────────── */
         .act-bar-chart { display: flex; flex-direction: column; gap: 0.55rem; }
-        .act-bar-row { display: flex; align-items: center; gap: 0.5rem; }
-        .act-bar-label { width: 120px; font-size: 0.82rem; font-weight: 600; flex-shrink: 0; }
-        .act-bar-track { flex: 1; height: 20px; background: #f1f5f9; border-radius: 6px; overflow: hidden; }
-        .act-bar-fill { height: 100%; background: var(--primary-blue); border-radius: 6px; transition: width 0.4s ease; min-width: 2px; }
-        .act-bar-count { width: 40px; text-align: right; font-weight: 700; font-size: 0.85rem; color: var(--text-secondary); }
+        .act-bar-row  { display: flex; align-items: center; gap: 0.5rem; }
+        .act-bar-label { width: 110px; font-size: 0.8rem; font-weight: 600; flex-shrink: 0; }
+        .act-bar-track { flex: 1; height: 18px; background: #f1f5f9; border-radius: 6px; overflow: hidden; }
+        .act-bar-fill  { height: 100%; background: var(--primary-blue); border-radius: 6px; transition: width 0.45s cubic-bezier(0.4,0,0.2,1); min-width: 2px; }
+        .act-bar-count { width: 36px; text-align: right; font-weight: 700; font-size: 0.82rem; color: var(--text-secondary); }
 
-        /* Table */
+        /* ── Tables ──────────────────────────────────────────── */
         .act-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
         .act-table th {
-          text-align: left;
-          padding: 0.5rem 0.6rem;
+          text-align: left; padding: 0.5rem 0.6rem;
           border-bottom: 2px solid #e2e8f0;
-          color: var(--text-secondary);
-          font-size: 0.75rem;
-          font-weight: 700;
-          text-transform: uppercase;
-          letter-spacing: 0.04em;
+          color: var(--text-secondary); font-size: 0.72rem;
+          font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
         }
-        .act-table td {
-          padding: 0.5rem 0.6rem;
-          border-bottom: 1px solid #f1f5f9;
-        }
+        .act-table td { padding: 0.5rem 0.6rem; border-bottom: 1px solid #f1f5f9; }
 
-        /* Funnel */
-        .act-funnel {
-          display: flex;
-          flex-direction: column;
-          gap: 0.65rem;
-          margin-top: 0.5rem;
-        }
+        /* ── Funnel ──────────────────────────────────────────── */
+        .act-funnel { display: flex; flex-direction: column; gap: 0.65rem; margin-top: 0.5rem; }
         .act-funnel-stage { position: relative; }
         .act-funnel-bar {
-          height: 32px;
-          border-radius: 8px;
-          display: flex;
-          align-items: center;
-          padding: 0 12px;
-          color: white;
-          font-weight: 700;
-          font-size: 0.85rem;
-          transition: width 0.5s ease;
+          height: 32px; border-radius: 8px;
+          display: flex; align-items: center; padding: 0 12px;
+          color: white; font-weight: 700; font-size: 0.85rem;
+          transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
         }
         .act-funnel-label {
-          display: flex;
-          align-items: center;
-          gap: 0.4rem;
-          margin-top: 2px;
-          font-size: 0.8rem;
-          font-weight: 600;
-          color: #334155;
+          display: flex; align-items: center; gap: 0.4rem;
+          margin-top: 2px; font-size: 0.8rem; font-weight: 600; color: #334155;
         }
-        .act-funnel-pct {
-          color: var(--text-secondary);
-          font-weight: 500;
-        }
-        .act-funnel-arrow {
-          display: none;
-        }
+        .act-funnel-pct { color: var(--text-secondary); font-weight: 500; }
+        .act-funnel-arrow { display: none; }
 
-        /* Activity feed */
+        /* ── Activity feed ───────────────────────────────────── */
         .act-feed {
-          display: flex;
-          flex-direction: column;
-          gap: 0.35rem;
-          max-height: 400px;
-          overflow-y: auto;
+          display: flex; flex-direction: column; gap: 0.35rem;
+          max-height: 230px; overflow-y: auto;
+          border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.25rem 0;
         }
         .act-feed-item {
-          display: flex;
-          align-items: center;
-          gap: 0.45rem;
-          padding: 0.4rem 0;
-          border-bottom: 1px solid #f8fafc;
-          flex-wrap: wrap;
+          display: flex; align-items: center; gap: 0.45rem;
+          padding: 0.4rem 0.6rem;
+          border-bottom: 1px solid #f8fafc; flex-wrap: wrap;
         }
         .act-event-badge {
-          display: inline-block;
-          padding: 0.15rem 0.55rem;
-          border-radius: 999px;
-          font-size: 0.72rem;
-          font-weight: 700;
-          background: #dbeafe;
-          color: #1d4ed8;
-          white-space: nowrap;
+          display: inline-block; padding: 0.15rem 0.55rem;
+          border-radius: 999px; font-size: 0.72rem; font-weight: 700;
+          background: #dbeafe; color: #1d4ed8; white-space: nowrap;
         }
-        .act-event-badge.danger { background: #fee2e2; color: #b91c1c; }
+        .act-event-badge.danger  { background: #fee2e2; color: #b91c1c; }
         .act-event-badge.success { background: #d1fae5; color: #047857; }
-        .act-feed-screen {
-          font-size: 0.75rem;
-          color: var(--text-secondary);
-          font-weight: 600;
-          text-transform: capitalize;
-        }
+        .act-feed-screen { font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: capitalize; }
         .act-feed-meta {
-          font-size: 0.75rem;
-          color: #64748b;
-          font-style: italic;
-          max-width: 130px;
-          overflow: hidden;
-          text-overflow: ellipsis;
-          white-space: nowrap;
+          font-size: 0.74rem; color: #64748b; font-style: italic;
+          max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
-        .act-feed-time {
-          margin-left: auto;
-          font-size: 0.7rem;
-          color: var(--text-secondary);
-          white-space: nowrap;
+        .act-feed-time { margin-left: auto; font-size: 0.7rem; color: var(--text-secondary); white-space: nowrap; }
+
+        /* ══════════════════════════════════════════════════════
+           MOBILE  (≤ 640px)
+           ══════════════════════════════════════════════════════ */
+        @media (max-width: 640px) {
+          .act-header {
+            flex-direction: column;
+            align-items: flex-start;
+            gap: 0.6rem;
+            margin-bottom: 1rem;
+          }
+          .act-header h1 { font-size: 1.25rem; }
+          .act-header p  { font-size: 0.82rem; }
+
+          .act-range-pills { width: 100%; justify-content: space-between; gap: 0.25rem; }
+          .act-pill { flex: 1; padding: 0.5rem 0.4rem; font-size: 0.8rem; min-width: 0; }
+
+          .act-cards {
+            grid-template-columns: 1fr 1fr;
+            gap: 0.6rem;
+          }
+          .act-stat-card { padding: 0.75rem 0.85rem; gap: 0.55rem; }
+          .act-stat-card h3 { font-size: 1.15rem; }
+          .act-stat-card p  { font-size: 0.73rem; }
+
+          .act-row { grid-template-columns: 1fr; gap: 0.75rem; }
+
+          .act-section { padding: 0.85rem; }
+          .act-section h2 { font-size: 0.92rem; }
+
+          .act-bar-label { width: 85px; font-size: 0.75rem; }
+          .act-bar-track { height: 14px; }
+          .act-bar-count { font-size: 0.75rem; width: 28px; }
+
+          .act-table { font-size: 0.78rem; }
+          .act-table th { font-size: 0.68rem; padding: 0.4rem 0.45rem; }
+          .act-table td { padding: 0.4rem 0.45rem; }
+
+          .act-funnel-bar { height: 26px; font-size: 0.78rem; }
+          .act-funnel-label { font-size: 0.75rem; }
+
+          .act-feed { max-height: 200px; }
+          .act-feed-item { gap: 0.35rem; padding: 0.35rem 0.5rem; }
+          .act-event-badge { font-size: 0.68rem; padding: 0.1rem 0.4rem; }
+          .act-feed-meta { max-width: 90px; }
+          .act-feed-time { font-size: 0.65rem; }
+        }
+
+        /* ══════════════════════════════════════════════════════
+           TABLET  (641px – 900px)
+           ══════════════════════════════════════════════════════ */
+        @media (min-width: 641px) and (max-width: 900px) {
+          .act-row { grid-template-columns: 1fr; }
+          .act-cards { grid-template-columns: repeat(2, 1fr); }
+          .act-bar-label { width: 100px; }
         }
       `}</style>
     </Layout>

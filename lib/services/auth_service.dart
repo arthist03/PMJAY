@@ -327,10 +327,24 @@ class AuthService extends ChangeNotifier {
       await docRef.update({
         'lastLogin': FieldValue.serverTimestamp(),
         'loginCount': FieldValue.increment(1),
+        'isOnline': true, // also set online when logging in
       });
     } catch (e) {
       // Non-critical, just log
       debugPrint('Error updating login stats');
+    }
+  }
+
+  /// Sets the user's online presence in Firestore.
+  Future<void> setOnlineStatus(bool isOnline) async {
+    if (_auth.currentUser == null) return;
+    try {
+      await _firestore.collection('users').doc(_auth.currentUser!.uid).update({
+        'isOnline': isOnline,
+        'lastActiveAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      debugPrint('Error updating online status: $e');
     }
   }
 

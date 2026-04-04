@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Search, Download, Edit2, Eye, UserX, UserCheck, Filter, Send, Users as UsersIcon, Target, Sparkles } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
@@ -15,8 +15,26 @@ import '../styles/global.css';
 const Users = () => {
     const { user: currentUser } = useAuth();
     const { data: users, loading } = useCollection('users');
-    const { updateDocument } = useFirestore('users');
+    const { updateDocument, setDocument } = useFirestore('users');
     const { exportToExcel } = useExport();
+
+    // ── Option A Migration: seed aiEnabled=true for existing active users ──
+    useEffect(() => {
+        if (!users || users.length === 0) return;
+        if (!currentUser || currentUser.role !== 'super_admin') return;
+        const toMigrate = users.filter(
+            u => u.isActive !== false && u.role !== 'super_admin' && u.aiEnabled === undefined
+        );
+        if (toMigrate.length === 0) return;
+        toMigrate.forEach(u => {
+            updateDocument(u.id, { aiEnabled: true }).catch(() => {});
+        });
+        if (toMigrate.length > 0) {
+            console.log(`[AI Migration] Granted aiEnabled=true to ${toMigrate.length} existing active users.`);
+        }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [users?.length]);
+
 
     const [searchTerm, setSearchTerm] = useState('');
     const [deptFilter, setDeptFilter] = useState('');
@@ -125,6 +143,22 @@ const Users = () => {
         }
     };
 
+    // ── Toggle AI access (super_admin only) ──
+    const handleToggleAiAccess = async (user) => {
+        if (!currentUser || currentUser.role !== 'super_admin') return;
+        const newVal = !user.aiEnabled;
+        try {
+            await updateDocument(user.id, { aiEnabled: newVal });
+            toast.success(
+                newVal
+                    ? `✅ AI access granted to ${user.fullName}`
+                    : `🔒 AI access revoked from ${user.fullName}`
+            );
+        } catch {
+            toast.error('Failed to update AI access.');
+        }
+    };
+
     const toggleStatus = async (user) => {
         const newStatus = user.isActive === false ? true : false; // Default to true if undefined
         const action = newStatus ? "Activate" : "Deactivate";
@@ -213,9 +247,22 @@ const Users = () => {
         }
     };
 
+    const isSuperAdmin = currentUser && currentUser.role === 'super_admin';
+
     const columns = [
         { header: '#', width: '50px', render: (_, index) => index + 1 },
-        { header: 'Name', accessor: 'fullName', render: (row) => <div className="font-medium">{row.fullName || 'N/A'}</div> },
+        { 
+            header: 'Name', 
+            accessor: 'fullName', 
+            render: (row) => (
+                <div className="font-medium" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {row.isOnline && (
+                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10B981', boxShadow: '0 0 6px #10B981', flexShrink: 0 }} title="Online"></div>
+                    )}
+                    {row.fullName || 'N/A'}
+                </div>
+            ) 
+        },
         { header: 'Department', accessor: 'department' },
         { header: 'Position', accessor: 'position' },
         { header: 'Experience', accessor: 'yearsOfExperience', render: (row) => (row.yearsOfExperience || row.experience) ? `${row.yearsOfExperience || row.experience} Years` : '-' },
@@ -228,6 +275,22 @@ const Users = () => {
                 />
             )
         },
+        // ── AI Access column (super_admin only) ──
+        ...(isSuperAdmin ? [{
+            header: 'AI Access',
+            width: '130px',
+            render: (row) => (
+                <div 
+                    className="ai-toggle-wrapper"
+                    onClick={() => handleToggleAiAccess(row)}
+                    title={row.aiEnabled !== false ? 'AI enabled — click to revoke' : 'AI disabled — click to grant'}
+                >
+                    <button className={`modern-toggle ${row.aiEnabled !== false ? 'on' : 'off'}`}>
+                        <span className="modern-toggle-thumb"></span>
+                    </button>
+                </div>
+            )
+        }] : []),
         {
             header: 'Actions', width: '150px', render: (row) => (
                 <div className="action-buttons">
@@ -248,10 +311,12 @@ const Users = () => {
     return (
         <Layout>
             <div className="page-header">
-                <h1>Users Management</h1>
-                <div style={{ display: 'flex', gap: '12px' }}>
+                <div style={{ minWidth: 0 }}>
+                  <h1 style={{ fontSize: 'clamp(1.1rem, 4vw, 1.75rem)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>Users Management</h1>
+                </div>
+                <div className="page-header-actions">
                     {currentUser && currentUser.role === 'super_admin' && (
-                        <button className="btn" style={{ background: 'linear-gradient(135deg, #6366F1, #4F46E5)', color: 'white' }} onClick={() => {
+                        <button className="btn btn-broadcast" onClick={() => {
                             setPushTargetType('all');
                             setPushTargetIds([]);
                             setPushUserSearch('');
@@ -260,11 +325,11 @@ const Users = () => {
                             setPushBody('');
                             setIsPushModalOpen(true);
                         }}>
-                            <Send size={16} style={{ marginRight: '8px' }} /> Broadcast Push
+                            <Send size={15} className="icon-lift" /> <span>Broadcast Push</span>
                         </button>
                     )}
-                    <button className="btn btn-success" onClick={handleExport}>
-                        <Download size={16} style={{ marginRight: '8px' }} /> Export Excel
+                    <button className="btn btn-success btn-export" onClick={handleExport}>
+                        <Download size={15} /> <span>Export</span>
                     </button>
                 </div>
             </div>
@@ -300,7 +365,11 @@ const Users = () => {
             </div>
 
             <div className="card">
-                <DataTable columns={columns} data={filteredUsers} />
+                <DataTable 
+                    columns={columns} 
+                    data={filteredUsers} 
+                    rowClassName={(row) => row.isOnline ? 'online-row' : ''} 
+                />
                 {loading && <div style={{ padding: '1rem' }}><p>Loading...</p></div>}
             </div>
 
@@ -336,6 +405,16 @@ const Users = () => {
                             <label>Date Joined</label>
                             <p>{(viewUser.createdAt && typeof viewUser.createdAt.toDate === 'function') ? format(viewUser.createdAt.toDate(), 'PPP') : '-'}</p>
                         </div>
+                        {isSuperAdmin && (
+                            <div className="detail-item">
+                                <label>AI Access</label>
+                                <div className="ai-toggle-wrapper" style={{ cursor: 'default' }}>
+                                    <button className={`modern-toggle ${viewUser.aiEnabled !== false ? 'on' : 'off'}`} style={{ cursor: 'default' }}>
+                                        <span className="modern-toggle-thumb"></span>
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
             </Modal>
@@ -818,6 +897,34 @@ const Users = () => {
            justify-content: space-between;
            align-items: center;
            margin-bottom: 1.5rem;
+           gap: 0.75rem;
+           flex-wrap: wrap;
+        }
+
+        .page-header-actions {
+           display: flex;
+           gap: 0.6rem;
+           align-items: center;
+           flex-shrink: 0;
+           flex-wrap: wrap;
+        }
+
+        .btn-broadcast {
+           background: linear-gradient(135deg, #6366F1, #4F46E5);
+           color: white;
+           display: inline-flex;
+           align-items: center;
+           gap: 6px;
+           font-size: 0.88rem;
+           padding: 0.55rem 0.95rem;
+        }
+
+        .btn-export {
+           display: inline-flex;
+           align-items: center;
+           gap: 6px;
+           font-size: 0.88rem;
+           padding: 0.55rem 0.95rem;
         }
 
         .toolbar {
@@ -978,6 +1085,50 @@ const Users = () => {
             margin-top: 1rem;
             padding-top: 1rem;
             border-top: 1px solid var(--border-color);
+        }
+
+        /* ════════════════════════════════════════
+           MOBILE  (≤ 640px)
+           ════════════════════════════════════════ */
+        @media (max-width: 640px) {
+
+          /* Header */
+          .page-header { margin-bottom: 1rem; }
+          .page-header h1 { font-size: 1.15rem; }
+          .btn-broadcast, .btn-export { font-size: 0.78rem; padding: 0.45rem 0.7rem; }
+          .btn-broadcast span, .btn-export span { display: inline; }
+
+          /* Toolbar */
+          .toolbar {
+            flex-direction: column;
+            align-items: stretch;
+            padding: 0.75rem;
+            gap: 0.6rem;
+          }
+          .search-box { min-width: 0; width: 100%; }
+          .filters { flex-direction: column; gap: 0.4rem; }
+          .filters select { width: 100%; font-size: 0.82rem; }
+
+          /* Modals — push/edit forms */
+          .audience-cards { grid-template-columns: 1fr; gap: 0.6rem; }
+          .audience-card { padding: 0.75rem; gap: 0.65rem; }
+          .card-icon-wrap { width: 36px; height: 36px; }
+          .card-title { font-size: 0.88rem; }
+
+          .form-grid { grid-template-columns: 1fr; }
+          .full-width { grid-column: span 1; }
+          .user-details-grid { grid-template-columns: 1fr; gap: 0.85rem; }
+
+          .premium-modal-actions { flex-direction: column; gap: 0.6rem; }
+          .btn-cancel, .btn-send-premium { flex: unset; width: 100%; }
+
+          .modal-actions-modern { flex-direction: column; gap: 0.5rem; }
+          .modal-actions-modern .btn { width: 100%; justify-content: center; }
+
+          .user-list-scroller { max-height: 160px; }
+          .personalization-alert { flex-direction: column; gap: 6px; }
+
+          .premium-input { padding: 0.7rem 0.85rem; font-size: 0.88rem; }
         }
       `}</style>
         </Layout>

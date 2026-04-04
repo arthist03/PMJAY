@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import '../styles/global.css';
 
-const DataTable = ({ columns, data, itemsPerPage = 25 }) => {
+const DataTable = ({ columns, data, itemsPerPage = 25, rowClassName }) => {
     const [currentPage, setCurrentPage] = useState(1);
 
     const totalPages = Math.ceil(data.length / itemsPerPage);
@@ -38,7 +38,7 @@ const DataTable = ({ columns, data, itemsPerPage = 25 }) => {
                     </thead>
                     <tbody>
                         {currentData.map((row, rowIndex) => (
-                            <tr key={rowIndex}>
+                            <tr key={rowIndex} className={rowClassName ? rowClassName(row) : ''}>
                                 {columns.map((col, colIndex) => (
                                     <td key={colIndex}>
                                         {col.render ? col.render(row, startIndex + rowIndex) : row[col.accessor]}
@@ -107,6 +107,13 @@ const DataTable = ({ columns, data, itemsPerPage = 25 }) => {
 
         .data-table tr:hover {
             background-color: #F1F5F9;
+        }
+
+        .data-table tr.online-row {
+            background-color: #ecfdf5; /* light green */
+        }
+        .data-table tr.online-row:hover {
+            background-color: #d1fae5;
         }
 
         .pagination {

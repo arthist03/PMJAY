@@ -66,10 +66,15 @@ const getAvailableDayKeys = (user) => {
 
 export const getAiDailyLimit = (user) => {
   const role = user?.role;
-  const base =
-    role === "admin" || role === "super_admin"
+  let base;
+  if (user?.aiLimit !== undefined && typeof user?.aiLimit === 'number' && user.aiLimit >= 0) {
+    base = user.aiLimit;
+  } else {
+    base = role === "admin" || role === "super_admin"
       ? ADMIN_DAILY_LIMIT
       : USER_DAILY_LIMIT;
+  }
+
   const todayKey = getTodayKey();
   const bonus = asSafeNumber(
     getPathValue(user, `aiUsage.daily.${todayKey}.bonusRequests`),

@@ -94,6 +94,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       }
 
       if (auth.currentUser != null && mounted) {
+        auth.setOnlineStatus(true);
+        auth.notifyAppLaunch();
         feedbackService.checkAndShowFeedback(context);
       }
     });
@@ -127,8 +129,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    final authProvider = Provider.of<AuthService>(context, listen: false);
     if (state == AppLifecycleState.resumed) {
       _checkInternetStatus();
+      authProvider.setOnlineStatus(true);
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      authProvider.setOnlineStatus(false);
     }
   }
 
@@ -208,7 +214,144 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     }
   }
 
+  /// Shows a beautiful dialog when the user doesn't have AI access.
+  void _showAiAccessDeniedDialog(BuildContext ctx) {
+    final theme = Theme.of(ctx);
+    final isDark = theme.brightness == Brightness.dark;
+
+    showDialog(
+      context: ctx,
+      barrierDismissible: true,
+      builder: (dialogCtx) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 60),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: isDark
+                    ? [const Color(0xFF1A1E2E), const Color(0xFF0F1320)]
+                    : [const Color(0xFFFFFFFF), const Color(0xFFF6F8FF)],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF4F46E5).withOpacity(isDark ? 0.35 : 0.18),
+                  blurRadius: 40,
+                  offset: const Offset(0, 16),
+                ),
+              ],
+            ),
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Icon
+                Container(
+                  width: 72,
+                  height: 72,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(22),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF4F46E5).withOpacity(0.4),
+                        blurRadius: 18,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(Icons.lock_outline_rounded, color: Colors.white, size: 34),
+                ),
+                const SizedBox(height: 22),
+
+                // Title
+                Text(
+                  'AI Access Required',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w900,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 12),
+
+                // Body
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withOpacity(0.055)
+                        : const Color(0xFFEEF2FF),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: const Color(0xFF4F46E5).withOpacity(isDark ? 0.25 : 0.18),
+                    ),
+                  ),
+                  child: Text(
+                    'Smart Search and OCR Scanner are premium AI features.\n\nTo activate AI on your account, please contact the MediPackages Team.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: isDark ? Colors.white70 : const Color(0xFF374151),
+                      height: 1.55,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+
+                // Subtle tag
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.verified_rounded, size: 13,
+                        color: const Color(0xFF4F46E5).withOpacity(0.7)),
+                    const SizedBox(width: 5),
+                    Text(
+                      'Managed by your Super Admin',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: const Color(0xFF4F46E5).withOpacity(0.7),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+
+                // Close button
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(dialogCtx).pop(),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF4F46E5),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                    child: const Text(
+                      'Got it',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Future<void> _executeSearch() async {
+
     final query = _searchController.text.trim();
     final ds = context.read<DataService>();
     final ss = context.read<SmartSearchService>();
@@ -277,6 +420,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             builder: (_) => const _NoInternetSmartSearchScreen(),
           ),
         );
+        return;
+      }
+
+      // ━━ AI Access Gate ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      final hasAiAccess = await AiUsageTrackerService.checkAiAccess();
+      if (!mounted) return;
+      if (!hasAiAccess) {
+        _showAiAccessDeniedDialog(context);
         return;
       }
 
@@ -916,17 +1067,25 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                          if (value == 'cart') {
                            Navigator.push(context, SlideUpRoute(page: const CartScreen()));
                          } else if (value == 'ocr') {
-                           Navigator.push(
-                             context,
-                             MaterialPageRoute(
-                               builder: (_) => OcrErrorBoundary(
-                                 child: ChangeNotifierProvider(
-                                   create: (_) => OcrProvider(),
-                                   child: const ComingSoonScreen(),
+                           // ━━ AI Access Gate for OCR ━━━━━━━━━━━━━━━━━━━━━━━━
+                           AiUsageTrackerService.checkAiAccess().then((hasAccess) {
+                             if (!mounted) return;
+                             if (!hasAccess) {
+                               _showAiAccessDeniedDialog(context);
+                               return;
+                             }
+                             Navigator.push(
+                               context,
+                               MaterialPageRoute(
+                                 builder: (_) => OcrErrorBoundary(
+                                   child: ChangeNotifierProvider(
+                                     create: (_) => OcrProvider(),
+                                     child: const ComingSoonScreen(),
+                                   ),
                                  ),
                                ),
-                             ),
-                           );
+                             );
+                           });
                          } else if (value == 'settings') {
                            Navigator.push(context, SlideUpRoute(page: const SettingsScreen()));
                          } else if (value == 'admin') {

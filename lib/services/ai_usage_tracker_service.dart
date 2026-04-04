@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 class AiLimitStatus {
   final bool allowed;
+  final bool aiEnabled;     // ← new: explicit AI access gate
   final int usedToday;
   final int baseLimit;
   final int bonusLimit;
@@ -16,6 +17,7 @@ class AiLimitStatus {
 
   const AiLimitStatus({
     required this.allowed,
+    this.aiEnabled = true,   // default true (existing code safe)
     required this.usedToday,
     required this.baseLimit,
     required this.bonusLimit,
@@ -58,6 +60,7 @@ class AiUsageTrackerService {
     if (currentUser == null) {
       return const AiLimitStatus(
         allowed: false,
+        aiEnabled: false,
         usedToday: 0,
         baseLimit: _defaultDailyLimit,
         bonusLimit: 0,
@@ -93,6 +96,7 @@ class AiUsageTrackerService {
       return Stream.value(
         const AiLimitStatus(
           allowed: false,
+          aiEnabled: false,
           usedToday: 0,
           baseLimit: _defaultDailyLimit,
           bonusLimit: 0,
@@ -123,6 +127,11 @@ class AiUsageTrackerService {
         : const <String, dynamic>{};
 
     final role = (data['role'] ?? 'user').toString();
+
+    // AI access gate — must be explicitly true (or field absent for legacy active users)
+    // If the field is explicitly false, block all AI regardless of quota.
+    final rawAiEnabled = data['aiEnabled'];
+    final aiEnabled = rawAiEnabled == null ? true : (rawAiEnabled == true);
     
     // 1. Base Limit from document or fallback to default
     final baseLimit = _asInt(data['aiLimit']) ?? _asInt(data['baseLimit']) ?? _defaultDailyLimit;
@@ -147,8 +156,12 @@ class AiUsageTrackerService {
     
     final remaining = (limit - usedToday).clamp(0, 1 << 30);
 
+    // Access is allowed only when aiEnabled AND within quota
+    final allowed = aiEnabled && (usedToday < limit);
+
     return AiLimitStatus(
-      allowed: usedToday < limit,
+      allowed: allowed,
+      aiEnabled: aiEnabled,
       usedToday: usedToday,
       baseLimit: baseLimit,
       bonusLimit: bonusLimit,
@@ -163,6 +176,25 @@ class AiUsageTrackerService {
   static int? _asInt(dynamic value) {
     final parsed = int.tryParse((value ?? '').toString());
     return parsed;
+  }
+
+  /// Quick one-shot access check — use this before launching AI screens.
+  /// Returns true only when the user's Firestore document has `aiEnabled == true`
+  /// (or the field is absent, which we treat as enabled for legacy users).
+  static Future<bool> checkAiAccess() async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) return false;
+    try {
+      final doc = await _firestore.collection('users').doc(currentUser.uid).get();
+      final data = doc.data();
+      if (data == null) return false;
+      final raw = data['aiEnabled'];
+      // absent (null) → grandfathered in as true; explicit false → blocked
+      return raw == null ? true : (raw == true);
+    } catch (e) {
+      debugPrint('checkAiAccess error: $e');
+      return true; // fail open so network blips don't fully block users
+    }
   }
 
 
