@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'notification_service.dart';
 
 class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -371,6 +372,20 @@ class AuthService extends ChangeNotifier {
       _userYearsOfExperience = data['yearsOfExperience'];
       _loginCount = data['loginCount'] ?? 0;
       }
+      
+      // Handle Notification Scheduling & FCM Token capture
+      if (_userName != null) {
+          try {
+              final token = await NotificationService().getFcmToken();
+              if (token != null) {
+                  await _firestore.collection('users').doc(_auth.currentUser!.uid).update({'fcmToken': token});
+              }
+              await NotificationService().scheduleDailyMotivation(_userName!);
+          } catch(e) {
+              debugPrint('Notification setup error: $e');
+          }
+      }
+
       notifyListeners();
     } catch (e) {
       debugPrint('Error loading profile');

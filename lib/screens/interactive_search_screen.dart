@@ -1088,11 +1088,30 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   Widget _buildStepFlow(BuildContext context, InteractiveSearchService service) {
     final step = service.currentStep!;
     
-    // Calculate accurate display step numbers since we auto-skip stratification steps
+    // Calculate accurate display step numbers using backend-provided term_index.
+    // Each parsed term gets one display step, plus one final add-on step.
     final totalDisplaySteps = service.parsedTerms.isNotEmpty ? service.parsedTerms.length + 1 : 2;
-    int displayStepNumber = (step.stepNumber / 2).ceil();
+    int displayStepNumber;
     if (_isAddonStep(step)) {
+      // Add-on step is always the last display step
       displayStepNumber = totalDisplaySteps;
+    } else if (step.context != null && step.context!['term_index'] != null) {
+      // Term selection steps: use term_index directly (0-based → 1-based)
+      displayStepNumber = (step.context!['term_index'] as int) + 1;
+    } else if (_isImplantStep(step)) {
+      // Dynamically inserted strat/implant steps: match intent_term to find parent term index
+      final intentTerm = step.context?['intent_term'] as String?;
+      if (intentTerm != null && service.parsedTerms.isNotEmpty) {
+        final idx = service.parsedTerms.indexWhere(
+          (t) => t.toLowerCase() == intentTerm.toLowerCase(),
+        );
+        displayStepNumber = idx >= 0 ? idx + 1 : 1;
+      } else {
+        displayStepNumber = 1;
+      }
+    } else {
+      // Fallback for unknown steps
+      displayStepNumber = (step.stepNumber).clamp(1, totalDisplaySteps);
     }
     
     final progress = displayStepNumber / totalDisplaySteps;

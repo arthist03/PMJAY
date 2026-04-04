@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { Search, Download, Edit2, Eye, UserX, UserCheck, Filter } from 'lucide-react';
+import { Search, Download, Edit2, Eye, UserX, UserCheck, Filter, Send } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import Sidebar from '../components/Sidebar';
@@ -10,6 +10,7 @@ import Modal from '../components/Modal';
 import { useCollection, useFirestore } from '../hooks/useFirestore';
 import { useExport } from '../hooks/useExport';
 import { useAuth } from '../hooks/authContext';
+import { getFcmAccessToken } from '../utils/fcmAuth';
 import '../styles/global.css';
 
 const Users = () => {
@@ -27,6 +28,17 @@ const Users = () => {
     const [editUser, setEditUser] = useState(null);
     const [isEditModalOpen, setIsEditModalOpen] = useState(false);
     const [isViewModalOpen, setIsViewModalOpen] = useState(false);
+    
+    // Push Notification State
+    const [isPushModalOpen, setIsPushModalOpen] = useState(false);
+    const [pushTargetType, setPushTargetType] = useState('all'); // 'all' | 'selected' | 'individual'
+    const [pushTargetIds, setPushTargetIds] = useState([]);
+    const [pushUserSearch, setPushUserSearch] = useState('');
+    const [pushUser, setPushUser] = useState(null);
+    const [pushTitle, setPushTitle] = useState('');
+    const [pushBody, setPushBody] = useState('');
+    const [isPushing, setIsPushing] = useState(false);
+
     const [confirmDialog, setConfirmDialog] = useState(null); // { message, onConfirm, type }
 
     // Extract unique departments and positions for dropdowns
@@ -53,6 +65,24 @@ const Users = () => {
             return matchesSearch && matchesDept && matchesPos && matchesStatus;
         });
     }, [users, searchTerm, deptFilter, posFilter, statusFilter]);
+
+    // Push Modal Filtering logic
+    const activePushUsers = useMemo(() => {
+        return users.filter(u => u.isActive !== false && u.role !== 'super_admin');
+    }, [users]);
+
+    const filteredPushUsers = useMemo(() => {
+        if (!pushUserSearch.trim()) return activePushUsers;
+        const q = pushUserSearch.toLowerCase();
+        return activePushUsers.filter(u =>
+            (u.fullName || '').toLowerCase().includes(q) ||
+            (u.email || '').toLowerCase().includes(q)
+        );
+    }, [activePushUsers, pushUserSearch]);
+
+    const togglePushUser = (uid) => {
+        setPushTargetIds(prev => prev.includes(uid) ? prev.filter(id => id !== uid) : [...prev, uid]);
+    };
 
     const handleExport = async () => {
         const exportData = filteredUsers.map(u => ({
@@ -105,6 +135,95 @@ const Users = () => {
         }
     };
 
+    const handleSendPush = async (e) => {
+        e.preventDefault();
+        
+        let targetUsers = [];
+        if (pushTargetType === 'selected') {
+            targetUsers = users.filter(u => pushTargetIds.includes(u.id) && u.fcmToken);
+            if (targetUsers.length === 0) {
+                toast.error("Please explicitly select at least one user to broadcast to.");
+                return;
+            }
+        } else {
+            targetUsers = users.filter(u => u.fcmToken && u.isActive !== false);
+            if (targetUsers.length === 0) {
+                toast.error("No active users have a registered Push Token.");
+                return;
+            }
+        }
+
+        const saKey = import.meta.env.VITE_FIREBASE_SERVICE_ACCOUNT;
+        if (!saKey) {
+            toast.error("VITE_FIREBASE_SERVICE_ACCOUNT is missing in environment.");
+            return;
+        }
+
+        setIsPushing(true);
+        const toastId = toast.loading(`Authenticating & Sending to ${targetUsers.length} user(s)...`);
+
+        try {
+            // Generate OAuth Access Token client-side using native Web Crypto API
+            const { token: accessToken, projectId } = await getFcmAccessToken(saKey);
+
+            // Send HTTP v1 requests concurrently with Promise.allSettled
+            const fetchPromises = targetUsers.map(user => {
+                const personalizedTitle = pushTitle.replace(/{{name}}/g, user.fullName?.split(' ')[0] || 'User');
+                const personalizedBody = pushBody.replace(/{{name}}/g, user.fullName?.split(' ')[0] || 'User');
+
+                return fetch(`https://fcm.googleapis.com/v1/projects/${projectId}/messages:send`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${accessToken}`
+                    },
+                    body: JSON.stringify({
+                        message: {
+                            token: user.fcmToken,
+                            notification: {
+                                title: personalizedTitle,
+                                body: personalizedBody,
+                            },
+                            android: {
+                                notification: {
+                                    icon: "not_icon",
+                                    color: "#0052D4"
+                                }
+                            },
+                            apns: {
+                                payload: {
+                                    aps: {
+                                        sound: "default"
+                                    }
+                                }
+                            },
+                            data: {
+                                click_action: "FLUTTER_NOTIFICATION_CLICK"
+                            }
+                        }
+                    })
+                });
+            });
+
+            const results = await Promise.allSettled(fetchPromises);
+            const successful = results.filter(r => r.status === 'fulfilled' && r.value.ok).length;
+            
+            if (successful === 0) {
+                toast.error("All push notifications failed. Check Server Key.", { id: toastId });
+            } else {
+                toast.success(`Push Complete: ${successful}/${targetUsers.length} sent!`, { id: toastId });
+                setIsPushModalOpen(false);
+                setPushTitle('');
+                setPushBody('');
+            }
+        } catch (error) {
+            console.error(error);
+            toast.error("Critical error while sending: " + error.message, { id: toastId });
+        } finally {
+            setIsPushing(false);
+        }
+    };
+
     const columns = [
         { header: '#', width: '50px', render: (_, index) => index + 1 },
         { header: 'Name', accessor: 'fullName', render: (row) => <div className="font-medium">{row.fullName || 'N/A'}</div> },
@@ -121,7 +240,7 @@ const Users = () => {
             )
         },
         {
-            header: 'Actions', width: '120px', render: (row) => (
+            header: 'Actions', width: '150px', render: (row) => (
                 <div className="action-buttons">
                     <button className="icon-btn" onClick={() => { setViewUser(row); setIsViewModalOpen(true); }}><Eye size={16} /></button>
                     <button className="icon-btn" onClick={() => { setEditUser(row); setIsEditModalOpen(true); }}><Edit2 size={16} /></button>
@@ -141,9 +260,24 @@ const Users = () => {
         <Layout>
             <div className="page-header">
                 <h1>Users Management</h1>
-                <button className="btn btn-success" onClick={handleExport}>
-                    <Download size={16} style={{ marginRight: '8px' }} /> Export Excel
-                </button>
+                <div style={{ display: 'flex', gap: '12px' }}>
+                    {currentUser && currentUser.role === 'super_admin' && (
+                        <button className="btn" style={{ background: 'linear-gradient(135deg, #6366F1, #4F46E5)', color: 'white' }} onClick={() => {
+                            setPushTargetType('all');
+                            setPushTargetIds([]);
+                            setPushUserSearch('');
+                            setPushUser(null);
+                            setPushTitle('');
+                            setPushBody('');
+                            setIsPushModalOpen(true);
+                        }}>
+                            <Send size={16} style={{ marginRight: '8px' }} /> Broadcast Push
+                        </button>
+                    )}
+                    <button className="btn btn-success" onClick={handleExport}>
+                        <Download size={16} style={{ marginRight: '8px' }} /> Export Excel
+                    </button>
+                </div>
             </div>
 
             <div className="toolbar">
@@ -272,6 +406,104 @@ const Users = () => {
                     </form>
                 )}
             </Modal>
+
+            {/* Push Notification Modal (Super Admin Only) */}
+            {currentUser && currentUser.role === 'super_admin' && (
+                <Modal isOpen={isPushModalOpen} onClose={() => setIsPushModalOpen(false)} title="Broadcast Push">
+                    <form onSubmit={handleSendPush} className="edit-form-modern">
+                        
+                        {(pushTargetType === 'all' || pushTargetType === 'selected') && (
+                            <div className="targeting-section">
+                                <label style={{ fontSize: '0.875rem', fontWeight: 600, marginBottom: '0.5rem', display: 'block' }}>Target Audience</label>
+                                <div className="target-options" style={{ display: 'flex', gap: '1rem', marginBottom: '1rem' }}>
+                                    <label className={`target-option ${pushTargetType === 'all' ? 'active' : ''}`} style={{ flex: 1, padding: '0.75rem', border: '1px solid var(--border-color)', borderRadius: '8px', cursor: 'pointer', background: pushTargetType === 'all' ? '#EFF6FF' : 'white', borderColor: pushTargetType === 'all' ? '#3B82F6' : 'var(--border-color)' }}>
+                                        <input type="radio" value="all" checked={pushTargetType === 'all'} onChange={() => setPushTargetType('all')} hidden />
+                                        <div style={{ fontWeight: 600 }}>📢 All Active Users</div>
+                                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Send to {activePushUsers.length} users</div>
+                                    </label>
+                                    <label className={`target-option ${pushTargetType === 'selected' ? 'active' : ''}`} style={{ flex: 1, padding: '0.75rem', border: '1px solid var(--border-color)', borderRadius: '8px', cursor: 'pointer', background: pushTargetType === 'selected' ? '#EFF6FF' : 'white', borderColor: pushTargetType === 'selected' ? '#3B82F6' : 'var(--border-color)' }}>
+                                        <input type="radio" value="selected" checked={pushTargetType === 'selected'} onChange={() => setPushTargetType('selected')} hidden />
+                                        <div style={{ fontWeight: 600 }}>🎯 Selected Users</div>
+                                        <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Choose specific users</div>
+                                    </label>
+                                </div>
+
+                                {pushTargetType === 'selected' && (
+                                    <div className="user-selector" style={{ border: '1px solid var(--border-color)', borderRadius: '8px', overflow: 'hidden', marginBottom: '1rem' }}>
+                                        <div style={{ padding: '8px', background: '#F8FAFC', borderBottom: '1px solid var(--border-color)', display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                            <Search size={14} color="#64748B"/>
+                                            <input 
+                                                type="text" 
+                                                placeholder="Search to select..." 
+                                                value={pushUserSearch} 
+                                                onChange={e => setPushUserSearch(e.target.value)}
+                                                style={{ border: 'none', background: 'transparent', flex: 1, fontSize: '0.85rem', outline: 'none' }}
+                                            />
+                                            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#3B82F6' }}>{pushTargetIds.length} Selected</span>
+                                        </div>
+                                        <div style={{ maxHeight: '180px', overflowY: 'auto', background: 'white' }}>
+                                            {filteredPushUsers.map(user => (
+                                                <label key={user.id} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', borderBottom: '1px solid #f1f5f9', cursor: 'pointer', background: pushTargetIds.includes(user.id) ? '#F8FAFC' : 'white', opacity: user.fcmToken ? 1 : 0.6 }}>
+                                                    <input type="checkbox" checked={pushTargetIds.includes(user.id)} onChange={() => togglePushUser(user.id)} />
+                                                    <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
+                                                        <span style={{ fontSize: '0.85rem', fontWeight: 600 }}>{user.fullName} {user.department ? `(${user.department})` : ''}</span>
+                                                        <span style={{ fontSize: '0.75rem', color: '#64748B' }}>{user.email}</span>
+                                                    </div>
+                                                    {!user.fcmToken && (
+                                                        <span style={{ fontSize: '0.7rem', color: '#EF4444', fontWeight: 600, background: '#FEF2F2', padding: '2px 6px', borderRadius: '4px' }}>
+                                                            No Device
+                                                        </span>
+                                                    )}
+                                                </label>
+                                            ))}
+                                            {filteredPushUsers.length === 0 && <div style={{ padding: '12px', fontSize: '0.85rem', color: '#64748B', textAlign: 'center' }}>No users match search.</div>}
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className="detail-item" style={{ marginBottom: '1rem', background: '#F8FAFC', padding: '12px', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                                    <p style={{ fontSize: '0.8rem', color: '#475569', margin: 0 }}>
+                                        Use <code style={{ background: '#DBEAFE', padding: '2px 6px', borderRadius: '4px', color: '#1E3A8A' }}>{`{{name}}`}</code> in the title or body to insert each user's personalized first name.
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+
+                        <div className="form-group">
+                            <label>Message Title</label>
+                            <input
+                                type="text"
+                                value={pushTitle}
+                                onChange={(e) => setPushTitle(e.target.value)}
+                                placeholder="e.g. Special Offer for {{name}}!"
+                                className="form-input-modern"
+                                required
+                                maxLength={50}
+                            />
+                        </div>
+
+                        <div className="form-group">
+                            <label>Message Body</label>
+                            <textarea
+                                value={pushBody}
+                                onChange={(e) => setPushBody(e.target.value)}
+                                placeholder="Hi {{name}}, check out our newest updates..."
+                                className="form-input-modern"
+                                rows={4}
+                                required
+                                maxLength={250}
+                            />
+                        </div>
+
+                        <div className="modal-actions-modern">
+                            <button type="button" className="btn btn-secondary" onClick={() => setIsPushModalOpen(false)} disabled={isPushing}>Cancel</button>
+                            <button type="submit" className="btn btn-primary" disabled={isPushing || (pushTargetType === 'all' && activePushUsers.length === 0) || (pushTargetType === 'selected' && pushTargetIds.length === 0)}>
+                                {isPushing ? 'Processing...' : 'Broadcast Now'} <Send size={16} style={{ marginLeft: 6 }} />
+                            </button>
+                        </div>
+                    </form>
+                </Modal>
+            )}
 
             <style>{`
         .page-header {
