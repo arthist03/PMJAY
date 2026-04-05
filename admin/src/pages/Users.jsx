@@ -10,6 +10,7 @@ import Modal from '../components/Modal';
 import { useCollection, useFirestore } from '../hooks/useFirestore';
 import { useExport } from '../hooks/useExport';
 import { useAuth } from '../hooks/authContext';
+
 import '../styles/global.css';
 
 const Users = () => {
@@ -18,7 +19,7 @@ const Users = () => {
     const { updateDocument, setDocument } = useFirestore('users');
     const { exportToExcel } = useExport();
 
-    // ── Option A Migration: seed aiEnabled=true for existing active users ──
+    // ── Migration: seed aiEnabled=true for existing active users ──
     useEffect(() => {
         if (!users || users.length === 0) return;
         if (!currentUser || currentUser.role !== 'super_admin') return;
@@ -29,9 +30,6 @@ const Users = () => {
         toMigrate.forEach(u => {
             updateDocument(u.id, { aiEnabled: true }).catch(() => { });
         });
-        if (toMigrate.length > 0) {
-            console.log(`[AI Migration] Granted aiEnabled=true to ${toMigrate.length} existing active users.`);
-        }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [users?.length]);
 
@@ -57,6 +55,8 @@ const Users = () => {
     const [isPushing, setIsPushing] = useState(false);
 
     const [confirmDialog, setConfirmDialog] = useState(null); // { message, onConfirm, type }
+
+
 
     // Extract unique departments and positions for dropdowns
     const departments = useMemo(() => [...new Set(users.map(u => u.department).filter(Boolean))], [users]);
@@ -130,9 +130,13 @@ const Users = () => {
                 yearsOfExperience: editUser.yearsOfExperience || editUser.experience
             };
 
-            // Only Super Admin can update roles
+            // Only Super Admin can update roles and AI token limit
             if (currentUser && currentUser.role === 'super_admin') {
                 updates.role = editUser.role;
+                const parsedLimit = parseInt(editUser.aiLimit);
+                if (!isNaN(parsedLimit) && parsedLimit >= 1000) {
+                    updates.aiLimit = parsedLimit;
+                }
             }
 
             await updateDocument(editUser.id, updates);
@@ -270,8 +274,8 @@ const Users = () => {
         if (!row.lastActiveAt) return true; // Fallback if old code set isOnline without timestamp
         const lastActiveMs = typeof row.lastActiveAt.toDate === 'function' ? row.lastActiveAt.toDate().getTime() : new Date(row.lastActiveAt).getTime();
         const now = Date.now();
-        // Considered online if the last ping was within the last 10 seconds (10000 ms)
-        return (now - lastActiveMs) <= 10000;
+        // Online if pinged within 3 minutes (app pings every 1 min, with safe buffer)
+        return (now - lastActiveMs) <= 180000;
     };
 
     const columns = [
@@ -303,7 +307,7 @@ const Users = () => {
         ...(isSuperAdmin ? [
             {
                 header: 'AI Access',
-                width: '130px',
+                width: '120px',
                 render: (row) => (
                     <div
                         className="ai-toggle-wrapper"
@@ -323,7 +327,7 @@ const Users = () => {
                     <div
                         className="ai-toggle-wrapper"
                         onClick={() => handleToggleSecurityExempt(row)}
-                        title={row.isSecurityExempt ? 'Security Bypassed — click to secure' : 'Secured — click to bypass'}
+                        title={row.isSecurityExempt ? 'Security Bypassed — click to secure' : 'Secured — click to bypass (allows sideloaded APK)'}
                     >
                         <button className={`modern-toggle ${row.isSecurityExempt ? 'on' : 'off'}`}>
                             <span className="modern-toggle-thumb"></span>
@@ -357,17 +361,20 @@ const Users = () => {
                 </div>
                 <div className="page-header-actions">
                     {currentUser && currentUser.role === 'super_admin' && (
-                        <button className="btn btn-broadcast" onClick={() => {
-                            setPushTargetType('all');
-                            setPushTargetIds([]);
-                            setPushUserSearch('');
-                            setPushUser(null);
-                            setPushTitle('');
-                            setPushBody('');
-                            setIsPushModalOpen(true);
-                        }}>
-                            <Send size={15} className="icon-lift" /> <span>Broadcast Push</span>
-                        </button>
+                        <>
+
+                            <button className="btn btn-broadcast" onClick={() => {
+                                setPushTargetType('all');
+                                setPushTargetIds([]);
+                                setPushUserSearch('');
+                                setPushUser(null);
+                                setPushTitle('');
+                                setPushBody('');
+                                setIsPushModalOpen(true);
+                            }}>
+                                <Send size={15} className="icon-lift" /> <span>Broadcast Push</span>
+                            </button>
+                        </>
                     )}
                     <button className="btn btn-success btn-export" onClick={handleExport}>
                         <Download size={15} /> <span>Export</span>
@@ -517,6 +524,23 @@ const Users = () => {
                                     </div>
                                 )}
                             </div>
+
+                            {/* Token Limit - Super Admin Only */}
+                            {currentUser && currentUser.role === 'super_admin' && (
+                                <div className="form-group">
+                                    <label>AI Token Limit / Day</label>
+                                    <input
+                                        type="number"
+                                        min="1000"
+                                        step="1000"
+                                        value={editUser.aiLimit ?? 100000}
+                                        onChange={(e) => setEditUser({ ...editUser, aiLimit: e.target.value })}
+                                        className="form-input-modern"
+                                        placeholder="e.g. 100000"
+                                    />
+                                    <span style={{ fontSize: '0.72rem', color: '#64748b' }}>Min 1,000 tokens. Default is 100,000.</span>
+                                </div>
+                            )}
                         </div>
                         <div className="modal-actions-modern">
                             <button type="button" className="btn btn-secondary" onClick={() => setIsEditModalOpen(false)}>Cancel</button>

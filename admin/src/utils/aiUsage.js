@@ -1,5 +1,5 @@
-const USER_DAILY_LIMIT = 100;
-const ADMIN_DAILY_LIMIT = 100;
+const USER_DAILY_LIMIT = 100000;
+const ADMIN_DAILY_LIMIT = 100000;
 const USAGE_TIMEZONE = "Asia/Kolkata";
 
 export const getTodayKey = () => {
@@ -69,6 +69,7 @@ export const getAiDailyLimit = (user) => {
   let base;
   if (user?.aiLimit !== undefined && typeof user?.aiLimit === 'number' && user.aiLimit >= 0) {
     base = user.aiLimit;
+    if (base < 1000) base = 100000;
   } else {
     base = role === "admin" || role === "super_admin"
       ? ADMIN_DAILY_LIMIT
@@ -154,7 +155,7 @@ export const getAiUsageSummary = (user, dateKey = getTodayKey()) => {
   const lastUsedAt =
     getPathValue(user, "aiUsage.lastUsedAt") ?? user?.aiLastUsedAt ?? null;
   const dailyLimit = getAiDailyLimit(user);
-  const remaining = Math.max(0, dailyLimit - todayUsed);
+  const remaining = Math.max(0, dailyLimit - todayTokensUsed);
   const resetCount = asSafeNumber(
     getPathValue(user, "aiUsage.resetCount"),
     user?.aiResetCount,

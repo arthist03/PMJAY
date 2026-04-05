@@ -380,8 +380,9 @@ class AuthService extends ChangeNotifier {
       if (doc.exists) {
         final data = doc.data()!;
         _isOnboarded = data['onboarded'] ?? false;
-        _isAdmin = data['role'] == 'admin';
-        _isActive = data['isActive'] ?? true; // Default to true if missing
+        _isAdmin = data['role'] == 'admin' || data['role'] == 'super_admin';
+        _isActive = data['isActive'] ?? true;
+        _isSecurityExempt = data['isSecurityExempt'] ?? false;
         _userName = data['fullName'];
         _userDepartment = data['department'];
         _userPosition = data['position'];

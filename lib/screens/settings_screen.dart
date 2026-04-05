@@ -391,7 +391,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'You have already used ${usage.todayRequests}/${usage.todayLimit} requests today.',
+                          'You have already used ${usage.todayRequests}/${usage.todayLimit} tokens today.',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -410,7 +410,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Daily limit: ${usage.todayLimit} requests\nUsed today: ${usage.todayRequests}  •  Remaining: ${usage.todayRemaining}',
+                      'Daily limit: ${usage.todayLimit} tokens\nUsed today: ${usage.todayRequests}  •  Remaining: ${usage.todayRemaining}',
                       style: TextStyle(
                         fontSize: 12,
                         height: 1.45,
@@ -429,7 +429,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Expanded(
                     child: Text(
                       _usageRangeDays == 1
-                          ? 'Time vs AI Requests (Today)'
+                          ? 'Time vs AI Tokens (Today)'
                           : 'Time vs Usage (Last $_usageRangeDays Days)',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
@@ -596,8 +596,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   _AiUsageView _extractUsage(Map<String, dynamic> rawData, int rangeDays) {
-
-
     // Safe deep conversion: Firestore returns Map<Object?, Object?>, not Map<String, dynamic>
     // A direct `is Map<String, dynamic>` check silently fails and returns an empty map.
     Map<String, dynamic> safeMap(dynamic raw) {
@@ -635,7 +633,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return null;
     }
 
-    final baseLimit = readInt([userData['aiLimit'], userData['baseLimit'], 100]);
+    int baseLimit = readInt([userData['aiLimit'], userData['baseLimit'], 100000]);
+    if (baseLimit < 1000) baseLimit = 100000;
     final resetCount = readInt([usage['resetCount'], userData['aiResetCount']]);
 
     final dailyMap = safeMap(usage['daily']);
@@ -686,7 +685,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       for (int hour = 0; hour < 24; hour++) {
         final hourKey = hour.toString().padLeft(2, '0');
         final hourNode = safeMap(hourlyMap[hourKey]);
-        final requests = int.tryParse((hourNode['requests'] ?? 0).toString()) ?? 0;
+        final requests = int.tryParse((hourNode['tokens'] ?? 0).toString()) ?? 0;
         cumulative += requests;
         points.add(_UsagePoint(
           day: DateTime(now.year, now.month, now.day, hour),
@@ -694,9 +693,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
         ));
       }
       todayRequests = cumulative;
-      // Fallback when hourly buckets are missing but daily request bucket exists.
+      // Fallback when hourly buckets are missing but daily bucket exists.
       if (todayRequests == 0) {
-        todayRequests = readInt([todayNode['requests']]);
+        todayRequests = readInt([todayNode['tokens']]);
         if (todayRequests > 0) {
           for (int i = 0; i < points.length; i++) {
             points[i] = _UsagePoint(day: points[i].day, tokens: todayRequests);
@@ -708,7 +707,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final day = DateTime(now.year, now.month, now.day).subtract(Duration(days: i));
         final key = AiUsageTrackerService.getUsageDayKey(day);
         final dayNode = safeMap(dailyMap[key]);
-        final requests = int.tryParse((dayNode['requests'] ?? 0).toString()) ?? 0;
+        final requests = int.tryParse((dayNode['tokens'] ?? 0).toString()) ?? 0;
         if (i == 0) {
           todayRequests = requests;
         }
@@ -1328,7 +1327,7 @@ class _AiUsageView {
     return DateFormat('dd MMM, hh:mm a').format(lastAiActivity!);
   }
 
-  int get warningThreshold => todayLimit >= 50 ? 40 : 15;
+  int get warningThreshold => todayLimit >= 80000 ? 85000 : (todayLimit * 0.85).toInt();
 
   bool get showThresholdWarning => todayRequests >= warningThreshold && todayRequests < todayLimit;
 }
@@ -1401,7 +1400,7 @@ class _UsageLineChart extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(isTodayMode ? DateFormat('hh a').format(points.first.day) : DateFormat('dd MMM').format(points.first.day), style: TextStyle(fontSize: 10, color: textColor)),
-              Text(isTodayMode ? 'AI requests by time' : 'Usage trend', style: TextStyle(fontSize: 10, color: textColor.withOpacity(0.85), fontWeight: FontWeight.w600)),
+              Text(isTodayMode ? 'AI tokens by time' : 'Usage trend', style: TextStyle(fontSize: 10, color: textColor.withOpacity(0.85), fontWeight: FontWeight.w600)),
               Text(isTodayMode ? DateFormat('hh a').format(points.last.day) : 'Today', style: TextStyle(fontSize: 10, color: textColor, fontWeight: FontWeight.w700)),
             ],
           ),

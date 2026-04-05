@@ -3,6 +3,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:provider/provider.dart';
 import 'dart:ui';
 import 'firebase_options.dart';
@@ -21,6 +22,34 @@ import 'security/security_manager.dart'; // [SECURITY] Import SecurityManager
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // Show a local notification with the full brand icon so ALL users see it,
+  // regardless of whether the app is in foreground, background, or terminated.
+  final title = message.data['title'] ?? message.notification?.title ?? '';
+  final body  = message.data['body']  ?? message.notification?.body  ?? '';
+  if (title.isEmpty && body.isEmpty) return;
+
+  final plugin = FlutterLocalNotificationsPlugin();
+  const androidInit = AndroidInitializationSettings('not_icon');
+  await plugin.initialize(const InitializationSettings(android: androidInit));
+
+  const details = NotificationDetails(
+    android: AndroidNotificationDetails(
+      'admin_push_channel',
+      'Admin Notifications',
+      importance: Importance.max,
+      priority: Priority.high,
+      icon: 'not_icon',
+      largeIcon: DrawableResourceAndroidBitmap('app_icon'),
+      color: Color(0xFF0052D4),
+    ),
+  );
+  await plugin.show(
+    id: message.messageId?.hashCode ?? 0,
+    title: title,
+    body: body,
+    notificationDetails: details,
+  );
 }
 
 void main() async {

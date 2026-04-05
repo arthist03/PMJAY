@@ -28,13 +28,13 @@ class AiLimitStatus {
     this.dayKey = '',
   });
 
-  String get message => 'AI usage limit reached today ($usedToday/$limit) for $role account.';
+  String get message => 'AI token limit reached today ($usedToday/$limit) for $role account.';
 }
 
 class AiUsageTrackerService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static final FirebaseAuth _auth = FirebaseAuth.instance;
-  static const int _defaultDailyLimit = 100;
+  static const int _defaultDailyLimit = 100000;
   static const Duration _istOffset = Duration(hours: 5, minutes: 30);
 
   static DateTime _toIst(DateTime value) {
@@ -134,7 +134,10 @@ class AiUsageTrackerService {
     final aiEnabled = rawAiEnabled == null ? true : (rawAiEnabled == true);
     
     // 1. Base Limit from document or fallback to default
-    final baseLimit = _asInt(data['aiLimit']) ?? _asInt(data['baseLimit']) ?? _defaultDailyLimit;
+    int baseLimit = _asInt(data['aiLimit']) ?? _asInt(data['baseLimit']) ?? _defaultDailyLimit;
+    // Only use the default if the admin has not set a valid limit (i.e. field is null/absent). 
+    // Do NOT override an explicitly set limit, even if it is low.
+    if (baseLimit <= 0) baseLimit = _defaultDailyLimit;
     
     final resetCount = _asInt(usage['resetCount']) ?? _asInt(data['aiResetCount']) ?? 0;
     final dayKey = getUsageDayKey();
@@ -146,7 +149,7 @@ class AiUsageTrackerService {
         ? dailyMap[dayKey] as Map<String, dynamic>
         : const <String, dynamic>{};
 
-    int usedToday = _asInt(todayNode['requests']) ?? 0;
+    int usedToday = _asInt(todayNode['tokens']) ?? 0;
     
     // 2. Bonus Limit from the daily node (where Admin adds it)
     final bonusLimit = _asInt(todayNode['bonusRequests']) ?? 0;
@@ -174,8 +177,10 @@ class AiUsageTrackerService {
   }
 
   static int? _asInt(dynamic value) {
-    final parsed = int.tryParse((value ?? '').toString());
-    return parsed;
+    if (value == null) return null;
+    if (value is int) return value;         // Firestore Number field → int directly
+    if (value is double) return value.toInt();
+    return int.tryParse(value.toString()); // Fallback for string values
   }
 
   /// Quick one-shot access check — use this before launching AI screens.

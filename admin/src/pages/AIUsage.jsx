@@ -41,7 +41,7 @@ const AIUsage = () => {
           aiRemaining: ai.remaining,
           aiResetCount: ai.resetCount,
           aiLastUsedAt: ai.lastUsedAt,
-          aiUtilization: ai.dailyLimit > 0 ? Math.round((ai.todayUsed / ai.dailyLimit) * 100) : 0,
+          aiUtilization: ai.dailyLimit > 0 ? Math.round((ai.todayTokensUsed / ai.dailyLimit) * 100) : 0,
         };
       });
   }, [users]);
@@ -52,7 +52,7 @@ const AIUsage = () => {
       return;
     }
 
-    const bonus = 20;
+    const bonus = 50000;
     const targetLabel = targetUser.fullName || targetUser.email || 'this user';
 
     if (!window.confirm(`Reset tokens for ${targetLabel}? This will add +${bonus} bonus tokens.`)) {
@@ -126,7 +126,7 @@ const AIUsage = () => {
       totalTokens,
       totalLimit,
       atLimit,
-      utilization: totalLimit > 0 ? Math.round((totalRequests / totalLimit) * 100) : 0,
+      utilization: totalLimit > 0 ? Math.round((totalTokens / totalLimit) * 100) : 0,
     };
   }, [rows]);
 
@@ -368,7 +368,7 @@ const AIUsage = () => {
                       </div>
                     ) : (
                       <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginTop: '2px' }}>
-                        <strong style={{ fontSize: '1.1rem' }}>{selectedUser.aiLimit} <span style={{fontSize: '0.75rem', color: '#64748b', fontWeight: 500}}>requests/day</span></strong>
+                        <strong style={{ fontSize: '1.1rem' }}>{selectedUser.aiLimit} <span style={{fontSize: '0.75rem', color: '#64748b', fontWeight: 500}}>tokens/day</span></strong>
                         <button onClick={() => { setEditLimitVal(selectedUser.aiLimit); setIsEditingLimit(true); }} className="btn btn-secondary btn-sm" style={{ padding: '0.2rem 0.5rem', background: '#e0e7ff', color: '#4338ca', border: 'none' }}>Edit</button>
                       </div>
                     )}

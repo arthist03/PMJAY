@@ -53,6 +53,43 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   bool _hasInternet = true;
   bool _isCheckingSecurity = true;
 
+  // ── Animated Search Placeholder ──
+  int _hintIndex = 0;
+  int _hintCharCount = 0;
+  int _hintPhase = 0; // 0=typing, 1=pause, 2=erasing
+  Timer? _hintTimer;
+
+  static const _smartHintExamples = [
+    'procedures...',
+    'diagnosis...',
+    'history without name and age...',
+    'symptoms...',
+    'anemia...',
+    'blood transfusion...',
+  ];
+
+  static const _clinicalHints = [
+    'chest pain with breathlessness',
+    'child with heart murmur',
+    'diabetic foot with gangrene',
+    'knee replacement surgery cost',
+    'CABG with bypass grafting',
+    'laparoscopic cholecystectomy',
+    'brain tumor removal options',
+    'chronic kidney disease dialysis',
+    'retinal detachment repair',
+    'fracture fixation with implant',
+    'cleft lip and palate repair',
+    'spinal fusion for scoliosis',
+  ];
+
+  static const _normalHintExamples = [
+    'Search by package code eg. AB1.1...',
+    'Type procedure: appendectomy...',
+    'Filter by speciality: cardiology...',
+    'Search: knee, cardiac, neuro...',
+  ];
+
   Animation<double> get pulseAnim {
     if (_pulseController == null) {
       _pulseController = AnimationController(
@@ -73,6 +110,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     WidgetsBinding.instance.addObserver(this);
     // Force-init the animation
     pulseAnim;
+    _startHintCycle();
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final ds = context.read<DataService>();
@@ -163,6 +201,82 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     }
   }
 
+  @override
+  void dispose() {
+    _hintTimer?.cancel();
+    _debounce?.cancel();
+    _internetTimer?.cancel();
+    _presenceTimer?.cancel();
+    _pulseController?.dispose();
+    _searchController.dispose();
+    _scrollController.dispose();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // ── Hint Animation Engine ──
+  void _startHintCycle() {
+    _hintTimer?.cancel();
+    _hintIndex = 0;
+    _hintCharCount = 0;
+    _hintPhase = 0;
+    _scheduleHintTick();
+  }
+
+  void _scheduleHintTick() {
+    if (!mounted) return;
+
+    // Pause animation while user is typing
+    if (_searchController.text.isNotEmpty) {
+      _hintTimer = Timer(const Duration(seconds: 1), _scheduleHintTick);
+      return;
+    }
+
+    final hints = _searchMode == SearchMode.smart
+        ? _smartHintExamples
+        : _normalHintExamples;
+    final current = hints[_hintIndex % hints.length];
+
+    Duration delay;
+    switch (_hintPhase) {
+      case 0:  delay = const Duration(milliseconds: 65); break; // typing
+      case 1:  delay = const Duration(seconds: 2);       break; // pause
+      case 2:  delay = const Duration(milliseconds: 30); break; // erasing
+      default: delay = const Duration(milliseconds: 65);
+    }
+
+    _hintTimer = Timer(delay, () {
+      if (!mounted) return;
+
+      switch (_hintPhase) {
+        case 0: // typing
+          if (_hintCharCount < current.length) {
+            _hintCharCount++;
+          } else {
+            _hintPhase = 1;
+          }
+          break;
+        case 1: // pause at full text
+          _hintPhase = 2;
+          break;
+        case 2: // erasing
+          if (_hintCharCount > 0) {
+            _hintCharCount--;
+          } else {
+            _hintIndex = (_hintIndex + 1) % hints.length;
+            _hintPhase = 0;
+          }
+          break;
+      }
+
+      // Only rebuild if the hint is actually visible
+      if (_searchController.text.isEmpty) {
+        setState(() {});
+      }
+      _scheduleHintTick();
+    });
+  }
+
   void _showUpdateDialog(Map<String, dynamic> updateInfo) {
     final bool forceUpdate = updateInfo['forceUpdate'];
     showDialog(
@@ -201,18 +315,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         ),
       ),
     );
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _internetTimer?.cancel();
-    _presenceTimer?.cancel();
-    _debounce?.cancel();
-    _searchController.dispose();
-    _scrollController.dispose();
-    _pulseController?.dispose();
-    super.dispose();
   }
 
   void _onSearchChanged(String query) {
@@ -482,8 +584,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
     if (SecurityManager.threatCause != null && !authProvider.isSecurityExempt) {
       // 🚨 THREAT BLOCK 🚨
-      // Wait 3 seconds and forcefully terminate process
-      Future.delayed(const Duration(seconds: 3), () {
+      // Wait 6 seconds and forcefully terminate process
+      Future.delayed(const Duration(seconds: 6), () {
          exit(0); 
       });
       return Scaffold(
@@ -494,17 +596,42 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.security, size: 80, color: Colors.white),
+                const Icon(Icons.gpp_bad_rounded, size: 80, color: Colors.white),
                 const SizedBox(height: 24),
                 const Text(
-                  'SECURITY BLOCK',
+                  'SECURITY COMPROMISED',
                   style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
                 ),
+                const SizedBox(height: 24),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.4),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.redAccent.withOpacity(0.5)),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        'REASON FOR TERMINATION',
+                        style: TextStyle(color: Colors.redAccent.shade100, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        SecurityManager.threatCause ?? 'Unknown Security Threat',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 40),
+                const CircularProgressIndicator(color: Colors.white54),
                 const SizedBox(height: 16),
-                Text(
-                  'A severe security threat was detected:\n${SecurityManager.threatCause}\n\nTerminating App...',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Colors.white70, fontSize: 16),
+                const Text(
+                  'Terminating app to protect data...',
+                  style: TextStyle(color: Colors.white54, fontSize: 14),
                 ),
               ],
             ),
@@ -715,10 +842,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             smartSearchService.result == null &&
                             !smartSearchService.isSearching &&
                             smartSearchService.error.isEmpty) {
-                          return _buildSmartSearchPrompt(
-                            theme,
-                            'Type your condition or procedure to start Smart Search.',
-                          );
+                          return _buildSmartSearchHintAnimation(theme);
                         }
 
                         if (smartSearchService.error.isNotEmpty && _searchMode == SearchMode.smart) {
@@ -1603,6 +1727,78 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     );
   }
 
+  Widget _buildSmartSearchHintAnimation(ThemeData theme) {
+    if (_clinicalHints.isEmpty) return const SizedBox.shrink();
+    final currentHint = _clinicalHints[_hintIndex % _clinicalHints.length];
+    
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: theme.cardColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.travel_explore_rounded, color: theme.colorScheme.primary),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Try searching for:',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurface.withOpacity(0.8),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 400),
+                transitionBuilder: (Widget child, Animation<double> animation) {
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0.0, 0.15),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  );
+                },
+                child: Container(
+                  key: ValueKey<String>(currentHint),
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: theme.colorScheme.primary.withOpacity(0.15)),
+                  ),
+                  child: Text(
+                    '"$currentHint"',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.primary,
+                      fontStyle: FontStyle.italic,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   bool _isAiLimitReachedMessage(String message) {
     final lower = message.toLowerCase();
     return lower.contains('ai limit reached') ||
@@ -2181,6 +2377,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               onTap: () {
                 setState(() => _searchMode = mode);
                 ss.setSearchMode(mode);
+                // Reset hint animation for the new mode
+                _hintIndex = 0;
+                _hintCharCount = 0;
+                _hintPhase = 0;
+                _startHintCycle();
                 if (_searchController.text.trim().isEmpty) {
                   ss.clearSearch();
                 }
@@ -2265,12 +2466,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   }
 
   String _getSearchHint() {
-    switch (_searchMode) {
-      case SearchMode.normal:
-        return 'Search packages, codes...';
-      case SearchMode.smart:
-        return 'Enter procedure, disease, or symptoms...';
-    }
+    final hints = _searchMode == SearchMode.smart
+        ? _smartHintExamples
+        : _normalHintExamples;
+    final current = hints[_hintIndex % hints.length];
+    final chars = _hintCharCount.clamp(0, current.length);
+    if (chars == 0) return '';
+    return current.substring(0, chars);
   }
 
   Widget _buildPackageListDropdown(BuildContext context, DataService dataService, ThemeData theme) {

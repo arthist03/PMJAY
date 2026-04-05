@@ -880,7 +880,9 @@ async def send_push_notification(req: PushNotificationRequest, api_key: str = De
                     "android": {
                         "notification": {
                             "icon": msg.icon,
-                            "color": msg.color
+                            "color": msg.color,
+                            "channel_id": "admin_push_channel",
+                            "notification_priority": "PRIORITY_HIGH",
                         }
                     },
                     "apns": {
@@ -890,7 +892,12 @@ async def send_push_notification(req: PushNotificationRequest, api_key: str = De
                             }
                         }
                     },
+                    # Mirror title/body into data so the Flutter background handler
+                    # can intercept and show a local notification with the full
+                    # large icon (app_icon drawable) for ALL users in any app state.
                     "data": {
+                        "title": msg.title,
+                        "body": msg.body,
                         "click_action": "FLUTTER_NOTIFICATION_CLICK"
                     }
                 }
@@ -2302,6 +2309,7 @@ The user has provided an unstructured medical history, symptoms, procedures, abb
 Your job is to:
 1. Write a concise, professional summary of the case.
 2. Extract exactly 1-3 highly relevant clinical keywords (e.g., precise procedure names, diagnoses) that will be used to search for medical packages.
+3. IMPORTANT DEDUPLICATION: Do NOT include redundant terms, synonyms, or full names alongside their acronyms (e.g. if returning "CABG", do NOT also return "Coronary Artery Bypass Grafting"). Also do not extract a symptom if you also extract the definitive procedure treating it (e.g., if extracting "CABG", drop "Chest Pain"). Deduplicate into the core 1-2 root conditions/procedures.
 
 User input: "{request.query}"
 
