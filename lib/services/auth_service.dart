@@ -2,13 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'notification_service.dart';
 
 class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final GoogleSignIn _googleSignIn = GoogleSignIn(
-    serverClientId: '75260101878-96smc4vhrh1p8hhvbe5h1lk00r9bs1ji.apps.googleusercontent.com',
+  late final GoogleSignIn _googleSignIn = GoogleSignIn(
+    serverClientId: dotenv.env['GOOGLE_SERVER_CLIENT_ID'] ?? 'default_client_id_placeholder',
   );
 
   User? get currentUser => _auth.currentUser;
@@ -25,6 +26,9 @@ class AuthService extends ChangeNotifier {
 
   bool _isAdmin = false;
   bool get isAdmin => _isAdmin;
+  
+  bool _isSecurityExempt = false;
+  bool get isSecurityExempt => _isSecurityExempt;
 
   String? _userName;
   String? get userName => _userName;
@@ -83,6 +87,7 @@ class AuthService extends ChangeNotifier {
   void _clearLocalState() {
     _isOnboarded = false;
     _isAdmin = false;
+    _isActive = true;
     _userName = null;
     _userDepartment = null;
     _userPosition = null;
@@ -93,6 +98,7 @@ class AuthService extends ChangeNotifier {
     _userState = null;
     _userCity = null;
     _loginCount = 0;
+    _isSecurityExempt = false;
   }
 
   // --- Auth Actions ---
@@ -386,6 +392,7 @@ class AuthService extends ChangeNotifier {
       _userCity = data['city'];
       _userYearsOfExperience = data['yearsOfExperience'];
       _loginCount = data['loginCount'] ?? 0;
+      _isSecurityExempt = data['isSecurityExempt'] ?? false;
       }
       
       // Handle Notification Scheduling & FCM Token capture

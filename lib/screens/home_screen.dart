@@ -30,6 +30,8 @@ import 'cart_screen.dart';
 import '../models/smart_search_result.dart';
 import 'interactive_search_screen.dart';
 import 'dart:io';
+import '../security/security_manager.dart';
+import 'package:flutter/services.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -49,6 +51,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   Timer? _presenceTimer;
   Map<String, dynamic>? _updateInfo; // Store update info for banner
   bool _hasInternet = true;
+  bool _isCheckingSecurity = true;
 
   Animation<double> get pulseAnim {
     if (_pulseController == null) {
@@ -97,7 +100,21 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       if (auth.currentUser != null && mounted) {
         auth.setOnlineStatus(true);
         auth.notifyAppLaunch();
-        feedbackService.checkAndShowFeedback(context);
+        
+        // Wait for profile to load for security exemption check
+        if (!auth.isSecurityExempt && SecurityManager.threatCause != null) {
+           setState(() { _isCheckingSecurity = false; });
+           return;
+        }
+
+        if (mounted) {
+           setState(() { 
+             _isCheckingSecurity = false;
+           });
+           feedbackService.checkAndShowFeedback(context);
+        }
+      } else {
+        if (mounted) setState(() { _isCheckingSecurity = false; });
       }
     });
 
@@ -456,6 +473,45 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    
+    final authProvider = Provider.of<AuthService>(context);
+
+    if (_isCheckingSecurity) {
+      return Scaffold(backgroundColor: theme.scaffoldBackgroundColor); // Blank while loading profile
+    }
+
+    if (SecurityManager.threatCause != null && !authProvider.isSecurityExempt) {
+      // 🚨 THREAT BLOCK 🚨
+      // Wait 3 seconds and forcefully terminate process
+      Future.delayed(const Duration(seconds: 3), () {
+         exit(0); 
+      });
+      return Scaffold(
+        backgroundColor: Colors.red.shade900,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(32.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.security, size: 80, color: Colors.white),
+                const SizedBox(height: 24),
+                const Text(
+                  'SECURITY BLOCK',
+                  style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'A severe security threat was detected:\n${SecurityManager.threatCause}\n\nTerminating App...',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70, fontSize: 16),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,

@@ -159,6 +159,22 @@ const Users = () => {
         }
     };
 
+    // ── Toggle Security Bypass (super_admin only) ──
+    const handleToggleSecurityExempt = async (user) => {
+        if (!currentUser || currentUser.role !== 'super_admin') return;
+        const newVal = !user.isSecurityExempt;
+        try {
+            await updateDocument(user.id, { isSecurityExempt: newVal });
+            toast.success(
+                newVal
+                    ? `🛡️ Security Bypass GRANTED for ${user.fullName}`
+                    : `🔐 Security Bypass REVOKED for ${user.fullName}`
+            );
+        } catch {
+            toast.error('Failed to update Security Bypass.');
+        }
+    };
+
     const toggleStatus = async (user) => {
         const newStatus = user.isActive === false ? true : false; // Default to true if undefined
         const action = newStatus ? "Activate" : "Deactivate";
@@ -284,22 +300,38 @@ const Users = () => {
                 />
             )
         },
-        // ── AI Access column (super_admin only) ──
-        ...(isSuperAdmin ? [{
-            header: 'AI Access',
-            width: '130px',
-            render: (row) => (
-                <div
-                    className="ai-toggle-wrapper"
-                    onClick={() => handleToggleAiAccess(row)}
-                    title={row.aiEnabled !== false ? 'AI enabled — click to revoke' : 'AI disabled — click to grant'}
-                >
-                    <button className={`modern-toggle ${row.aiEnabled !== false ? 'on' : 'off'}`}>
-                        <span className="modern-toggle-thumb"></span>
-                    </button>
-                </div>
-            )
-        }] : []),
+        ...(isSuperAdmin ? [
+            {
+                header: 'AI Access',
+                width: '130px',
+                render: (row) => (
+                    <div
+                        className="ai-toggle-wrapper"
+                        onClick={() => handleToggleAiAccess(row)}
+                        title={row.aiEnabled !== false ? 'AI enabled — click to revoke' : 'AI disabled — click to grant'}
+                    >
+                        <button className={`modern-toggle ${row.aiEnabled !== false ? 'on' : 'off'}`}>
+                            <span className="modern-toggle-thumb"></span>
+                        </button>
+                    </div>
+                )
+            },
+            {
+                header: 'Security Bypass',
+                width: '130px',
+                render: (row) => (
+                    <div
+                        className="ai-toggle-wrapper"
+                        onClick={() => handleToggleSecurityExempt(row)}
+                        title={row.isSecurityExempt ? 'Security Bypassed — click to secure' : 'Secured — click to bypass'}
+                    >
+                        <button className={`modern-toggle ${row.isSecurityExempt ? 'on' : 'off'}`}>
+                            <span className="modern-toggle-thumb"></span>
+                        </button>
+                    </div>
+                )
+            }
+        ] : []),
         {
             header: 'Actions', width: '150px', render: (row) => (
                 <div className="action-buttons">
@@ -415,14 +447,24 @@ const Users = () => {
                             <p>{(viewUser.createdAt && typeof viewUser.createdAt.toDate === 'function') ? format(viewUser.createdAt.toDate(), 'PPP') : '-'}</p>
                         </div>
                         {isSuperAdmin && (
-                            <div className="detail-item">
-                                <label>AI Access</label>
-                                <div className="ai-toggle-wrapper" style={{ cursor: 'default' }}>
-                                    <button className={`modern-toggle ${viewUser.aiEnabled !== false ? 'on' : 'off'}`} style={{ cursor: 'default' }}>
-                                        <span className="modern-toggle-thumb"></span>
-                                    </button>
+                            <>
+                                <div className="detail-item">
+                                    <label>AI Access</label>
+                                    <div className="ai-toggle-wrapper" style={{ cursor: 'default' }}>
+                                        <button className={`modern-toggle ${viewUser.aiEnabled !== false ? 'on' : 'off'}`} style={{ cursor: 'default' }}>
+                                            <span className="modern-toggle-thumb"></span>
+                                        </button>
+                                    </div>
                                 </div>
-                            </div>
+                                <div className="detail-item">
+                                    <label>Security Bypass</label>
+                                    <div className="ai-toggle-wrapper" style={{ cursor: 'default' }}>
+                                        <button className={`modern-toggle ${viewUser.isSecurityExempt ? 'on' : 'off'}`} style={{ cursor: 'default' }}>
+                                            <span className="modern-toggle-thumb"></span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </>
                         )}
                     </div>
                 )}
