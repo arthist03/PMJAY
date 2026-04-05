@@ -86,6 +86,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   final Set<String> _expandedResultCards = {};
   final Set<String> _expandedManualSearchItems = {};
   int? _autoWarnedStepNumber;
+  final TextEditingController _keywordController = TextEditingController();
 
 
 
@@ -607,9 +608,94 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     // Pre-load manual pool so we can show full package details (read more) in Step cards
     unawaited(_ensureManualSearchPoolLoaded());
 
+    // AI Summary Interception
+    final analysis = await _service.analyzeQuery(widget.initialQuery);
+    if (analysis != null && mounted) {
+      final summary = analysis['summary'] ?? '';
+      final List<dynamic> kwList = analysis['keywords'] ?? [];
+      final keywordsStr = kwList.join(', ');
+      
+      _keywordController.text = keywordsStr;
+      
+      final bool? proceed = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) {
+          return Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 22),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F172A),
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 20, spreadRadius: 5),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 64, height: 64,
+                    decoration: BoxDecoration(color: const Color(0xFFF59E0B).withValues(alpha: 0.12), shape: BoxShape.circle),
+                    child: const Icon(Icons.psychology_alt, color: Color(0xFFF59E0B), size: 32),
+                  ),
+                  const SizedBox(height: 20),
+                  const Text('AI Case Summary', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
+                  const SizedBox(height: 16),
+                  Text(summary, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: Color(0xFFCBD5E1), height: 1.5)),
+                  const SizedBox(height: 20),
+                  const Align(alignment: Alignment.centerLeft, child: Text('Extracted Keywords (Edit if needed):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFF59E0B)))),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _keywordController,
+                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: Colors.white.withValues(alpha: 0.05),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B))),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(true),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFFF59E0B),
+                        foregroundColor: const Color(0xFF0F172A),
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: const Text('Continue to Search', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogContext).pop(false),
+                    child: const Text('Cancel Request', style: TextStyle(color: Color(0xFF94A3B8))),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+      );
+      
+      if (proceed != true) {
+        if (mounted) Navigator.of(context).pop();
+        return;
+      }
+    }
+
     try {
       await _service.startSearch(
-        query: widget.initialQuery,
+        query: _keywordController.text.isNotEmpty ? _keywordController.text : widget.initialQuery,
         procedure: widget.procedure,
         disease: widget.disease,
         symptoms: widget.symptoms ?? [],

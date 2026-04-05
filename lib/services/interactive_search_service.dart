@@ -331,6 +331,46 @@ class InteractiveSearchService extends ChangeNotifier {
     return options;
   }
 
+  /// Analyze query with AI to get a medical summary and keywords
+  Future<Map<String, dynamic>?> analyzeQuery(String query) async {
+    _isLoading = true;
+    _error = null;
+    notifyListeners();
+
+    try {
+      final limitStatus = await AiUsageTrackerService.getLimitStatus();
+      if (!limitStatus.allowed) {
+        _error = 'Today\'s AI limit reached (${limitStatus.usedToday}/${limitStatus.limit}). Please contact Super Admin.';
+        _isLoading = false;
+        notifyListeners();
+        return null;
+      }
+
+      final url = Uri.parse('${apiBaseUrl ?? AppConfig.baseUrl}/interactive-search/analyze-query');
+      final body = {'query': query};
+
+      final response = await _httpClient.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode(body),
+      ).timeout(const Duration(seconds: 45));
+
+      if (response.statusCode == 200) {
+        _isLoading = false;
+        notifyListeners();
+        return jsonDecode(response.body) as Map<String, dynamic>;
+      } else {
+        _isLoading = false;
+        notifyListeners();
+        return null;
+      }
+    } catch (e) {
+      _isLoading = false;
+      notifyListeners();
+      return null;
+    }
+  }
+
   /// Start a new interactive search flow
   Future<bool> startSearch({
     required String query,
