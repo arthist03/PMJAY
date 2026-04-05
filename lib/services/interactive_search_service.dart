@@ -476,6 +476,7 @@ class InteractiveSearchService extends ChangeNotifier {
     Map<String, dynamic>? manualPackage,
   }) async {
     if (_currentSessionId == null) return false;
+    if (_isLoading) return false;
 
     _isLoading = true;
     notifyListeners();

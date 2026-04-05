@@ -84,6 +84,13 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Anonymous Case Memory
+    match /anonymous_case_memory/{memoryId} {
+      // Allow any signed-in user to write an anonymous tracking log
+      allow create: if isSignedIn();
+      allow read, update, delete: if isAdmin();
+    }
+
     // DENY all other collections by default (no wildcard admin rule)
     // Admins manage data through the admin panel which should use 
     // Firebase Admin SDK (server-side) with elevated privileges.

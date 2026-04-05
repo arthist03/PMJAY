@@ -654,8 +654,7 @@ class _ImplantStratificationSelectorState
 
                 // Confirm button
                 ElevatedButton.icon(
-                  onPressed: (selectedImplants.isNotEmpty || selectedStratifications.isNotEmpty)
-                      ? () {
+                  onPressed: () {
                     Navigator.pop(context);
                     
                     // Adjust stratification rates and names based on selected days
@@ -675,11 +674,22 @@ class _ImplantStratificationSelectorState
                       selectedImplants,
                       adjustedStratifications,
                     );
-                  } : null,
-                  icon: const Icon(Icons.check_circle, size: 20),
-                  label: const Text('Confirm Selection'),
+                  },
+                  icon: Icon(
+                    (selectedImplants.isNotEmpty || selectedStratifications.isNotEmpty) 
+                        ? Icons.check_circle 
+                        : Icons.keyboard_double_arrow_right_rounded, 
+                    size: 20
+                  ),
+                  label: Text(
+                    (selectedImplants.isNotEmpty || selectedStratifications.isNotEmpty) 
+                        ? 'Confirm Selection' 
+                        : 'Skip / No Add-ons'
+                  ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.colorScheme.primary,
+                    backgroundColor: (selectedImplants.isNotEmpty || selectedStratifications.isNotEmpty) 
+                        ? theme.colorScheme.primary
+                        : Colors.grey[700],
                     foregroundColor: Colors.white,
                     disabledBackgroundColor: Colors.grey.withOpacity(0.12),
                     disabledForegroundColor: Colors.grey.withOpacity(0.38),

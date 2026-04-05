@@ -14,6 +14,7 @@ class CartModel {
   List<MedicalPackage> packages;
   List<String> completedPreAuthDocs;
   List<String> completedClaimDocs;
+  String? searchQuery;
 
   CartModel({
     required this.id,
@@ -23,6 +24,7 @@ class CartModel {
     List<MedicalPackage>? packages,
     List<String>? completedPreAuthDocs,
     List<String>? completedClaimDocs,
+    this.searchQuery,
   })  : packages = packages ?? [],
         completedPreAuthDocs = completedPreAuthDocs ?? [],
         completedClaimDocs = completedClaimDocs ?? [];
@@ -39,6 +41,7 @@ class CartModel {
       'packages': packages.map((p) => p.toJson()).toList(),
       'completedPreAuthDocs': completedPreAuthDocs,
       'completedClaimDocs': completedClaimDocs,
+      if (searchQuery != null) 'searchQuery': searchQuery,
     };
   }
 
@@ -59,6 +62,7 @@ class CartModel {
           .toList(),
       completedPreAuthDocs: List<String>.from(json['completedPreAuthDocs'] ?? []),
       completedClaimDocs: List<String>.from(json['completedClaimDocs'] ?? []),
+      searchQuery: json['searchQuery'] as String?,
     );
   }
 }

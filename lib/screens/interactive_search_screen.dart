@@ -468,14 +468,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       if (code.isEmpty) return false;
       final normalizedCode = _normalizeCode(code);
       if (normalizedCode.isEmpty) return false;
-      final idLower = option.id.toLowerCase();
-      final labelLower = option.label.toLowerCase();
-      if (idLower.contains('implant') || labelLower.contains('implant')) {
-        return selectedImplantIds.contains(normalizedCode);
-      }
-      if (idLower.contains('strat') || labelLower.contains('strat')) {
-        return selectedStratificationIds.contains(normalizedCode);
-      }
+      if (selectedImplantIds.contains(normalizedCode)) return true;
+      if (selectedStratificationIds.contains(normalizedCode)) return true;
       return false;
     }
 
@@ -3177,10 +3171,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     InteractiveSearchService service,
     String optionId,
   ) async {
+    if (service.isLoading) return;
     final stepNum = service.currentStep?.stepNumber ?? 0;
-    if (service.selections['step_$stepNum'] == optionId) {
-      return;
-    }
 
     SearchOption? selectedOption;
     for (final option in service.currentOptions) {
@@ -4043,6 +4035,11 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     if (!mounted) return;
     // Feedback provided by navigation to Cart screen and UI state
     
+    final activeCartId = cartService.activeCart?.id;
+    if (activeCartId != null) {
+      unawaited(cartService.setCartSearchQuery(activeCartId, widget.initialQuery));
+    }
+
     FunnelAnalyticsService.trackSmartSearchComplete(widget.initialQuery);
     _flowCompleted = true;
 

@@ -97,6 +97,15 @@ class CartService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Attach the initial search query to track for memory.
+  Future<void> setCartSearchQuery(String cartId, String query) async {
+    final cart = _carts.firstWhere((c) => c.id == cartId);
+    if (cart.searchQuery == null && query.trim().isNotEmpty) {
+      cart.searchQuery = query;
+      await _save();
+    }
+  }
+
   // ---------- Package operations ----------
 
   /// Add a package — auto-creates a cart if none exists.

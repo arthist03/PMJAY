@@ -123,7 +123,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       _checkInternetStatus();
     });
 
-    _presenceTimer = Timer.periodic(const Duration(seconds: 3), (_) {
+    _presenceTimer = Timer.periodic(const Duration(minutes: 1), (_) {
       final auth = context.read<AuthService>();
       if (auth.currentUser != null && mounted) {
         auth.setOnlineStatus(true);

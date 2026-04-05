@@ -7,6 +7,7 @@ import '../services/cart_service.dart';
 import '../services/data_service.dart';
 import '../models/cart_item_model.dart';
 import '../models/medical_package.dart';
+import '../services/memory_service.dart';
 
 class ChecklistScreen extends StatelessWidget {
   final String cartId;
@@ -384,8 +385,7 @@ class ChecklistScreen extends StatelessWidget {
                   ElevatedButton(
                     onPressed: allChecked
                         ? () {
-                            cartService.markChecklistDone(cartId);
-                            _showDonePopup(context);
+                            _showPatientTypeDialog(context, cartModel, cartService, cartId);
                           }
                         : null,
                     style: ElevatedButton.styleFrom(
@@ -465,15 +465,37 @@ class ChecklistScreen extends StatelessWidget {
   }
 
   void _showDonePopup(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        icon: const Icon(Icons.check_circle, color: Colors.green, size: 48),
+        title: const Text('All Verified!', textAlign: TextAlign.center),
+        content: const Text(
+          'Every document for every package has been verified successfully.\nYou can review this checklist anytime.',
+          textAlign: TextAlign.center,
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          FilledButton(
+            onPressed: () {
+              Navigator.pop(ctx);
+              Navigator.pop(context);
+            },
+            style: FilledButton.styleFrom(backgroundColor: Colors.green),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+  }
+  void _showPatientTypeDialog(BuildContext context, CartModel cartModel, CartService cartService, String cartId) {
     showGeneralDialog(
       context: context,
       barrierDismissible: false,
-      barrierLabel: 'dismiss',
-      barrierColor: Colors.black87,
-      transitionDuration: const Duration(milliseconds: 600),
+      barrierLabel: 'Patient Type',
+      transitionDuration: const Duration(milliseconds: 300),
       transitionBuilder: (ctx, a1, a2, child) {
         return FadeTransition(
           opacity: a1,
@@ -483,227 +505,111 @@ class ChecklistScreen extends StatelessWidget {
           ),
         );
       },
-      pageBuilder: (ctx, a1, a2) => Center(
-        child: Material(
-          color: Colors.transparent,
-          child: Container(
-            width: 340,
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1a2332) : Colors.white,
-              borderRadius: BorderRadius.circular(32),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF00C853).withOpacity(0.3),
-                  blurRadius: 60,
-                  spreadRadius: 10,
-                ),
-                BoxShadow(
-                  color: const Color(0xFF00E676).withOpacity(0.15),
-                  blurRadius: 100,
-                  spreadRadius: 20,
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Top gradient banner with trophy
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 24),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF00897B), Color(0xFF00C853), Color(0xFF64FFDA)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
+      pageBuilder: (ctx, a1, a2) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        return Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              width: 320,
+              padding: const EdgeInsets.all(24),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 20)],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 60,
+                    height: 60,
+                    decoration: BoxDecoration(
+                      color: Colors.blue.withOpacity(0.1),
+                      shape: BoxShape.circle,
                     ),
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF00C853).withOpacity(0.35),
-                        blurRadius: 25,
-                        offset: const Offset(0, 12),
-                      ),
-                    ],
+                    child: const Icon(Icons.family_restroom, color: Colors.blue, size: 30),
                   ),
-                  child: Stack(
-                    alignment: Alignment.center,
+                  const SizedBox(height: 16),
+                  Text(
+                    'Patient Details',
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Please specify the patient type to finalize this checklist.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14, color: theme.hintColor),
+                  ),
+                  const SizedBox(height: 24),
+                  Row(
                     children: [
-                      // Decorative dots
-                       // Fewer decorative dots for a cleaner look
-                      Positioned(top: 8, left: 20, child: Container(width: 6, height: 6, decoration: BoxDecoration(color: Colors.white30, shape: BoxShape.circle))),
-                      Positioned(bottom: 10, right: 25, child: Container(width: 7, height: 7, decoration: BoxDecoration(color: Colors.white24, shape: BoxShape.circle))),
-                      Column(
-                        children: [
-                          ZoomIn(
-                            duration: const Duration(milliseconds: 400),
-                            child: Container(
-                              width: 80,
-                              height: 80,
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.15),
-                                shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white.withOpacity(0.6), width: 2),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.white.withOpacity(0.2),
-                                    blurRadius: 20,
-                                    spreadRadius: 2,
-                                  ),
-                                ],
-                              ),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(40),
-                                child: BackdropFilter(
-                                  filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                                  child: const Center(child: Text('\u{1F3C6}', style: TextStyle(fontSize: 40))),
-                                ),
-                              ),
-                            ),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => _finishChecklist(ctx, context, cartModel, cartService, cartId, 'pediatric'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            side: const BorderSide(color: Colors.blue, width: 1.5),
+                            foregroundColor: Colors.blue,
                           ),
-                          const SizedBox(height: 12),
-                          FadeInUp(
-                            duration: const Duration(milliseconds: 400),
-                            delay: const Duration(milliseconds: 100),
-                            child: Shimmer.fromColors(
-                              baseColor: Colors.white.withOpacity(0.85),
-                              highlightColor: Colors.white,
-                              period: const Duration(milliseconds: 2000),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withOpacity(0.15),
-                                  borderRadius: BorderRadius.circular(18),
-                                  border: Border.all(color: Colors.white.withOpacity(0.2), width: 1),
-                                ),
-                                child: const Text(
-                                  '\u2728  ALL PACKAGES VERIFIED  \u2728',
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 1.8,
-                                    color: Colors.white,
-                                    shadows: [Shadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 2))],
-                                  ),
-                                ),
-                              ),
-                            ),
+                          child: const Text('Pediatric', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => _finishChecklist(ctx, context, cartModel, cartService, cartId, 'adult'),
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                            side: const BorderSide(color: Colors.blue, width: 1.5),
+                            foregroundColor: Colors.blue,
                           ),
-                        ],
+                          child: const Text('Adult', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                        ),
                       ),
                     ],
                   ),
-                ),
-
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-                  child: Column(
+                  const SizedBox(height: 24),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      FadeInUp(
-                        duration: const Duration(milliseconds: 400),
-                        delay: const Duration(milliseconds: 200),
+                      const Icon(Icons.privacy_tip_outlined, size: 16, color: Colors.grey),
+                      const SizedBox(width: 6),
+                      Expanded(
                         child: Text(
-                          'Perfect! Everything is Ready! \u{1F389}',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w900,
-                            color: theme.colorScheme.onSurface,
-                            letterSpacing: -0.4,
-                            height: 1.1,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      FadeInUp(
-                        duration: const Duration(milliseconds: 400),
-                        delay: const Duration(milliseconds: 300),
-                        child: Text(
-                          'Every document for every package\nhas been verified successfully!',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 13, height: 1.5, color: theme.hintColor),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      FadeInUp(
-                        duration: const Duration(milliseconds: 400),
-                        delay: const Duration(milliseconds: 400),
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF00C853).withOpacity(0.06),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: const Color(0xFF00C853).withOpacity(0.15)),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.verified, color: const Color(0xFF00C853), size: 18),
-                              const SizedBox(width: 8),
-                              Text(
-                                'Pre-Auth & Claim docs ready',
-                                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: const Color(0xFF00C853).withOpacity(0.9)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      FadeInUp(
-                        duration: const Duration(milliseconds: 400),
-                        delay: const Duration(milliseconds: 500),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF00C853).withOpacity(0.2),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF00C853),
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                              padding: const EdgeInsets.symmetric(vertical: 16),
-                              elevation: 0,
-                            ),
-                            onPressed: () {
-                              Navigator.pop(ctx);
-                              Navigator.pop(context);
-                            },
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text('Continue', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, letterSpacing: 0.5)),
-                                SizedBox(width: 8),
-                                Icon(Icons.arrow_forward_rounded, size: 22),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      FadeIn(
-                        delay: const Duration(milliseconds: 700),
-                        child: Text(
-                          'You can review this checklist anytime',
-                          style: TextStyle(fontSize: 11.5, color: theme.hintColor),
+                          'We do not save any identifiable patient data or train models using this information.',
+                          style: TextStyle(fontSize: 11, color: Colors.grey.shade600, height: 1.3),
                         ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(height: 20),
-              ],
+                ],
+              ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
+  }
+  void _finishChecklist(BuildContext dialogCtx, BuildContext context, CartModel cartModel, CartService cartService, String cartId, String patientType) {
+    Navigator.of(dialogCtx).pop(); // close dialog
+    
+    // Save to Memory
+    final packages = cartModel.packages.map((p) => p.packageCode).toList();
+    final query = cartModel.searchQuery ?? '';
+    MemoryService.saveAnonymousCase(
+      searchQuery: query,
+      selectedPackages: packages,
+      completedProcess: true,
+      patientType: patientType,
+    );
+
+    // Mark Done & Show Trophy
+    cartService.markChecklistDone(cartId);
+    _showDonePopup(context);
   }
 
   /// Groups packages by searchTerm and builds the respective sections with headers
