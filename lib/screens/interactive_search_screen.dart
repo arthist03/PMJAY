@@ -1349,12 +1349,24 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         ? const Color(0xFF0EA5E9)
         : Theme.of(context).colorScheme.primary;
     final isMainStep = !_isAddonStep(step) && !_isImplantStep(step);
+    final hasMultipleTerms = service.parsedTerms.length > 1;
+
     final topActions = service.currentOptions
         .where((o) {
-          if (_isSkipOption(o) && isMainStep) return false;
+          if (_isSkipOption(o) && isMainStep && !hasMultipleTerms) return false;
           return _isSkipOption(o) || _isManualOption(o);
         })
         .toList();
+
+    // Ensure there is always a skip option available when there are multiple terms
+    if (hasMultipleTerms && !topActions.any((o) => _isSkipOption(o))) {
+      topActions.insert(0, SearchOption(
+        id: 'skip_term',
+        label: 'Skip this Term',
+        description: 'Skip selecting a package for this term',
+      ));
+    }
+
     final regularOptions = service.currentOptions
         .where((o) => !_isSkipOption(o) && !_isManualOption(o))
         .toList();
@@ -1417,20 +1429,27 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           if (topActions.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 8,
+              child: Row(
                 children: [
-                  ...topActions
-                      .map((option) => _buildQuickActionButton(context, service, option)),
+                   ...topActions.asMap().entries.map((entry) {
+                      final isLast = entry.key == topActions.length - 1 && !showManualAddonButton;
+                      return Expanded(
+                        child: Padding(
+                           padding: EdgeInsets.only(right: isLast ? 0 : 8),
+                           child: _buildQuickActionButton(context, service, entry.value),
+                        ),
+                      );
+                   }),
                   if (showManualAddonButton)
-                    _buildQuickActionButton(
-                      context,
-                      service,
-                      SearchOption(
-                        id: 'manual_add_addon',
-                        label: 'Add Manually from Normal Search',
-                        description: 'Pick add-on package manually',
+                    Expanded(
+                      child: _buildQuickActionButton(
+                        context,
+                        service,
+                        SearchOption(
+                          id: 'manual_add_addon',
+                          label: 'Add Manually',
+                          description: 'Pick add-on package manually',
+                        ),
                       ),
                     ),
                 ],
@@ -1473,26 +1492,57 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     InteractiveSearchService service,
     SearchOption option,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isSkip = _isSkipOption(option);
     final isAddonStep = service.currentStep != null && _isAddonStep(service.currentStep!);
     final buttonLabel = isSkip && isAddonStep ? 'Skip Add On Packages' : option.label;
-    final bgColor = isSkip ? const Color(0xFFFFF4E5) : const Color(0xFFE8F1FF);
-    final borderColor = isSkip ? const Color(0xFFF59E0B) : const Color(0xFF2563EB);
-    final textColor = isSkip ? const Color(0xFFB45309) : const Color(0xFF1D4ED8);
+    
+    final baseColor = isSkip ? const Color(0xFFF59E0B) : const Color(0xFF3B82F6);
+    final bgColor = isDark ? baseColor.withValues(alpha: 0.12) : baseColor.withValues(alpha: 0.08);
+    final borderColor = isDark ? baseColor.withValues(alpha: 0.4) : baseColor.withValues(alpha: 0.25);
+    final textColor = isDark 
+        ? (isSkip ? const Color(0xFFFFD369) : const Color(0xFF93C5FD))
+        : (isSkip ? const Color(0xFFC2410C) : const Color(0xFF1D4ED8)); 
 
-    return OutlinedButton.icon(
-      onPressed: service.isLoading ? null : () => _selectOption(context, service, option.id),
-      style: OutlinedButton.styleFrom(
-        backgroundColor: bgColor,
-        foregroundColor: textColor,
-        side: BorderSide(color: borderColor),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+    return Container(
+      decoration: BoxDecoration(
+        boxShadow: isDark ? [
+          BoxShadow(
+            color: baseColor.withValues(alpha: 0.15),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          )
+        ] : [],
+        borderRadius: BorderRadius.circular(14),
       ),
-      icon: Icon(isSkip ? Icons.fast_forward_rounded : Icons.edit_note_rounded, size: 18),
-      label: Text(
-        buttonLabel,
-        style: const TextStyle(fontWeight: FontWeight.w700),
+      child: OutlinedButton(
+        onPressed: service.isLoading ? null : () => _selectOption(context, service, option.id),
+        style: OutlinedButton.styleFrom(
+          backgroundColor: bgColor,
+          foregroundColor: textColor,
+          side: BorderSide(color: borderColor, width: 1.2),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+          elevation: 0,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(isSkip ? Icons.fast_forward_rounded : Icons.manage_search_rounded, size: 18),
+            const SizedBox(width: 4),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  buttonLabel.contains('Manually') ? 'Add Manually' : (isSkip ? 'Skip Step' : buttonLabel),
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, letterSpacing: 0.3),
+                  maxLines: 1,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
