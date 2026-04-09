@@ -1,16 +1,27 @@
-# maa_yojana_tracker
+# MediPackages — User Workflow
 
-A new Flutter project.
+```mermaid
+flowchart TD
+    A["🚀 Open App"] --> B["🔐 Login\n(Email / Google)"]
+    B --> C["📋 Onboarding\n(First time only)"]
+    C --> D["🏠 Home Screen"]
 
-## Getting Started
+    D --> E{"Search Mode"}
 
-This project is a starting point for a Flutter application.
+    E -->|"🔍 Normal"| F["Type keyword / code"]
+    F --> G["Browse filtered packages"]
+    G --> H["View Package Details"]
+    H --> I["Add to Package List"]
 
-A few resources to get you started if this is your first Flutter project:
+    E -->|"🧠 Smart"| J["Type clinical query"]
+    J --> K["AI Step-by-Step\nGuided Selection"]
+    K --> L["AI Recommends\nPackages"]
+    L --> I
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+    I --> M["🛒 Cart\n(Package List)"]
+    M --> N["Generate Checklist"]
+    N --> O["📋 Check off documents\n(Pre-Auth + Claim)"]
+    O --> P["Select Patient Type\n(Pediatric / Adult)"]
+    P --> Q["✅ Done!"]
+    Q --> D
+```
