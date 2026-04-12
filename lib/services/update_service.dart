@@ -40,23 +40,27 @@ class UpdateService {
       
       String latestVersion;
       String updateUrl;
+      String updateText; // fallback text when URL is not available
       bool forceUpdate;
       String releaseNotes;
 
       if (isIOS) {
         latestVersion = data['ios_version'] as String? ?? '';
         updateUrl = data['ios_url'] as String? ?? '';
+        updateText = data['ios_text'] as String? ?? '';
         forceUpdate = data['ios_force_update'] as bool? ?? false;
         releaseNotes = data['ios_release_notes'] as String? ?? 'New version available';
       } else {
         // Android — with backward compat for old field names
         latestVersion = data['android_version'] as String? ?? '';
         updateUrl = data['android_url'] as String? ?? data['apk_url'] as String? ?? '';
+        updateText = data['android_text'] as String? ?? '';
         forceUpdate = data['android_force_update'] as bool? ?? data['force_update'] as bool? ?? false;
         releaseNotes = data['android_release_notes'] as String? ?? data['release_notes'] as String? ?? 'New version available';
       }
 
-      if (latestVersion.isEmpty || updateUrl.isEmpty) return null;
+      // Need either a URL or fallback text to show the update prompt
+      if (latestVersion.isEmpty || (updateUrl.isEmpty && updateText.isEmpty)) return null;
 
       // 5. Compare versions
       if (_isNewerVersion(currentVersion, latestVersion)) {
@@ -65,6 +69,7 @@ class UpdateService {
           'latestVersion': latestVersion,
           'forceUpdate': forceUpdate,
           'apkUrl': updateUrl,
+          'updateText': updateText,
           'releaseNotes': releaseNotes,
         };
       }

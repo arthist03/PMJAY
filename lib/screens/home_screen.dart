@@ -295,24 +295,53 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                 Text('A new version (${updateInfo['latestVersion']}) is available.'),
                 const SizedBox(height: 8),
                 const Text('What\'s New:', style: TextStyle(fontWeight: FontWeight.bold)),
-                Text(updateInfo['releaseNotes']),
-              ],
-            ),
-          ),
-          actions: [
-            if (!forceUpdate)
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Later'),
-              ),
-            ElevatedButton(
-              onPressed: () {
-                 if (!forceUpdate) Navigator.pop(ctx);
-                 UpdateService.launchUpdateUrl(updateInfo['apkUrl']);
-              },
-              child: const Text('Update Now'),
-            ),
-          ],
+                 const SizedBox(height: 8),
+                 Text(updateInfo['releaseNotes']),
+                 if (updateInfo['apkUrl'].toString().isEmpty && (updateInfo['updateText'] ?? '').toString().isNotEmpty) ...[
+                   const SizedBox(height: 16),
+                   const Text('Update Instructions:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                   const SizedBox(height: 4),
+                   Container(
+                     padding: const EdgeInsets.all(10),
+                     decoration: BoxDecoration(
+                       color: Colors.grey.withOpacity(0.1),
+                       borderRadius: BorderRadius.circular(8),
+                     ),
+                     child: Text(
+                       updateInfo['updateText'],
+                       style: const TextStyle(fontSize: 13, height: 1.4),
+                     ),
+                   ),
+                 ],
+               ],
+             ),
+           ),
+           actions: [
+             if (!forceUpdate)
+               TextButton(
+                 onPressed: () => Navigator.pop(ctx),
+                 child: const Text('Later'),
+               ),
+             if (updateInfo['apkUrl'].toString().isNotEmpty)
+               ElevatedButton(
+                 onPressed: () {
+                    if (!forceUpdate) Navigator.pop(ctx);
+                    UpdateService.launchUpdateUrl(updateInfo['apkUrl']);
+                 },
+                 child: const Text('Update Now'),
+               )
+             else if ((updateInfo['updateText'] ?? '').toString().isNotEmpty)
+               ElevatedButton.icon(
+                 onPressed: () {
+                   Clipboard.setData(ClipboardData(text: updateInfo['updateText']));
+                   ScaffoldMessenger.of(context).showSnackBar(
+                     const SnackBar(content: Text('Instructions copied')),
+                   );
+                 },
+                 icon: const Icon(Icons.copy, size: 16),
+                 label: const Text('Copy Instructions'),
+               ),
+           ],
         ),
       ),
     );

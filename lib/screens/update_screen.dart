@@ -6,6 +6,7 @@ class UpdateScreen extends StatelessWidget {
   final String latestVersion;
   final String releaseNotes;
   final String apkUrl;
+  final String updateText;
   final bool forceUpdate;
 
   const UpdateScreen({
@@ -13,6 +14,7 @@ class UpdateScreen extends StatelessWidget {
     required this.latestVersion,
     required this.releaseNotes,
     required this.apkUrl,
+    required this.updateText,
     required this.forceUpdate,
   });
 
@@ -129,24 +131,85 @@ class UpdateScreen extends StatelessWidget {
                   ),
                 const SizedBox(height: 16),
                 
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () {
-                      UpdateService.launchUpdateUrl(apkUrl);
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: theme.colorScheme.primary,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      elevation: 0,
+                // Buttons
+                if (!forceUpdate)
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(true),
+                    child: Text(
+                      'Skip for now',
+                      style: TextStyle(color: theme.disabledColor),
                     ),
-                    child: const Text('Update Now', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   ),
-                ),
+                const SizedBox(height: 16),
+
+                // Update Action Zone
+                if (apkUrl.isNotEmpty)
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: () => UpdateService.launchUpdateUrl(apkUrl),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: theme.colorScheme.primary,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        elevation: 0,
+                      ),
+                      child: const Text('Update Now', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    ),
+                  )
+                else if (updateText.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: theme.dividerColor),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Row(
+                          children: [
+                            Icon(Icons.info_outline, size: 16, color: Colors.blue),
+                            SizedBox(width: 8),
+                            Text(
+                              'Update Instructions:',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          updateText,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: theme.textTheme.bodyMedium?.color?.withOpacity(0.9),
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () {
+                              Clipboard.setData(ClipboardData(text: updateText));
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Instructions copied to clipboard')),
+                              );
+                            },
+                            icon: const Icon(Icons.copy, size: 16),
+                            label: const Text('Copy Instructions'),
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (forceUpdate) ...[
                    const SizedBox(height: 16),
                    const Text(

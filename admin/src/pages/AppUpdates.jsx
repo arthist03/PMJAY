@@ -22,10 +22,12 @@ const AppUpdates = () => {
     const [config, setConfig] = useState({
         android_version: '',
         android_url: '',
+        android_text: '',
         android_force_update: false,
         android_release_notes: '',
         ios_version: '',
         ios_url: '',
+        ios_text: '',
         ios_force_update: false,
         ios_release_notes: '',
         target_mode: 'all',
@@ -51,10 +53,12 @@ const AppUpdates = () => {
                     // Map old fields for backward compat
                     android_version: data.android_version || '',
                     android_url: data.android_url || data.apk_url || '',
+                    android_text: data.android_text || '',
                     android_force_update: data.android_force_update ?? data.force_update ?? false,
                     android_release_notes: data.android_release_notes || data.release_notes || '',
                     ios_version: data.ios_version || '',
                     ios_url: data.ios_url || '',
+                    ios_text: data.ios_text || '',
                     ios_force_update: data.ios_force_update ?? false,
                     ios_release_notes: data.ios_release_notes || '',
                     target_mode: data.target_mode || 'all',
@@ -115,12 +119,12 @@ const AppUpdates = () => {
             toast.error('Version number is required');
             return;
         }
-        if (platform === 'android' && !selectedFile && !config[urlKey]) {
-            toast.error('Please upload an APK or enter an update URL');
+        if (platform === 'android' && !selectedFile && !config[urlKey] && !config[`${platform}_text`]) {
+            toast.error('Please upload an APK, enter a URL, or provide instructions');
             return;
         }
-        if (platform === 'ios' && !config[urlKey]) {
-            toast.error('Please enter an App Store / TestFlight URL');
+        if (platform === 'ios' && !config[urlKey] && !config[`${platform}_text`]) {
+            toast.error('Please enter a URL or provide fallback instructions');
             return;
         }
         if (targetMode === 'selected' && selectedUserIds.length === 0) {
@@ -297,6 +301,21 @@ const AppUpdates = () => {
                                             <p className="cb-desc">Users will be blocked from using the app until they update.</p>
                                         </div>
                                     </label>
+                                </div>
+
+                                <div className="form-group full-width">
+                                    <label>Update Instructions (Fallback if no URL)</label>
+                                    <div className="input-wrapper">
+                                        <Info size={18} className="input-icon" />
+                                        <input
+                                            type="text"
+                                            value={config[`${prefix}_text`]}
+                                            onChange={(e) => setConfig({ ...config, [`${prefix}_text`]: e.target.value })}
+                                            placeholder="e.g. Please update via TestFlight or contact admin."
+                                            className="input-field with-icon"
+                                        />
+                                    </div>
+                                    <small className="hint">This text will show up if the {activeTab === 'android' ? 'APK/Play' : 'App Store'} link is missing.</small>
                                 </div>
                             </div>
 

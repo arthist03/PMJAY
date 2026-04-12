@@ -175,6 +175,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
               latestVersion: updateInfo['latestVersion'],
               releaseNotes: updateInfo['releaseNotes'],
               apkUrl: updateInfo['apkUrl'],
+              updateText: updateInfo['updateText'] ?? '',
               forceUpdate: updateInfo['forceUpdate'],
             ),
           ),
