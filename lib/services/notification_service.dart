@@ -42,9 +42,9 @@ class NotificationService {
     // Initialize local notifications
     const AndroidInitializationSettings androidSettings = AndroidInitializationSettings('not_icon');
     const DarwinInitializationSettings iosSettings = DarwinInitializationSettings(
-      requestAlertPermission: false,
-      requestBadgePermission: false,
-      requestSoundPermission: false,
+      requestAlertPermission: true,
+      requestBadgePermission: true,
+      requestSoundPermission: true,
     );
     const InitializationSettings initSettings = InitializationSettings(android: androidSettings, iOS: iosSettings);
     
@@ -72,7 +72,7 @@ class NotificationService {
   }
 
   void _handleForegroundMessage(RemoteMessage message) {
-    if (message.notification != null) {
+    if (message.notification != null && Platform.isAndroid) {
       _showLocalNotification(
         id: message.messageId.hashCode,
         title: message.notification!.title ?? '',
@@ -97,16 +97,49 @@ class NotificationService {
 
   Future<void> scheduleDailyMotivation(String fullName) async {
     // We schedule notifications for the next 7 days in advance
-    final now = tz.TZDateTime.now(tz.local);
+    final location = tz.getLocation('Asia/Kolkata');
+    final now = tz.TZDateTime.now(location);
 
-    for (int i = 1; i <= 7; i++) {
-        final scheduleTime = tz.TZDateTime(tz.local, now.year, now.month, now.day, 10, 0).add(Duration(days: i));
+    final int daysOffset = (now.hour >= 10) ? 1 : 0;
+
+    for (int i = 0; i < 7; i++) {
+        final scheduleTime = tz.TZDateTime(location, now.year, now.month, now.day, 10, 0).add(Duration(days: i + daysOffset));
         
         // Skip Sundays
         if (scheduleTime.weekday == DateTime.sunday) continue;
 
-        String title = 'Discover MediPackages 🌟';
-        String body = 'Hi $fullName, log in to explore new Smart Search features today!';
+        String title = '';
+        String body = '';
+
+        switch (scheduleTime.weekday) {
+            case DateTime.monday:
+                title = 'Weekly Kickoff';
+                body = 'Good morning $fullName. Start your week with clear and accurate package information.';
+                break;
+            case DateTime.tuesday:
+                title = 'Stay Updated';
+                body = 'Hello $fullName. Review the latest medical packages and guidelines today.';
+                break;
+            case DateTime.wednesday:
+                title = 'Mid-week Check-in';
+                body = 'Hi $fullName. Ensure your package searches are accurate and up to date.';
+                break;
+            case DateTime.thursday:
+                title = 'Smart Search Ready';
+                body = 'Good morning $fullName. Make the most of AI-powered package discovery today.';
+                break;
+            case DateTime.friday:
+                title = 'Weekend Prep';
+                body = 'Hello $fullName. Wrap up your package requirements smoothly before the weekend.';
+                break;
+            case DateTime.saturday:
+                title = 'Quick Review';
+                body = 'Hi $fullName. Access critical package info quickly, even on the weekend.';
+                break;
+            default:
+                title = 'MediPackages Portal';
+                body = 'Good morning $fullName. MediPackages is ready for your searches today.';
+        }
 
         if (_isHoliday(scheduleTime)) {
             title = 'Happy Holidays, $fullName! 🎉';
@@ -122,14 +155,19 @@ class NotificationService {
                 android: AndroidNotificationDetails(
                     'daily_motivation',
                     'Daily Motivation',
-                    importance: Importance.defaultImportance,
-                    priority: Priority.defaultPriority,
+                    importance: Importance.max,
+                    priority: Priority.high,
                     icon: 'not_icon',
                     largeIcon: DrawableResourceAndroidBitmap('app_icon'),
                     color: Color(0xFF0052D4),
                 ),
+                iOS: DarwinNotificationDetails(
+                    presentAlert: true,
+                    presentBadge: true,
+                    presentSound: true,
+                ),
             ),
-            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
         );
     }
   }

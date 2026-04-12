@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../config/app_config.dart';
 import '../services/interactive_search_service.dart';
 import '../services/cart_service.dart';
 import '../services/ai_usage_tracker_service.dart';
+import '../services/auth_service.dart';
 import '../services/funnel_analytics_service.dart';
 import '../models/medical_package.dart';
 import '../models/smart_search_result.dart';
@@ -96,6 +98,49 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         lower.contains("today's ai limit reached") ||
         lower.contains('usage limit reached') ||
         lower.contains('quota exceeded');
+  }
+
+  Future<void> _launchAiAccessEmailRequest(BuildContext ctx) async {
+    final auth = Provider.of<AuthService>(ctx, listen: false);
+    final name = auth.userName ?? 'Unknown User';
+    final email = auth.currentUser?.email ?? 'Unknown Email';
+    final hospital = auth.userMedicalCollege ?? 'Unknown Hospital';
+    final position = auth.userPosition ?? 'Unknown Position';
+
+    final subject = Uri.encodeComponent('AI Access Request - $name');
+    final body = Uri.encodeComponent(
+      'Dear MediPackages Team,\n\n'
+      'I am requesting access to the AI features (Smart Search and OCR Scanner) in the MediPackages application.\n\n'
+      'User Details:\n'
+      'Name: $name\n'
+      'Email: $email\n'
+      'Hospital/Medical College: $hospital\n'
+      'Position: $position\n\n'
+      'Please enable AI access on my account at your earliest convenience.\n\n'
+      'Thank you.\n\n'
+      'Best regards,\n$name',
+    );
+    final cc = Uri.encodeComponent(
+      'm25im1006@iitj.ac.in,m25im1004@iitj.ac.in,d25im1005@iitj.ac.in',
+    );
+
+    final mailtoUri = Uri.parse(
+      'mailto:claimsure.packages@gmail.com?cc=$cc&subject=$subject&body=$body',
+    );
+
+    if (await canLaunchUrl(mailtoUri)) {
+      await launchUrl(mailtoUri);
+      return;
+    }
+
+    if (ctx.mounted) {
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open email client. Please email claimsure.packages@gmail.com directly.'),
+          duration: Duration(seconds: 3),
+        ),
+      );
+    }
   }
 
   // AI Limit Dialog logic removed as it's handled by the integrated full-screen UI.
@@ -608,6 +653,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     // Pre-load manual pool so we can show full package details (read more) in Step cards
     unawaited(_ensureManualSearchPoolLoaded());
 
+    String finalPatientType = 'Adult';
+
     // AI Summary Interception
     final analysis = await _service.analyzeQuery(widget.initialQuery);
     if (analysis != null && mounted) {
@@ -617,80 +664,123 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       
       _keywordController.text = keywordsStr;
       
-      final bool? proceed = await showDialog<bool>(
+      String? selectedPatientType = 'Adult';
+
+      final Map<String, dynamic>? result = await showDialog<Map<String, dynamic>>(
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) {
-          return Dialog(
-            backgroundColor: Colors.transparent,
-            insetPadding: const EdgeInsets.symmetric(horizontal: 22),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0F172A),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 20, spreadRadius: 5),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 64, height: 64,
-                    decoration: BoxDecoration(color: const Color(0xFFF59E0B).withValues(alpha: 0.12), shape: BoxShape.circle),
-                    child: const Icon(Icons.psychology_alt, color: Color(0xFFF59E0B), size: 32),
+          return StatefulBuilder(
+            builder: (ctx, setState) {
+              return Dialog(
+                backgroundColor: Colors.transparent,
+                insetPadding: const EdgeInsets.symmetric(horizontal: 22),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0F172A),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
+                    boxShadow: [
+                      BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 20, spreadRadius: 5),
+                    ],
                   ),
-                  const SizedBox(height: 20),
-                  const Text('AI Case Summary', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
-                  const SizedBox(height: 16),
-                  Text(summary, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: Color(0xFFCBD5E1), height: 1.5)),
-                  const SizedBox(height: 20),
-                  const Align(alignment: Alignment.centerLeft, child: Text('Extracted Keywords (Edit if needed):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFF59E0B)))),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _keywordController,
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
-                    decoration: InputDecoration(
-                      filled: true,
-                      fillColor: Colors.white.withValues(alpha: 0.05),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B))),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    ),
-                  ),
-                  const SizedBox(height: 28),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () => Navigator.of(dialogContext).pop(true),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFFF59E0B),
-                        foregroundColor: const Color(0xFF0F172A),
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 64, height: 64,
+                        decoration: BoxDecoration(color: const Color(0xFFF59E0B).withValues(alpha: 0.12), shape: BoxShape.circle),
+                        child: const Icon(Icons.psychology_alt, color: Color(0xFFF59E0B), size: 32),
                       ),
-                      child: const Text('Continue to Search', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                    ),
+                      const SizedBox(height: 20),
+                      const Text('AI Case Summary', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
+                      const SizedBox(height: 16),
+                      Text(summary, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: Color(0xFFCBD5E1), height: 1.5)),
+                      const SizedBox(height: 24),
+                      const Align(alignment: Alignment.centerLeft, child: Text('Patient Type:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFF59E0B)))),
+                      const SizedBox(height: 12),
+                      SizedBox(
+                        width: double.infinity,
+                        child: SegmentedButton<String>(
+                          segments: const [
+                            ButtonSegment<String>(value: 'Adult', label: Text('Adult'), icon: Icon(Icons.person)),
+                            ButtonSegment<String>(value: 'Pediatric', label: Text('Pediatric'), icon: Icon(Icons.child_care)),
+                          ],
+                          selected: {selectedPatientType ?? 'Adult'},
+                          onSelectionChanged: (Set<String> newSelection) {
+                            setState(() => selectedPatientType = newSelection.first);
+                          },
+                          style: ButtonStyle(
+                            backgroundColor: WidgetStateProperty.resolveWith<Color>(
+                              (Set<WidgetState> states) {
+                                if (states.contains(WidgetState.selected)) {
+                                  return const Color(0xFFF59E0B).withValues(alpha: 0.2);
+                                }
+                                return Colors.transparent;
+                              },
+                            ),
+                            foregroundColor: WidgetStateProperty.resolveWith<Color>(
+                              (Set<WidgetState> states) {
+                                if (states.contains(WidgetState.selected)) {
+                                  return const Color(0xFFF59E0B);
+                                }
+                                return const Color(0xFF94A3B8);
+                              },
+                            ),
+                            side: WidgetStateProperty.all(BorderSide(color: const Color(0xFFF59E0B).withValues(alpha: 0.3))),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      const Align(alignment: Alignment.centerLeft, child: Text('Extracted Keywords (Edit if needed):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFF59E0B)))),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _keywordController,
+                        style: const TextStyle(color: Colors.white, fontSize: 14),
+                        decoration: InputDecoration(
+                          filled: true,
+                          fillColor: Colors.white.withValues(alpha: 0.05),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
+                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B))),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: () => Navigator.of(dialogContext).pop({'proceed': true, 'patientType': selectedPatientType}),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFFF59E0B),
+                            foregroundColor: const Color(0xFF0F172A),
+                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          child: const Text('Continue to Search', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextButton(
+                        onPressed: () => Navigator.of(dialogContext).pop({'proceed': false}),
+                        child: const Text('Cancel Request', style: TextStyle(color: Color(0xFF94A3B8))),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 12),
-                  TextButton(
-                    onPressed: () => Navigator.of(dialogContext).pop(false),
-                    child: const Text('Cancel Request', style: TextStyle(color: Color(0xFF94A3B8))),
-                  ),
-                ],
-              ),
-            ),
+                ),
+              );
+            }
           );
         }
       );
       
-      if (proceed != true) {
+      if (result?['proceed'] != true) {
         if (mounted) Navigator.of(context).pop();
         return;
       }
+      
+      finalPatientType = result?['patientType'] ?? 'Adult';
     }
 
     try {
@@ -699,6 +789,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         procedure: widget.procedure,
         disease: widget.disease,
         symptoms: widget.symptoms ?? [],
+        patientType: finalPatientType,
       );
       if (mounted) {
         await _autoSkipProcedureApproachStepIfNeeded();
@@ -1014,6 +1105,23 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _launchAiAccessEmailRequest(context),
+                  icon: const Icon(Icons.mail_outline_rounded, size: 18),
+                  label: const Text('Send Mail for AI Access'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFFEF4444),
+                    side: BorderSide(
+                      color: const Color(0xFFEF4444).withValues(alpha: 0.7),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
                 child: FilledButton.icon(
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.arrow_back_rounded, size: 18),
@@ -1137,6 +1245,26 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 ],
               ),
               const SizedBox(height: 28),
+
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _launchAiAccessEmailRequest(context),
+                  icon: const Icon(Icons.mail_outline_rounded, size: 18),
+                  label: const Text('Send Mail for AI Access',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF4F46E5),
+                    side: BorderSide(
+                      color: const Color(0xFF4F46E5).withValues(alpha: 0.65),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
 
               SizedBox(
                 width: double.infinity,
@@ -4173,7 +4301,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     
     final activeCartId = cartService.activeCart?.id;
     if (activeCartId != null) {
+      final patientTypeToSave = _service.patientType ?? 'Adult';
       unawaited(cartService.setCartSearchQuery(activeCartId, widget.initialQuery));
+      unawaited(cartService.setCartPatientType(activeCartId, patientTypeToSave));
     }
 
     FunnelAnalyticsService.trackSmartSearchComplete(widget.initialQuery);

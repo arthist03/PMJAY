@@ -29,9 +29,16 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   final body  = message.data['body']  ?? message.notification?.body  ?? '';
   if (title.isEmpty && body.isEmpty) return;
 
+  // IMPORTANT: If the message has a notification payload, Android and iOS will 
+  // automatically display it when in the background. We return early to prevent 
+  // flutter_local_notifications from creating a duplicate.
+  if (message.notification != null) return;
+
+
   final plugin = FlutterLocalNotificationsPlugin();
   const androidInit = AndroidInitializationSettings('not_icon');
-  await plugin.initialize(settings: const InitializationSettings(android: androidInit));
+  const iosInit = DarwinInitializationSettings();
+  await plugin.initialize(settings: const InitializationSettings(android: androidInit, iOS: iosInit));
 
   const details = NotificationDetails(
     android: AndroidNotificationDetails(
@@ -75,6 +82,14 @@ void main() async {
 
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
   await NotificationService().initialize();
+
+  // iOS: Show notification banners natively even when app is in the foreground
+  await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
+    alert: true,
+    badge: true,
+    sound: true,
+  );
+
 
   runApp(const MyApp());
 }

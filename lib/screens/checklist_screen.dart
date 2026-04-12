@@ -385,7 +385,7 @@ class ChecklistScreen extends StatelessWidget {
                   ElevatedButton(
                     onPressed: allChecked
                         ? () {
-                            _showPatientTypeDialog(context, cartModel, cartService, cartId);
+                            _finishChecklist(null, context, cartModel, cartService, cartId, cartModel.patientType ?? 'Adult');
                           }
                         : null,
                     style: ElevatedButton.styleFrom(
@@ -490,112 +490,11 @@ class ChecklistScreen extends StatelessWidget {
       ),
     );
   }
-  void _showPatientTypeDialog(BuildContext context, CartModel cartModel, CartService cartService, String cartId) {
-    showGeneralDialog(
-      context: context,
-      barrierDismissible: false,
-      barrierLabel: 'Patient Type',
-      transitionDuration: const Duration(milliseconds: 300),
-      transitionBuilder: (ctx, a1, a2, child) {
-        return FadeTransition(
-          opacity: a1,
-          child: ScaleTransition(
-            scale: CurvedAnimation(parent: a1, curve: Curves.easeOutBack),
-            child: child,
-          ),
-        );
-      },
-      pageBuilder: (ctx, a1, a2) {
-        final theme = Theme.of(context);
-        final isDark = theme.brightness == Brightness.dark;
-        return Center(
-          child: Material(
-            color: Colors.transparent,
-            child: Container(
-              width: 320,
-              padding: const EdgeInsets.all(24),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E293B) : Colors.white,
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 20)],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 60,
-                    height: 60,
-                    decoration: BoxDecoration(
-                      color: Colors.blue.withOpacity(0.1),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.family_restroom, color: Colors.blue, size: 30),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Patient Details',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: theme.colorScheme.onSurface),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Please specify the patient type to finalize this checklist.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, color: theme.hintColor),
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => _finishChecklist(ctx, context, cartModel, cartService, cartId, 'pediatric'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                            side: const BorderSide(color: Colors.blue, width: 1.5),
-                            foregroundColor: Colors.blue,
-                          ),
-                          child: const Text('Pediatric', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => _finishChecklist(ctx, context, cartModel, cartService, cartId, 'adult'),
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                            side: const BorderSide(color: Colors.blue, width: 1.5),
-                            foregroundColor: Colors.blue,
-                          ),
-                          child: const Text('Adult', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.privacy_tip_outlined, size: 16, color: Colors.grey),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          'We do not save any identifiable patient data or train models using this information.',
-                          style: TextStyle(fontSize: 11, color: Colors.grey.shade600, height: 1.3),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-  void _finishChecklist(BuildContext dialogCtx, BuildContext context, CartModel cartModel, CartService cartService, String cartId, String patientType) {
-    Navigator.of(dialogCtx).pop(); // close dialog
+
+  void _finishChecklist(BuildContext? dialogCtx, BuildContext context, CartModel cartModel, CartService cartService, String cartId, String patientType) {
+    if (dialogCtx != null) {
+      Navigator.of(dialogCtx).pop(); // close dialog
+    }
     
     // Save to Memory
     final packages = cartModel.packages.map((p) => p.packageCode).toList();

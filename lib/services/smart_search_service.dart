@@ -360,7 +360,7 @@ class SmartSearchService extends ChangeNotifier {
 
         return SmartSearchResult.fromJson(data);
       } else {
-        _error = 'Server error: ${response.statusCode}';
+        _error = 'Server error: ${response.statusCode} - ${response.body}';
         return null;
       }
     } catch (e) {

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
 import '../services/data_service.dart';
 import 'auth/login_screen.dart';
@@ -26,33 +27,16 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   int _usageRangeDays = 1;
   bool _tracked = false;
-  Timer? _countdownTimer;
+  final Future<bool> _aiAccessFuture = AiUsageTrackerService.checkAiAccess();
 
   @override
   void initState() {
     super.initState();
-    // Start a timer to refresh the UI every second if we're near or over the limit
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (mounted) setState(() {});
-    });
   }
 
   @override
   void dispose() {
-    _countdownTimer?.cancel();
     super.dispose();
-  }
-
-  String _getTimeUntilMidnight() {
-    final now = DateTime.now();
-    final midnight = DateTime(now.year, now.month, now.day + 1);
-    final diff = midnight.difference(now);
-    
-    final h = diff.inHours;
-    final m = diff.inMinutes % 60;
-    final s = diff.inSeconds % 60;
-    
-    return "${h.toString().padLeft(2, '0')}h ${m.toString().padLeft(2, '0')}m ${s.toString().padLeft(2, '0')}s";
   }
 
   @override
@@ -270,200 +254,394 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return const SizedBox.shrink();
     }
 
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
-      builder: (context, snapshot) {
-        final data = snapshot.data?.data() ?? const <String, dynamic>{};
-        final usage = _extractUsage(data, _usageRangeDays);
-
-        return Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: theme.cardTheme.color,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
-            ),
-            boxShadow: isDark
-                ? []
-                : [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.04),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(Icons.insights_rounded, color: theme.colorScheme.primary, size: 18),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Your AI Usage',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: theme.textTheme.titleMedium?.color,
-                    ),
-                  ),
-                ],
+    // Check AI access first
+    return FutureBuilder<bool>(
+      future: _aiAccessFuture,
+      builder: (context, accessSnapshot) {
+        if (accessSnapshot.connectionState == ConnectionState.waiting) {
+          return Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: theme.cardTheme.color,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
               ),
-              if (usage.todayRequests >= usage.todayLimit) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF7F1D1D).withOpacity(0.3) : const Color(0xFFFEF2F2),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.red.withOpacity(0.5)),
-                  ),
-                  child: Row(
+            ),
+            child: const Center(child: CircularProgressIndicator()),
+          );
+        }
+
+        final hasAccess = accessSnapshot.data ?? true;
+        if (!hasAccess) {
+          return _buildNoAiAccessCard(context, auth, theme, isDark);
+        }
+
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance.collection('users').doc(user.uid).snapshots(),
+          builder: (context, snapshot) {
+            final data = snapshot.data?.data() ?? const <String, dynamic>{};
+            final usage = _extractUsage(data, _usageRangeDays);
+
+            return Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: theme.cardTheme.color,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
+                ),
+                boxShadow: isDark
+                    ? []
+                    : [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.04),
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
                     children: [
-                      const Icon(Icons.lock_clock_rounded, color: Colors.red, size: 20),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary.withOpacity(0.12),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(Icons.insights_rounded, color: theme.colorScheme.primary, size: 18),
+                      ),
                       const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'ALL LIMIT UTILIZED',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w900,
-                                color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
-                                letterSpacing: 0.5,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'Please wait until 12:00 AM IST for reset.',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: (isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B)).withOpacity(0.8),
-                              ),
-                            ),
-                            const SizedBox(height: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Colors.red.withOpacity(0.2),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                'Time Remaining: ${_getTimeUntilMidnight()}',
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.red,
-                                  fontFamily: 'monospace',
-                                ),
-                              ),
-                            ),
-                          ],
+                      Text(
+                        'Your AI Usage',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: theme.textTheme.titleMedium?.color,
                         ),
                       ),
                     ],
                   ),
-                ),
-              ] else if (usage.showThresholdWarning) ...[
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF4B3A11).withOpacity(0.35) : const Color(0xFFFFF8E1),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.55)),
-                  ),
-                  child: Row(
+                  if (usage.todayRequests >= usage.todayLimit) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF7F1D1D).withOpacity(0.3) : const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: Colors.red.withOpacity(0.5)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.lock_clock_rounded, color: Colors.red, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'ALL LIMIT UTILIZED',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w900,
+                                    color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+                                    letterSpacing: 0.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Please wait until 12:00 AM IST for reset.',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                    color: (isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B)).withOpacity(0.8),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.red.withOpacity(0.2),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: const [
+                                      Text(
+                                        'Time Remaining: ',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.red,
+                                          fontFamily: 'monospace',
+                                        ),
+                                      ),
+                                      _MidnightCountdownText(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ] else if (usage.showThresholdWarning) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF4B3A11).withOpacity(0.35) : const Color(0xFFFFF8E1),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.55)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.warning_amber_rounded, color: Color(0xFFF59E0B), size: 18),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'You have already used ${usage.todayRequests}/${usage.todayLimit} tokens today.',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF7C2D12),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Row(
                     children: [
-                      const Icon(Icons.warning_amber_rounded, color: Color(0xFFF59E0B), size: 18),
-                      const SizedBox(width: 8),
+                      _buildTodayUsageRing(theme, usage),
+                      const SizedBox(width: 12),
                       Expanded(
                         child: Text(
-                          'You have already used ${usage.todayRequests}/${usage.todayLimit} tokens today.',
+                          'Daily limit: ${usage.todayLimit} tokens\nUsed today: ${usage.todayRequests}  •  Remaining: ${usage.todayRemaining}',
                           style: TextStyle(
                             fontSize: 12,
+                            height: 1.45,
+                            color: theme.textTheme.bodySmall?.color,
                             fontWeight: FontWeight.w600,
-                            color: isDark ? const Color(0xFFFDE68A) : const Color(0xFF7C2D12),
                           ),
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 12),
+                  _buildUsageMetricsGrid(theme, usage),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _usageRangeDays == 1
+                              ? 'Time vs AI Tokens (Today)'
+                              : 'Time vs Usage (Last $_usageRangeDays Days)',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                            color: theme.textTheme.bodyMedium?.color,
+                          ),
+                        ),
+                      ),
+                      _buildRangeSwitch(theme),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _UsageLineChart(
+                    points: usage.dailyPoints,
+                    isTodayMode: _usageRangeDays == 1,
+                    isDark: isDark,
+                    primaryColor: theme.colorScheme.primary,
+                    textColor: theme.textTheme.bodySmall?.color ?? (isDark ? Colors.white70 : Colors.black54),
+                    gridColor: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'AI usage limits reset automatically every day at 12:00 AM IST.',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.textTheme.bodySmall?.color,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildNoAiAccessCard(BuildContext context, AuthService auth, ThemeData theme, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.cardTheme.color,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
+        ),
+        boxShadow: isDark
+            ? []
+            : [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.04),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
               ],
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  _buildTodayUsageRing(theme, usage),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Daily limit: ${usage.todayLimit} tokens\nUsed today: ${usage.todayRequests}  •  Remaining: ${usage.todayRemaining}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.45,
-                        color: theme.textTheme.bodySmall?.color,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withOpacity(0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(Icons.lock_rounded, color: Colors.amber.shade600, size: 18),
               ),
-              const SizedBox(height: 12),
-              _buildUsageMetricsGrid(theme, usage),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _usageRangeDays == 1
-                          ? 'Time vs AI Tokens (Today)'
-                          : 'Time vs Usage (Last $_usageRangeDays Days)',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                        color: theme.textTheme.bodyMedium?.color,
-                      ),
-                    ),
-                  ),
-                  _buildRangeSwitch(theme),
-                ],
-              ),
-              const SizedBox(height: 10),
-              _UsageLineChart(
-                points: usage.dailyPoints,
-                isTodayMode: _usageRangeDays == 1,
-                isDark: isDark,
-                primaryColor: theme.colorScheme.primary,
-                textColor: theme.textTheme.bodySmall?.color ?? (isDark ? Colors.white70 : Colors.black54),
-                gridColor: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
-              ),
-              const SizedBox(height: 6),
+              const SizedBox(width: 10),
               Text(
-                'AI usage limits reset automatically every day at 12:00 AM IST.',
+                'AI Access Required',
                 style: TextStyle(
-                  fontSize: 12,
-                  color: theme.textTheme.bodySmall?.color,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: theme.textTheme.titleMedium?.color,
                 ),
               ),
             ],
           ),
-        );
-      },
+          const SizedBox(height: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.amber.withOpacity(0.1)
+                  : Colors.amber.shade50,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: Colors.amber.withOpacity(0.3),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Smart Search and OCR Scanner are premium AI features.',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white70 : Colors.amber.shade900,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'To activate AI on your account, please contact the MediPackages Team.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: (isDark ? Colors.white70 : Colors.amber.shade900).withOpacity(0.8),
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: () => _launchAiAccessEmailRequest(context, auth),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF4F46E5),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.mail_outline_rounded, size: 18),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Send Mail to MediPackages',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
+  }
+
+  Future<void> _launchAiAccessEmailRequest(BuildContext ctx, AuthService auth) async {
+    final name = auth.userName ?? 'Unknown User';
+    final email = auth.currentUser?.email ?? 'Unknown Email';
+    final hospital = auth.userMedicalCollege ?? 'Unknown Hospital';
+    final position = auth.userPosition ?? 'Unknown Position';
+
+    final subject = Uri.encodeComponent('AI Access Request – $name');
+    final body = Uri.encodeComponent(
+      'Dear MediPackages Team,\n\n'
+      'I am requesting access to the AI features (Smart Search and OCR Scanner) in the MediPackages application.\n\n'
+      'User Details:\n'
+      'Name: $name\n'
+      'Email: $email\n'
+      'Hospital/Medical College: $hospital\n'
+      'Position: $position\n\n'
+      'I would appreciate if you could enable AI access on my account at your earliest convenience.\n\n'
+      'Thank you for your support.\n\n'
+      'Best regards,\n$name',
+    );
+    final cc = Uri.encodeComponent(
+      'm25im1006@iitj.ac.in,m25im1004@iitj.ac.in,d25im1005@iitj.ac.in',
+    );
+
+    final mailtoUri = Uri.parse(
+      'mailto:claimsure.packages@gmail.com?cc=$cc&subject=$subject&body=$body',
+    );
+
+    try {
+      if (await canLaunchUrl(mailtoUri)) {
+        await launchUrl(mailtoUri);
+      } else {
+        if (ctx.mounted) {
+          ScaffoldMessenger.of(ctx).showSnackBar(
+            const SnackBar(
+              content: Text('Could not open email client. Please email claimsure.packages@gmail.com directly.'),
+              duration: Duration(seconds: 3),
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (ctx.mounted) {
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          SnackBar(
+            content: Text('Error opening email: $e'),
+            duration: const Duration(seconds: 3),
+          ),
+        );
+      }
+    }
   }
 
   Widget _buildTodayUsageRing(ThemeData theme, _AiUsageView usage) {
@@ -1330,6 +1508,59 @@ class _AiUsageView {
   int get warningThreshold => todayLimit >= 80000 ? 85000 : (todayLimit * 0.85).toInt();
 
   bool get showThresholdWarning => todayRequests >= warningThreshold && todayRequests < todayLimit;
+}
+
+class _MidnightCountdownText extends StatefulWidget {
+  const _MidnightCountdownText();
+
+  @override
+  State<_MidnightCountdownText> createState() => _MidnightCountdownTextState();
+}
+
+class _MidnightCountdownTextState extends State<_MidnightCountdownText> {
+  late Timer _timer;
+  String _value = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _value = _remainingTime();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {
+        _value = _remainingTime();
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  String _remainingTime() {
+    final now = DateTime.now();
+    final midnight = DateTime(now.year, now.month, now.day + 1);
+    final diff = midnight.difference(now);
+    final h = diff.inHours;
+    final m = diff.inMinutes % 60;
+    final s = diff.inSeconds % 60;
+    return '${h.toString().padLeft(2, '0')}h ${m.toString().padLeft(2, '0')}m ${s.toString().padLeft(2, '0')}s';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      _value,
+      style: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w800,
+        color: Colors.red,
+        fontFamily: 'monospace',
+      ),
+    );
+  }
 }
 
 class _UsagePoint {

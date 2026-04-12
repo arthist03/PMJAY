@@ -106,6 +106,13 @@ class CartService extends ChangeNotifier {
     }
   }
 
+  /// Attach the patient type selected during interactive search
+  Future<void> setCartPatientType(String cartId, String type) async {
+    final cart = _carts.firstWhere((c) => c.id == cartId);
+    cart.patientType = type;
+    await _save();
+  }
+
   // ---------- Package operations ----------
 
   /// Add a package — auto-creates a cart if none exists.

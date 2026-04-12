@@ -294,6 +294,7 @@ class InteractiveSearchService extends ChangeNotifier {
   String? _error;
   String _startMessage = '';
   FinalPackageRecommendation? _finalRecommendation;
+  String? _patientType;
 
   // Getters
   String? get currentSessionId => _currentSessionId;
@@ -305,6 +306,7 @@ class InteractiveSearchService extends ChangeNotifier {
   String? get error => _error;
   String get startMessage => _startMessage;
   FinalPackageRecommendation? get finalRecommendation => _finalRecommendation;
+  String? get patientType => _patientType;
   
   void clearError() {
     _error = null;
@@ -379,10 +381,12 @@ class InteractiveSearchService extends ChangeNotifier {
     List<String> symptoms = const [],
     int patientAge = 0,
     String? patientGender,
+    String? patientType,
   }) async {
     _isLoading = true;
     _error = null;
     _startMessage = '';
+    _patientType = patientType;
     notifyListeners();
 
     try {
@@ -403,6 +407,7 @@ class InteractiveSearchService extends ChangeNotifier {
         'symptoms': symptoms,
         'patient_age': patientAge,
         'patient_gender': patientGender ?? '',
+        'patient_type': patientType ?? '',
       };
 
       final response = await _httpClient.post(
@@ -451,7 +456,7 @@ class InteractiveSearchService extends ChangeNotifier {
         }
         _error = detail != null && detail.isNotEmpty
             ? detail
-            : 'Failed to start search: ${response.statusCode}';
+            : 'Failed to start search: ${response.statusCode} - ${response.body}';
         _isLoading = false;
         notifyListeners();
         return false;
@@ -496,7 +501,7 @@ class InteractiveSearchService extends ChangeNotifier {
         notifyListeners();
         return true;
       } else {
-        _error = 'Failed to get step: ${response.statusCode}';
+        _error = 'Failed to get step: ${response.statusCode} - ${response.body}';
         _isLoading = false;
         notifyListeners();
         return false;
@@ -570,7 +575,7 @@ class InteractiveSearchService extends ChangeNotifier {
         notifyListeners();
         return true;
       } else {
-        _error = 'Failed to submit selection: ${response.statusCode}';
+        _error = 'Failed to submit selection: ${response.statusCode} - ${response.body}';
         _isLoading = false;
         notifyListeners();
         return false;
@@ -615,7 +620,7 @@ class InteractiveSearchService extends ChangeNotifier {
         notifyListeners();
         return true;
       } else {
-        _error = 'Failed to undo selection: ${response.statusCode}';
+        _error = 'Failed to undo selection: ${response.statusCode} - ${response.body}';
         _isLoading = false;
         notifyListeners();
         return false;

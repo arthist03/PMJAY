@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../config/app_config.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
@@ -60,27 +61,27 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   Timer? _hintTimer;
 
   static const _smartHintExamples = [
-    'procedures...',
-    'diagnosis...',
-    'history without name and age...',
-    'symptoms...',
-    'anemia...',
-    'blood transfusion...',
+    'Procedures...',
+    'Diagnosis...',
+    'History without name and age...',
+    'Symptoms...',
+    'Anemia...',
+    'Blood transfusion...',
   ];
 
   static const _clinicalHints = [
-    'chest pain with breathlessness',
-    'child with heart murmur',
-    'diabetic foot with gangrene',
-    'knee replacement surgery cost',
+    'Chest pain with breathlessness',
+    'Child with heart murmur',
+    'Diabetic foot with gangrene',
+    'Knee replacement surgery cost',
     'CABG with bypass grafting',
-    'laparoscopic cholecystectomy',
-    'brain tumor removal options',
-    'chronic kidney disease dialysis',
-    'retinal detachment repair',
-    'fracture fixation with implant',
-    'cleft lip and palate repair',
-    'spinal fusion for scoliosis',
+    'Laparoscopic cholecystectomy',
+    'Brain tumor removal options',
+    'Chronic kidney disease dialysis',
+    'Retinal detachment repair',
+    'Fracture fixation with implant',
+    'Cleft lip and palate repair',
+    'Spinal fusion for scoliosis',
   ];
 
   static const _normalHintExamples = [
@@ -342,6 +343,51 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     }
   }
 
+  /// Launches the device email client pre-filled with the AI access request.
+  Future<void> _launchEmailRequest(BuildContext ctx, {bool closeCurrentRoute = true}) async {
+    final auth = Provider.of<AuthService>(ctx, listen: false);
+    final name = auth.userName ?? 'Unknown User';
+    final email = auth.currentUser?.email ?? 'Unknown Email';
+    final hospital = auth.userMedicalCollege ?? 'Unknown Hospital';
+    final position = auth.userPosition ?? 'Unknown Position';
+
+    final subject = Uri.encodeComponent(
+      'AI Access Request – $name',
+    );
+    final body = Uri.encodeComponent(
+      'Dear MediPackages Team,\n\n'
+      'I would like to request access to the AI features in the MediPackages.\n\n'
+      'Name: $name\n'
+      'Email: $email\n'
+      'Hospital/Medical College: $hospital\n'
+      'Position: $position\n\n'
+      'Kindly grant me AI access at the earliest.\n\n'
+      'Thank you.',
+    );
+    final cc = Uri.encodeComponent(
+      'm25im1006@iitj.ac.in,m25im1004@iitj.ac.in,d25im1005@iitj.ac.in',
+    );
+
+    final mailtoUri = Uri.parse(
+      'mailto:claimsure.packages@gmail.com?cc=$cc&subject=$subject&body=$body',
+    );
+
+    if (await canLaunchUrl(mailtoUri)) {
+      await launchUrl(mailtoUri);
+    } else {
+      if (ctx.mounted) {
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          const SnackBar(content: Text('Could not open email client. Please email claimsure.packages@gmail.com directly.')),
+        );
+      }
+    }
+
+    // In dialog contexts we close the current route; in page-card contexts we keep the screen open.
+    if (closeCurrentRoute && ctx.mounted) {
+      Navigator.of(ctx).pop();
+    }
+  }
+
   /// Shows a beautiful dialog when the user doesn't have AI access.
   void _showAiAccessDeniedDialog(BuildContext ctx) {
     final theme = Theme.of(ctx);
@@ -455,19 +501,38 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                 // Close button
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton(
-                    onPressed: () => Navigator.of(dialogCtx).pop(),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF4F46E5),
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14)),
-                    ),
-                    child: const Text(
-                      'Got it',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      OutlinedButton(
+                        onPressed: () => Navigator.of(dialogCtx).pop(),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF4F46E5),
+                          side: const BorderSide(color: Color(0xFF4F46E5)),
+                          padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 24),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
+                        ),
+                        child: const Text(
+                          'Cancel',
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                        ),
+                      ),
+                      FilledButton(
+                        onPressed: () => _launchEmailRequest(dialogCtx),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF4F46E5),
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 24),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
+                        ),
+                        child: const Text(
+                          'Send Mail',
+                          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -586,54 +651,177 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       // 🚨 THREAT BLOCK 🚨
       // Wait 6 seconds and forcefully terminate process
       Future.delayed(const Duration(seconds: 6), () {
-         exit(0); 
+         exit(0);
       });
       return Scaffold(
-        backgroundColor: Colors.red.shade900,
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.gpp_bad_rounded, size: 80, color: Colors.white),
-                const SizedBox(height: 24),
-                const Text(
-                  'SECURITY COMPROMISED',
-                  style: TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 24),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.4),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: Colors.redAccent.withOpacity(0.5)),
-                  ),
-                  child: Column(
-                    children: [
-                      Text(
-                        'REASON FOR TERMINATION',
-                        style: TextStyle(color: Colors.redAccent.shade100, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: 1.2),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        SecurityManager.threatCause ?? 'Unknown Security Threat',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 40),
-                const CircularProgressIndicator(color: Colors.white54),
-                const SizedBox(height: 16),
-                const Text(
-                  'Terminating app to protect data...',
-                  style: TextStyle(color: Colors.white54, fontSize: 14),
-                ),
+        body: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Colors.red.shade900,
+                Colors.red.shade800,
+                Colors.red.shade700,
               ],
+            ),
+          ),
+          child: Center(
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.all(32.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // Lock icon with glow effect
+                    Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.red.shade400.withOpacity(0.6),
+                            blurRadius: 30,
+                            spreadRadius: 10,
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        Icons.gpp_bad_rounded,
+                        size: 90,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+
+                    // Title
+                    const Text(
+                      'SECURITY ALERT',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Subtitle
+                    Text(
+                      'Unauthorized Installation Detected',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.9),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 32),
+
+                    // Reason card
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: Colors.white.withOpacity(0.3),
+                          width: 2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.white.withOpacity(0.05),
+                            blurRadius: 20,
+                            spreadRadius: 5,
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            'REASON',
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.8),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 1.5,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            SecurityManager.threatCause ?? 'Unknown Security Threat',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 40),
+
+                    // Info message
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withOpacity(0.08),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        children: [
+                          Text(
+                            '⚠️  App Integrity Compromised',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.9),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Please install from Google Play Store for secure access',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.75),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 40),
+
+                    // Loading indicator
+                    SizedBox(
+                      width: 50,
+                      height: 50,
+                      child: CircularProgressIndicator(
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          Colors.white.withOpacity(0.8),
+                        ),
+                        strokeWidth: 3,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Status message
+                    Text(
+                      'Terminating app to protect data...',
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.7),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -1369,10 +1557,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             child: TextField(
               controller: _searchController,
               onChanged: (val) => _onSearchChanged(val),
-              onSubmitted: (_) => _executeSearch(),
-              onEditingComplete: () {
+              onSubmitted: (_) {
                 _executeSearch();
-
                 FocusScope.of(context).unfocus();
               },
               textInputAction: TextInputAction.search,
@@ -1907,6 +2093,23 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     value: progress,
                     backgroundColor: accent.withOpacity(0.18),
                     valueColor: AlwaysStoppedAnimation<Color>(accent),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () => _launchEmailRequest(context, closeCurrentRoute: false),
+                    icon: const Icon(Icons.mail_outline_rounded, size: 18),
+                    label: const Text('Send Mail for AI Access'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: accent,
+                      side: BorderSide(color: accent.withOpacity(0.7)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
                   ),
                 ),
               ],

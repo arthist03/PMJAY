@@ -1,27 +1,65 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:freerasp/freerasp.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class SecurityManager {
   static String? threatCause;
+  static bool _isPlayStoreInstall = true; // Default to safe (Play Store)
+  static const platform = MethodChannel('in.medi.packages/security');
+
+  /// Known legitimate installer package names (Google Play, Samsung, etc.)
+  static const _trustedInstallers = {
+    'com.android.vending',           // Google Play Store
+    'com.google.android.gms',        // Google Play Services
+    'com.android.packageinstaller',   // System installer (OTA updates)
+    'com.google.android.packageinstaller', // Google system installer
+    'com.samsung.android.vending',    // Samsung Galaxy Store
+  };
+
+  /// Checks if the app is installed from a trusted store (not sideloaded)
+  static Future<bool> _isInstalledFromPlayStore() async {
+    try {
+      final installerPackage = await platform.invokeMethod<String>('getInstallerPackage');
+      debugPrint('📦 Installer Package: $installerPackage');
+
+      if (installerPackage == null || installerPackage == 'unknown') {
+        // Can't determine installer — default to SAFE to prevent
+        // false positives on devices where the API doesn't work
+        debugPrint('⚠️ Could not determine installer — defaulting to safe');
+        return true;
+      }
+
+      return _trustedInstallers.contains(installerPackage);
+    } catch (e) {
+      debugPrint('⚠️ Could not verify installer: $e');
+      return true; // Default to safe if can't verify
+    }
+  }
 
   /// Initializes all security layers.
   /// Per-user bypass is handled at the UI level via `isSecurityExempt`
   /// on each user's Firestore document — NOT here.
   static Future<void> initialize() async {
-    // 1. Firebase App Check — always activate
+    // 1. Check if app is from Play Store (Android only)
+    if (!kDebugMode) {
+      _isPlayStoreInstall = await _isInstalledFromPlayStore();
+      debugPrint('🏪 Play Store install: $_isPlayStoreInstall');
+    }
+
+    // 2. Firebase App Check — always activate
     try {
       await FirebaseAppCheck.instance.activate(
         androidProvider: kDebugMode ? AndroidProvider.debug : AndroidProvider.playIntegrity,
         appleProvider: kDebugMode ? AppleProvider.debug : AppleProvider.appAttest,
       );
-      debugPrint('AppCheck activated.');
+      debugPrint('✅ AppCheck activated.');
     } catch (e) {
       debugPrint('AppCheck initialization failed: $e');
     }
 
-    // 2. FreeRASP — all secrets loaded from .env (never hardcoded)
+    // 3. FreeRASP — all secrets loaded from .env (never hardcoded)
     final uploadHash = dotenv.env['TALSEC_UPLOAD_HASH'] ?? '';
     final playHash = dotenv.env['TALSEC_PLAY_HASH'] ?? '';
     final watcherEmail = dotenv.env['TALSEC_WATCHER_EMAIL'] ?? '';
@@ -51,31 +89,40 @@ class SecurityManager {
     );
 
     final callback = ThreatCallback(
-      onAppIntegrity: () => _handleThreat('App Integrity Compromised'),
-      onObfuscationIssues: () => _handleThreat('Obfuscation Failed'),
-      onDebug: () => _handleThreat('Debugging / Developer Mode Detected'),
-      onDeviceBinding: () => _handleThreat('Device Binding Failed'),
-      onDeviceID: () => _handleThreat('Device ID Tampering Detected'),
-      onHooks: () => _handleThreat('Hooking Framework Detected'),
-      onPrivilegedAccess: () => _handleThreat('Root / Jailbreak Detected'),
-      onSecureHardwareNotAvailable: () => _handleThreat('Secure Hardware Not Available'),
-      onSimulator: () => _handleThreat('Emulator / Simulator Detected'),
-      onUnofficialStore: () => _handleThreat('Unofficial Installation / Sideloading Detected'),
+      // ── ALL THREATS: Log-only (no blocking) ──
+      // This allows sideloaded APKs to work normally for testing.
+      // Threats are still logged for telemetry.
+      onAppIntegrity: () => _logThreat('App Integrity flag (logged only)'),
+      onUnofficialStore: () => _logThreat('Unofficial store detected (logged only)'),
+      onHooks: () => _logThreat('Hooking Framework Detected (logged only)'),
+      onDebug: () => _logThreat('Debug mode detected (logged only)'),
+      onSimulator: () => _logThreat('Emulator detected (logged only)'),
+      onObfuscationIssues: () => _logThreat('Obfuscation issues detected (logged only)'),
+      onSecureHardwareNotAvailable: () => _logThreat('Secure hardware not available (logged only)'),
+      onDeviceBinding: () => _logThreat('Device binding changed (logged only)'),
+      onDeviceID: () => _logThreat('Device ID mismatch (logged only)'),
+      onPrivilegedAccess: () => _logThreat('Root / Custom ROM detected (logged only)'),
     );
 
     Talsec.instance.attachListener(callback);
     try {
       await Talsec.instance.start(config);
-      debugPrint('Talsec initialized.');
+      debugPrint('✅ Talsec initialized.');
     } catch (e) {
       debugPrint('Talsec initialization error: $e');
     }
   }
 
+  /// Blocks the user — sets threatCause which triggers the red security screen.
   static void _handleThreat(String issue) {
-    debugPrint('🚨 SECURITY THREAT DETECTED: $issue');
+    debugPrint('🚨 SECURITY THREAT DETECTED (BLOCKING): $issue');
     if (threatCause == null) {
       threatCause = issue;
     }
+  }
+
+  /// Logs the threat for telemetry but does NOT block the user.
+  static void _logThreat(String issue) {
+    debugPrint('⚠️ SECURITY WARNING (non-blocking): $issue');
   }
 }

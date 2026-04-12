@@ -50,6 +50,7 @@ class UploadedFile {
 
 class DataService extends ChangeNotifier {
   List<MedicalPackage> _allData = [];
+  List<String>? _cachedVocabulary;
   List<MedicalPackage> _filteredData = [];
   String _currentDataset = 'packages';
   String _lastActiveDataset = 'packages'; // Track the user's selected tab
@@ -421,6 +422,7 @@ class DataService extends ChangeNotifier {
          }
 
          _allData = [...standardList, ...roboticList];
+         _cachedVocabulary = null;
          debugPrint('📦 Total packages loaded: ${_allData.length}');
       }
       
@@ -503,14 +505,18 @@ class DataService extends ChangeNotifier {
       var matchedPackages = preFiltered.where((pkg) => matchesQuery(pkg, query)).toList();
 
       if (matchedPackages.isEmpty && query.length >= 3) {
-         // Create a vocabulary of unique words
-         final Set<String> vocabulary = {};
-         for (var pkg in preFiltered) {
-            final words = "${pkg.packageName} ${pkg.speciality}".toLowerCase().split(RegExp(r'\W+'));
-            for (var w in words) {
-               if (w.length >= 3) vocabulary.add(w);
+         // Use cached vocabulary for blazing fast typo-correction
+         if (_cachedVocabulary == null) {
+            final Set<String> vocab = {};
+            for (var pkg in _allData) {
+               final words = "${pkg.packageName} ${pkg.speciality}".toLowerCase().split(RegExp(r'\W+'));
+               for (var w in words) {
+                  if (w.length >= 3) vocab.add(w);
+               }
             }
+            _cachedVocabulary = vocab.toList();
          }
+         final vocabularyList = _cachedVocabulary!;
 
          final queryWords = query.split(RegExp(r'\s+'));
          bool hasCorrected = false;
@@ -566,7 +572,7 @@ class DataService extends ChangeNotifier {
             }
 
             final results = await FuzzyBolt.searchWithScores<String>(
-              vocabulary.toList(),
+              vocabularyList,
               qWord,
               selectors: [(String s) => s],
               strictThreshold: 0.80,
