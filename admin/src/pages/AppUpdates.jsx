@@ -304,7 +304,7 @@ const AppUpdates = () => {
                                 </div>
 
                                 <div className="form-group full-width">
-                                    <label>Update Instructions (Fallback if no URL)</label>
+                                    <label>Update Instructions (Optional)</label>
                                     <div className="input-wrapper">
                                         <Info size={18} className="input-icon" />
                                         <input
@@ -315,7 +315,7 @@ const AppUpdates = () => {
                                             className="input-field with-icon"
                                         />
                                     </div>
-                                    <small className="hint">This text will show up if the {activeTab === 'android' ? 'APK/Play' : 'App Store'} link is missing.</small>
+                                    <small className="hint">Additional instructions to show to users (e.g. manual update steps).</small>
                                 </div>
                             </div>
 

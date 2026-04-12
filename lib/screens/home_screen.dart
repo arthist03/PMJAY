@@ -323,14 +323,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                  child: const Text('Later'),
                ),
              if (updateInfo['apkUrl'].toString().isNotEmpty)
-               ElevatedButton(
-                 onPressed: () {
-                    if (!forceUpdate) Navigator.pop(ctx);
-                    UpdateService.launchUpdateUrl(updateInfo['apkUrl']);
-                 },
-                 child: const Text('Update Now'),
-               )
-             else if ((updateInfo['updateText'] ?? '').toString().isNotEmpty)
+               Padding(
+                 padding: const EdgeInsets.only(bottom: 8.0),
+                 child: ElevatedButton(
+                   onPressed: () {
+                      if (!forceUpdate) Navigator.pop(ctx);
+                      UpdateService.launchUpdateUrl(updateInfo['apkUrl']);
+                   },
+                   child: const Text('Update Now'),
+                 ),
+               ),
+             if ((updateInfo['updateText'] ?? '').toString().isNotEmpty)
                ElevatedButton.icon(
                  onPressed: () {
                    Clipboard.setData(ClipboardData(text: updateInfo['updateText']));
@@ -340,6 +343,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                  },
                  icon: const Icon(Icons.copy, size: 16),
                  label: const Text('Copy Instructions'),
+                 style: ElevatedButton.styleFrom(
+                   backgroundColor: Colors.grey.withOpacity(0.1),
+                   foregroundColor: Colors.black,
+                   elevation: 0,
+                 ),
                ),
            ],
         ),
