@@ -292,10 +292,10 @@ const Users = () => {
                 </div>
             )
         },
-        { 
-            header: 'Email', 
-            accessor: 'email', 
-            render: (row) => <span style={{color: '#64748b', fontSize: '0.875rem'}}>{row.email || 'N/A'}</span> 
+        {
+            header: 'Email',
+            accessor: 'email',
+            render: (row) => <span style={{ color: '#64748b', fontSize: '0.875rem' }}>{row.email || 'N/A'}</span>
         },
         { header: 'Department', accessor: 'department' },
         { header: 'Position', accessor: 'position' },
