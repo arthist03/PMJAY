@@ -195,10 +195,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
                _buildListTile(
                 context,
                 icon: Icons.gavel_outlined,
-                title: 'Disclaimer',
-                subtitle: 'Read our disclaimer',
+                title: 'Disclaimer & Security Info',
+                subtitle: 'Read our terms and privacy details',
                 theme: theme,
-                onTap: () => _showDisclaimerDialog(context),
+                onTap: () => _showDisclaimerAndSecurityDialog(context),
+              ),
+              _buildListTile(
+                 context,
+                 icon: Icons.explore_outlined,
+                 title: 'Behind the Scenes',
+                 subtitle: 'Discover the creators',
+                 theme: theme,
+                 onTap: () async {
+                   final url = Uri.parse('https://arthist03.github.io/MediPackages_Portfolio/');
+                   if (await canLaunchUrl(url)) {
+                     await launchUrl(url);
+                   } else {
+                     if (context.mounted) {
+                       CustomSnackBar.show(context, 'Could not open link', isError: true);
+                     }
+                   }
+                 },
               ),
               _buildListTile(
                  context,
@@ -216,29 +233,41 @@ class _SettingsScreenState extends State<SettingsScreen> {
                  theme: theme,
                  onTap: () => _showDeleteAccountDialog(context, auth),
               ),
-              _buildListTile(
-                context,
-                icon: Icons.security,
-                title: 'Security Info',
-                subtitle: 'Data privacy details',
-                theme: theme,
-                onTap: () => _showSecurityDialog(context),
-              ),
               // 6. Sign Out
-              const SizedBox(height: 12),
-              SizedBox(
+              const SizedBox(height: 24),
+              Container(
                 width: double.infinity,
-                child: TextButton(
-                  onPressed: () => _showLogoutDialog(context, auth),
-                  style: TextButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    backgroundColor: isDark ? Colors.red.withOpacity(0.1) : const Color(0xFFFEE2E2),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: isDark ? [Colors.red.shade900.withOpacity(0.3), Colors.red.shade800.withOpacity(0.1)] : [const Color(0xFFFEF2F2), const Color(0xFFFEE2E2)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  child: const Text('Sign Out', style: TextStyle(color: Colors.red, fontSize: 16, fontWeight: FontWeight.bold)),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.red.withOpacity(0.2)),
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: () => _showLogoutDialog(context, auth),
+                    borderRadius: BorderRadius.circular(16),
+                    splashColor: Colors.red.withOpacity(0.1),
+                    highlightColor: Colors.red.withOpacity(0.05),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 18),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.logout_rounded, color: isDark ? Colors.red.shade300 : Colors.red.shade700, size: 22),
+                          const SizedBox(width: 8),
+                          Text('Secure Sign Out', style: TextStyle(color: isDark ? Colors.red.shade300 : Colors.red.shade700, fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 0.3)),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(height: 40),
+              const SizedBox(height: 48),
             ],
           );
         },
@@ -937,50 +966,93 @@ class _SettingsScreenState extends State<SettingsScreen> {
   // ... (keep existing methods up to _showDeactivationDialog) 
 
   Widget _buildProfileCard(BuildContext context, AuthService auth, ThemeData theme, bool isDark) {
-    // ... (keep existing)
     final initials = (auth.userName?.isNotEmpty ?? false) ? auth.userName![0].toUpperCase() : 'U';
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: theme.cardTheme.color,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: isDark ? [] : [BoxShadow(color: Colors.grey.withOpacity(0.05), blurRadius: 10, offset: const Offset(0, 4))],
-        border: Border(left: BorderSide(color: theme.colorScheme.primary, width: 4)),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: isDark ? [] : [BoxShadow(color: Colors.blueGrey.withOpacity(0.08), blurRadius: 24, offset: const Offset(0, 8))],
+        border: Border.all(color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.02)),
+        gradient: LinearGradient(
+          colors: isDark 
+            ? [const Color(0xFF1E293B), const Color(0xFF0F172A)] 
+            : [Colors.white, const Color(0xFFF8FAFC)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
       ),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 28,
-            backgroundColor: theme.colorScheme.primary,
-            child: Text(initials, style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: theme.colorScheme.onPrimary)),
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                colors: [theme.colorScheme.primary, theme.colorScheme.secondary],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: theme.colorScheme.primary.withOpacity(0.3),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                )
+              ]
+            ),
+            child: CircleAvatar(
+              radius: 30,
+              backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+              child: CircleAvatar(
+                radius: 27,
+                backgroundColor: theme.colorScheme.primary.withOpacity(0.15),
+                child: Text(initials, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: theme.colorScheme.primary)),
+              ),
+            ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 18),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(auth.userName ?? 'User', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: theme.textTheme.titleLarge?.color)),
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 4,
+                Text(auth.userName ?? 'User', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: theme.textTheme.titleLarge?.color, letterSpacing: 0.3)),
+                if (auth.userDepartment != null || auth.userPosition != null) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      if (auth.userDepartment != null && auth.userDepartment!.isNotEmpty)
+                        _buildChip(auth.userDepartment!, theme, isDark),
+                      if (auth.userPosition != null && auth.userPosition!.isNotEmpty)
+                        _buildChip(auth.userPosition!, theme, isDark),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 8),
+                Row(
                   children: [
-                    if (auth.userDepartment != null && auth.userDepartment!.isNotEmpty)
-                      _buildChip(auth.userDepartment!, theme, isDark),
-                    if (auth.userPosition != null && auth.userPosition!.isNotEmpty)
-                      _buildChip(auth.userPosition!, theme, isDark),
+                    Icon(Icons.email_outlined, size: 14, color: theme.textTheme.bodySmall?.color),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text(auth.currentUser?.email ?? '', style: TextStyle(color: theme.textTheme.bodySmall?.color, fontSize: 13, fontWeight: FontWeight.w500))),
                   ],
                 ),
-                 const SizedBox(height: 4),
-                 Text(auth.currentUser?.email ?? '', style: TextStyle(color: theme.textTheme.bodySmall?.color, fontSize: 13)),
               ],
             ),
           ),
-          IconButton(
-            icon: Icon(Icons.edit_outlined, color: theme.colorScheme.primary),
-            onPressed: () {
-               Navigator.push(context, SlideUpRoute(page: const EditProfileScreen()));
-            },
+          Container(
+            decoration: BoxDecoration(
+               color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade100,
+               borderRadius: BorderRadius.circular(12),
+            ),
+            child: IconButton(
+              icon: Icon(Icons.edit_rounded, color: theme.colorScheme.primary, size: 20),
+              tooltip: 'Edit Profile',
+              onPressed: () {
+                 Navigator.push(context, SlideUpRoute(page: const EditProfileScreen()));
+              },
+            ),
           ),
         ],
       ),
@@ -988,30 +1060,49 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _buildChip(String label, ThemeData theme, bool isDark) {
-    // ... (keep existing)
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.primary.withOpacity(0.2) : const Color(0xFFEFF6FF),
-        borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: isDark ? theme.colorScheme.primary.withOpacity(0.5) : const Color(0xFFBFDBFE)),
+        color: isDark ? theme.colorScheme.primary.withOpacity(0.15) : theme.colorScheme.primary.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: theme.colorScheme.primary.withOpacity(0.2)),
       ),
       child: Text(
-        label, 
+        label.toUpperCase(), 
         style: TextStyle(
-          fontSize: 10, 
-          color: isDark ? theme.colorScheme.primary : const Color(0xFF1E40AF), 
-          fontWeight: FontWeight.w500
+          fontSize: 9, 
+          letterSpacing: 0.5,
+          color: isDark ? theme.colorScheme.primary : theme.colorScheme.primary.withOpacity(0.9), 
+          fontWeight: FontWeight.w700
         )
       ),
     );
   }
 
   Widget _buildSectionHeader(String title, ThemeData theme) {
-    // ... (keep existing)
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(title.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: theme.disabledColor, letterSpacing: 1.0)),
+      padding: const EdgeInsets.only(left: 4, bottom: 12, top: 16),
+      child: Row(
+        children: [
+          Container(
+            width: 4,
+            height: 16,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary,
+              borderRadius: BorderRadius.circular(4),
+              boxShadow: [
+                BoxShadow(
+                  color: theme.colorScheme.primary.withOpacity(0.4),
+                  blurRadius: 4,
+                  offset: const Offset(1, 1),
+                )
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(title.toUpperCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: theme.textTheme.titleSmall?.color?.withOpacity(0.8) ?? theme.disabledColor, letterSpacing: 1.2)),
+        ],
+      ),
     );
   }
 
@@ -1023,23 +1114,76 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required ThemeData theme,
     Widget? trailing,
   }) {
-    // ... (keep existing)
-    return ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      tileColor: theme.cardTheme.color,
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.primary.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(8),
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: theme.cardTheme.color ?? (isDark ? const Color(0xFF1E293B) : Colors.white),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.03),
         ),
-        child: Icon(icon, color: theme.colorScheme.primary, size: 20),
+        boxShadow: isDark
+            ? []
+            : [
+                BoxShadow(
+                  color: Colors.blueGrey.withOpacity(0.04),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                )
+              ],
       ),
-      title: Text(title, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15, color: theme.textTheme.bodyLarge?.color)),
-      subtitle: Text(subtitle, style: TextStyle(fontSize: 12, color: theme.textTheme.bodySmall?.color)),
-      trailing: trailing ?? Icon(Icons.chevron_right, color: theme.disabledColor, size: 20),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          splashColor: theme.colorScheme.primary.withOpacity(0.05),
+          highlightColor: theme.colorScheme.primary.withOpacity(0.02),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        theme.colorScheme.primary.withOpacity(0.15),
+                        theme.colorScheme.primary.withOpacity(0.05),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: theme.colorScheme.primary.withOpacity(0.1)),
+                  ),
+                  child: Icon(icon, color: theme.colorScheme.primary, size: 22),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15, color: theme.textTheme.bodyLarge?.color, letterSpacing: 0.2)),
+                      const SizedBox(height: 3),
+                      Text(subtitle, style: TextStyle(fontSize: 12, color: theme.textTheme.bodySmall?.color, height: 1.2)),
+                    ],
+                  ),
+                ),
+                trailing ?? Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade100,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(Icons.chevron_right_rounded, color: theme.disabledColor, size: 18),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1221,45 +1365,46 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _showDisclaimerDialog(BuildContext context) {
-    // ... (keep existing)
+  void _showDisclaimerAndSecurityDialog(BuildContext context) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Disclaimer'),
+        title: const Text('Disclaimer & Security'),
          content: const SingleChildScrollView(
-          child: Text(
-            'This application is intended for reference and educational purposes only. '
-            'It is designed to assist medical professionals in identifying potential MAA YOJANA packages '
-            'but does NOT guarantee pre-authorization or claim approval.\n\n'
-            'The final decision regarding package eligibility, coding, and claims rests with the '
-            'insurance provider and government authorities. Users are advised to verify all information '
-            'against official guidelines.',
-            style: TextStyle(fontSize: 14, height: 1.5),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Disclaimer\n',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              Text(
+                'This application is intended for reference and educational purposes only. '
+                'It is designed to assist medical professionals in identifying potential MAA YOJANA packages '
+                'but does NOT guarantee pre-authorization or claim approval.\n\n'
+                'The final decision regarding package eligibility, coding, and claims rests with the '
+                'insurance provider and government authorities. Users are advised to verify all information '
+                'against official guidelines.\n',
+                style: TextStyle(fontSize: 14, height: 1.5),
+              ),
+              Divider(),
+              Text(
+                '\nSecurity Info\n',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              Text(
+                'Your data privacy is important to us.\n\n'
+                '• Dataset uploads are processed locally on your device.\n'
+                '• Profile information is stored securely in the cloud.\n'
+                '• No patient data is collected or transmitted by this app.',
+                style: TextStyle(fontSize: 14, height: 1.5),
+              ),
+            ],
           ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
-        ],
-      ),
-    );
-  }
-
-  void _showSecurityDialog(BuildContext context) {
-    // ... (keep existing)
-     showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Security Info'),
-        content: const Text(
-          'Your data privacy is important to us.\n\n'
-          '• Dataset uploads are processed locally on your device.\n'
-          '• Profile information is stored securely in the cloud.\n'
-          '• No patient data is collected or transmitted by this app.',
-          style: TextStyle(fontSize: 14, height: 1.5),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('OK')),
         ],
       ),
     );

@@ -483,15 +483,6 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                             ),
                           ),
                           const SizedBox(height: 4),
-                          Text(
-                            'Developed by Team MediPackages',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w400,
-                              color: Colors.white.withValues(alpha: 0.6),
-                              letterSpacing: 1.2,
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -538,7 +529,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                         child: Column(
                           children: [
                             Text(
-                              'Presented by',
+                              'Developed by',
                               style: TextStyle(
                                 fontSize: 10,
                                 color: Colors.white.withValues(alpha: 0.4),

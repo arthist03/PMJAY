@@ -596,12 +596,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
     if (_searchMode == SearchMode.smart) {
       final theme = Theme.of(context);
-      // 1. Check if term exists in database at all
-      if (!await ss.isTermInDatabase(query)) {
-        if (!mounted) return;
-        // Error state handled by search results list showing 'No packages found'
-        return;
-      }
+      // Removed overly restrictive 'isTermInDatabase' check that was blocking valid AI abbreviations.
 
       // 2. Check for potential spelling correction
       final suggestion = await ss.checkSpelling(query);

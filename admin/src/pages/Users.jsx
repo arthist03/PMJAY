@@ -292,6 +292,11 @@ const Users = () => {
                 </div>
             )
         },
+        { 
+            header: 'Email', 
+            accessor: 'email', 
+            render: (row) => <span style={{color: '#64748b', fontSize: '0.875rem'}}>{row.email || 'N/A'}</span> 
+        },
         { header: 'Department', accessor: 'department' },
         { header: 'Position', accessor: 'position' },
         { header: 'Experience', accessor: 'yearsOfExperience', render: (row) => (row.yearsOfExperience || row.experience) ? `${row.yearsOfExperience || row.experience} Years` : '-' },
@@ -428,6 +433,10 @@ const Users = () => {
                         <div className="detail-item">
                             <label>Full Name</label>
                             <p>{viewUser.fullName}</p>
+                        </div>
+                        <div className="detail-item">
+                            <label>Email</label>
+                            <p>{viewUser.email || 'N/A'}</p>
                         </div>
                         <div className="detail-item">
                             <label>Department</label>
