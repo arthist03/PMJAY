@@ -10,7 +10,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout App Code
-        uses: actions/checkout@v4
+        run: |
+          git clone https://x-access-token:${{ github.token }}@github.com/arthist03/PMJAY.git .
+          git checkout ${{ github.sha }}
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -24,22 +26,9 @@ jobs:
       - name: Build Web App
         run: flutter build web --release --base-href /app/
 
-      - name: Debug Token Check
-        run: |
-          if [ -z "$TOKEN" ]; then
-            echo "::error::PORTFOLIO_TOKEN secret is NOT SET on this repository!"
-            echo "::error::Go to https://github.com/arthist03/PMJAY/settings/secrets/actions"
-            echo "::error::Click 'New repository secret', Name: PORTFOLIO_TOKEN, Value: your PAT token"
-            exit 1
-          else
-            echo "Token found, length: ${#TOKEN} characters"
-          fi
-        env:
-          TOKEN: ${{ secrets.PORTFOLIO_TOKEN }}
-
       - name: Clone Portfolio and Push
         run: |
-          git clone https://x-access-token:${TOKEN}@github.com/arthist03/MediPackages_Portfolio.git portfolio
+          git clone https://x-access-token:${{ secrets.PORTFOLIO_TOKEN }}@github.com/arthist03/MediPackages_Portfolio.git portfolio
           rm -rf portfolio/app
           mkdir -p portfolio/app
           cp -r build/web/* portfolio/app/
@@ -50,5 +39,3 @@ jobs:
           git diff --cached --quiet && echo "No changes to commit" && exit 0
           git commit -m "Auto-sync Flutter Web App from PMJAY"
           git push origin main
-        env:
-          TOKEN: ${{ secrets.PORTFOLIO_TOKEN }}
