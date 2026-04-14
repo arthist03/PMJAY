@@ -22,7 +22,7 @@ jobs:
         run: flutter pub get
 
       - name: 🔨 Build Web App for Portfolio Subdirectory
-        run: flutter build web --release --base-href /MediPackages_Portfolio/app/
+        run: flutter build web --release --base-href /app/
 
       - name: 🚀 Push to Portfolio Repository
         uses: cpina/github-action-push-to-another-repository@main
