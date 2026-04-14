@@ -64,11 +64,13 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   
-  // Load .env keys safely (may not exist on web builds)
-  try {
-    await dotenv.load(fileName: "env.txt");
-  } catch (e) {
-    debugPrint('⚠️ env.txt file not found — using defaults: $e');
+  // On web, skip loading env file entirely to prevent browser 404s
+  if (!kIsWeb) {
+    try {
+      await dotenv.load(fileName: "env.txt");
+    } catch (e) {
+      debugPrint('⚠️ env.txt file not found — using defaults: $e');
+    }
   }
 
   await Firebase.initializeApp(
