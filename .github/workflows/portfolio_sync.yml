@@ -5,6 +5,9 @@ on:
     branches:
       - Arth
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   build-and-sync:
     runs-on: ubuntu-latest
@@ -24,18 +27,24 @@ jobs:
       - name: Build Web App
         run: flutter build web --release --base-href /app/
 
-      - name: Clone Portfolio Repo
+      - name: Verify Token Exists
         run: |
-          git clone https://x-access-token:${{ secrets.PORTFOLIO_TOKEN }}@github.com/arthist03/MediPackages_Portfolio.git portfolio
+          if [ -z "${{ secrets.PORTFOLIO_TOKEN }}" ]; then
+            echo "ERROR: PORTFOLIO_TOKEN secret is empty or not set!"
+            echo "Go to github.com/arthist03/PMJAY -> Settings -> Secrets -> Actions"
+            echo "Add a secret named PORTFOLIO_TOKEN with your Personal Access Token value"
+            exit 1
+          fi
+          echo "Token is set, proceeding..."
 
-      - name: Sync App Files to Portfolio
+      - name: Clone Portfolio and Push
         run: |
+          echo "Cloning MediPackages_Portfolio..."
+          git clone https://x-access-token:${{ secrets.PORTFOLIO_TOKEN }}@github.com/arthist03/MediPackages_Portfolio.git portfolio
+          echo "Clone successful!"
           rm -rf portfolio/app
           mkdir -p portfolio/app
           cp -r build/web/* portfolio/app/
-
-      - name: Commit and Push to Portfolio
-        run: |
           cd portfolio
           git config user.name "GitHub Actions Bot"
           git config user.email "actions@github.com"
@@ -43,3 +52,4 @@ jobs:
           git diff --cached --quiet && echo "No changes to commit" && exit 0
           git commit -m "Auto-sync Flutter Web App from PMJAY"
           git push origin main
+          echo "Push successful!"
