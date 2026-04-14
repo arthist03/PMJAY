@@ -200,19 +200,29 @@ class AuthService extends ChangeNotifier {
   Future<bool> signInWithGoogle() async {
     _setLoading(true);
     try {
-      final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
-      if (googleUser == null) {
-        _setLoading(false);
-        return false; // User canceled
+      UserCredential? cred;
+      
+      if (kIsWeb) {
+        // Use Firebase Auth's native web popup to avoid google_sign_in deprecation issues and COOP blocks
+        final googleProvider = GoogleAuthProvider();
+        // optionally add scopes if needed here, but default is usually fine
+        cred = await _auth.signInWithPopup(googleProvider);
+      } else {
+        final GoogleSignInAccount? googleUser = await _googleSignIn.signIn();
+        if (googleUser == null) {
+          _setLoading(false);
+          return false; // User canceled
+        }
+
+        final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+        final AuthCredential credential = GoogleAuthProvider.credential(
+          accessToken: googleAuth.accessToken,
+          idToken: googleAuth.idToken,
+        );
+
+        cred = await _auth.signInWithCredential(credential);
       }
 
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
-      final AuthCredential credential = GoogleAuthProvider.credential(
-        accessToken: googleAuth.accessToken,
-        idToken: googleAuth.idToken,
-      );
-
-      final UserCredential cred = await _auth.signInWithCredential(credential);
       final User? user = cred.user;
 
       if (user != null) {
@@ -242,10 +252,12 @@ class AuthService extends ChangeNotifier {
     } on Exception catch (e) {
       if (e.toString().contains('popup_closed_by_user')) {
         _setError('Sign-in cancelled. Please complete the Google popup.');
-      } else if (e.toString().contains('popup_blocked_by_browser')) {
+      } else if (e.toString().contains('popup_blocked_by_browser') || e.toString().contains('cross-origin')) {
         _setError('Popup blocked! Please allow popups for this site.');
       } else if (e.toString().contains('idpiframe_initialization_failed') || e.toString().contains('a03')) {
         _setError('Browser security blocked login. Try disabling incognito or clearing cache.');
+      } else if (e.toString().contains('unauthorized_domain')) {
+        _setError('Domain not authorized. Please check your Firebase settings.');
       } else {
         _setError('Google Sign-In failed: Please try again.');
       }
