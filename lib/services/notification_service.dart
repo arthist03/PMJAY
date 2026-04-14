@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -37,6 +37,8 @@ class NotificationService {
   }
 
   Future<void> initialize() async {
+    // Web: skip local notification setup (FCM works differently on web)
+    if (kIsWeb) return;
     tz.initializeTimeZones();
 
     // Initialize local notifications
@@ -57,9 +59,9 @@ class NotificationService {
       sound: true,
     );
 
-    if (Platform.isAndroid) {
+    if (defaultTargetPlatform == TargetPlatform.android) {
       await _localNotifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission();
-    } else if (Platform.isIOS) {
+    } else if (defaultTargetPlatform == TargetPlatform.iOS) {
       await _localNotifications.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()?.requestPermissions(
         alert: true,
         badge: true,
@@ -72,7 +74,7 @@ class NotificationService {
   }
 
   void _handleForegroundMessage(RemoteMessage message) {
-    if (message.notification != null && Platform.isAndroid) {
+    if (message.notification != null && defaultTargetPlatform == TargetPlatform.android) {
       _showLocalNotification(
         id: message.messageId.hashCode,
         title: message.notification!.title ?? '',

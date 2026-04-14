@@ -1,3 +1,4 @@
+import '../../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:animate_do/animate_do.dart';
@@ -157,7 +158,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         backgroundColor: theme.appBarTheme.backgroundColor,
         foregroundColor: theme.appBarTheme.foregroundColor,
       ),
-      body: SingleChildScrollView(
+      body: ResponsiveContent(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24.0),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.start,
@@ -417,6 +419,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ],
           ),
         ), // SingleChildScrollView
+        ),
       ); // Scaffold
   }
 }

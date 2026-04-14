@@ -1,3 +1,4 @@
+import '../../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import '../../config/app_config.dart';
 import 'package:animate_do/animate_do.dart';
@@ -181,7 +182,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
           // Scrollable Content
           SafeArea(
-            child: SingleChildScrollView(
+            child: ResponsiveContent(
+              child: SingleChildScrollView(
               physics: const ClampingScrollPhysics(),
               child: Column(
                 children: [
@@ -448,6 +450,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   const SizedBox(height: 30), // Padding for bottom safety
                 ],
+              ),
               ),
             ),
           ),

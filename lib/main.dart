@@ -1,4 +1,5 @@
   import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -18,6 +19,7 @@ import 'providers/theme_provider.dart';
 
 import 'services/notification_service.dart';
 import 'security/security_manager.dart'; // [SECURITY] Import SecurityManager
+import 'utils/responsive_utils.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -70,25 +72,30 @@ void main() async {
   );
   
   
-  // [PRODUCTION] Route all fatal/non-fatal Flutter errors to Crashlytics
-  FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-  PlatformDispatcher.instance.onError = (error, stack) {
-    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-    return true;
-  };
+  // [PRODUCTION] Route all fatal/non-fatal Flutter errors to Crashlytics (native only)
+  if (!kIsWeb) {
+    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+    PlatformDispatcher.instance.onError = (error, stack) {
+      FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+      return true;
+    };
+  }
   
   // [SECURITY] Initialize Security Components (Talsec, AppCheck, ScreenProtector)
   await SecurityManager.initialize();
 
-  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-  await NotificationService().initialize();
+  // Background messaging & local notifications — native only
+  if (!kIsWeb) {
+    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+    await NotificationService().initialize();
 
-  // iOS: Show notification banners natively even when app is in the foreground
-  await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
-    alert: true,
-    badge: true,
-    sound: true,
-  );
+    // iOS: Show notification banners natively even when app is in the foreground
+    await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(
+      alert: true,
+      badge: true,
+      sound: true,
+    );
+  }
 
 
   runApp(const MyApp());
@@ -113,6 +120,8 @@ class MyApp extends StatelessWidget {
           return MaterialApp(
             title: 'MediPackages',
             debugShowCheckedModeBanner: false,
+            // Enable drag scrolling with mouse on web
+            scrollBehavior: kIsWeb ? WebScrollBehavior() : null,
             // LIGHT THEME
             theme: ThemeData(
               brightness: Brightness.light,

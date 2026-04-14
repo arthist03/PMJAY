@@ -1,3 +1,4 @@
+import '../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 
@@ -68,7 +69,8 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Container(
+      body: ResponsiveContent(
+        child: Container(
         width: double.infinity,
         height: double.infinity,
         decoration: const BoxDecoration(
@@ -263,6 +265,7 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
             ),
           ],
         ),
+      ),
       ),
     );
   }

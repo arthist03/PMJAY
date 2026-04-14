@@ -1,67 +1,104 @@
-# Flutter
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.buildlog/
+.history
+.svn/
+.idea/
+.vscode/
+*.iml
+
+# IntelliJ
+*.iml
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/gradle.xml
+.idea/assetWizardSettings.xml
+.idea/dictionaries
+.idea/libraries
+.idea/caches
+.idea/modules.xml
+
+# The .vscode folder contains configuration for the editor
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+*.code-workspace
+
+# Flutter files
 .dart_tool/
-.packages
-build/
 .flutter-plugins
 .flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+flutter_export_environment.sh
 
-# Firebase
+# Android build files
+android/.gradle/
+android/app/src/main/assets/
+android/app/build/
+android/local.properties
+android/key.properties
+android/*.keystore
+android/*.jks
 android/app/google-services.json
 
-# Logs
-*.log
+# iOS build files
+ios/Flutter/App.framework
+ios/Flutter/Flutter.framework
+ios/Flutter/Flutter.podspec
+ios/Flutter/Generated.xcconfig
+ios/Flutter/app.flx
+ios/Flutter/app.zip
+ios/Flutter/flutter_assets/
+ios/Flutter/flutter_export_environment.sh
+ios/Pods/
+ios/Runner/GoogleService-Info.plist
 
-# Misc
-analysis.txt
-build_log.txt
-build_log_utf8.txt
-run_log.txt
+# macOS build files
+macos/Flutter/GeneratedPluginRegistrant.swift
+macos/Flutter/ephemeral/
+macos/Pods/
+macos/Runner/GoogleService-Info.plist
 
-# Logs
-logs
-*.log
+# Windows build files
+windows/flutter/ephemeral/
+windows/flutter/generated_plugin_registrant.cc
+
+# Linux build files
+linux/flutter/ephemeral/
+linux/flutter/generated_plugin_registrant.cc
+
+# Firebase
+.firebase/
+firebase-debug.log*
+
+# Node/Web Build logs
+logs/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
-node_modules
-dist
-dist-ssr
-*.local
-
-# Editor directories and files
-.vscode/*
-!.vscode/extensions.json
-.idea
-.DS_Store
-*.suo
-*.ntvs*
-*.njsproj
-*.sln
-*.sw?
-
-.env
-.env.local
-.env.development
-.env.production
-.env.example
-
-# Firebase
-ios/Runner/GoogleService-Info.plist
-
-# Llama
-llama_cpu/
-
 node_modules/
 dist/
-build/
+dist-ssr/
+*.local
+
+# Secrets and Env
+.env
+.env.*
 *.zip
 *.mp4
 *.exe
-.env
-
 *.dll
 server/bin/
 
+# Llama
+llama_cpu/

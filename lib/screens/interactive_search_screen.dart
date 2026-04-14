@@ -1,3 +1,4 @@
+import '../utils/responsive_utils.dart';
 import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
@@ -15,6 +16,7 @@ import '../models/medical_package.dart';
 import '../models/smart_search_result.dart';
 import '../services/smart_search_service.dart';
 import '../widgets/implant_stratification_selector.dart';
+import '../widgets/lottie_loader.dart';
 import 'cart_screen.dart';
 
 class _Debouncer {
@@ -854,7 +856,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     if (!_initialized) {
       return Scaffold(
         appBar: AppBar(title: const Text('Interactive Smart Search')),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const Center(child: LottieLoader(size: 150)),
       );
     }
 
@@ -946,10 +948,11 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           ),
           elevation: 0,
         ),
-        body: Consumer<InteractiveSearchService>(
+        body: ResponsiveContent(
+          child: Consumer<InteractiveSearchService>(
           builder: (context, service, _) {
             if (service.isLoading) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(child: LottieLoader(size: 150));
             }
 
             if (service.finalRecommendation != null) {
@@ -1022,7 +1025,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
             return _buildStepFlow(context, service);
           },
-        ),
+        )),
       ),
     ),
    );

@@ -1,3 +1,4 @@
+import '../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:animate_do/animate_do.dart';
@@ -34,7 +35,8 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
+      body: ResponsiveContent(
+        child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24.0),
           child: Column(
@@ -127,6 +129,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
               const SizedBox(height: 16),
             ],
           ),
+        ),
         ),
       ),
     );

@@ -1,19 +1,12 @@
-import 'dart:io';
 import 'package:http/http.dart' as http;
-import 'package:http/io_client.dart';
 
-/// Custom HTTP client for development with ngrok
-/// Bypasses SSL verification for ngrok domains
+// Conditional import: uses web stub on web, native on everything else
+import 'dev_http_client_native.dart'
+    if (dart.library.html) 'dev_http_client_web.dart';
+
+/// Custom HTTP client for development with ngrok.
+/// On web: returns a standard http.Client (no dart:io dependency).
+/// On native: returns an IOClient with ngrok SSL bypass.
 class DevHttpClient {
-  static http.Client createClient() {
-    // Create HTTP client that accepts ngrok certificates
-    final ioClient = HttpClient()
-      ..badCertificateCallback = (X509Certificate cert, String host, int port) {
-        // Accept certificates for ngrok domains during development
-        // WARNING: Only use for development/testing!
-        return host.contains('ngrok') || host.contains('loca.lt');
-      };
-
-    return IOClient(ioClient);
-  }
+  static http.Client createClient() => createPlatformClient();
 }

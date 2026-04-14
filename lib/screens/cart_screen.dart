@@ -1,3 +1,4 @@
+import '../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:animate_do/animate_do.dart';
@@ -121,7 +122,8 @@ class _CartScreenState extends State<CartScreen> {
         elevation: 0,
         iconTheme: IconThemeData(color: theme.colorScheme.onSurface),
       ),
-      body: Consumer<CartService>(
+      body: ResponsiveContent(
+        child: Consumer<CartService>(
         builder: (context, cartService, _) {
           if (!cartService.isLoaded) {
             return const Center(child: CircularProgressIndicator());
@@ -208,6 +210,7 @@ class _CartScreenState extends State<CartScreen> {
             ],
           );
         },
+      ),
       ),
     );
   }

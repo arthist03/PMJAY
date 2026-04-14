@@ -1,3 +1,4 @@
+import '../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
@@ -108,8 +109,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         elevation: 0,
         iconTheme: theme.appBarTheme.iconTheme,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+      body: ResponsiveContent(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
         child: Form(
           key: _formKey,
           child: Column(
@@ -203,6 +205,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                ),
             ],
           ),
+        ),
         ),
       ),
     );

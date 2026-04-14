@@ -5,7 +5,8 @@ import '../models/medical_package.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:csv/csv.dart';
 import 'package:excel/excel.dart';
-import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:universal_io/io.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:fuzzy_bolt/fuzzy_bolt.dart';
@@ -299,7 +300,9 @@ class DataService extends ChangeNotifier {
         _isLoading = true;
         notifyListeners();
 
-        File file = File(result.files.single.path!);
+        final bytes = kIsWeb
+            ? result.files.single.bytes!
+            : await File(result.files.single.path!).readAsBytes();
         String fileName = result.files.single.name;
         
         // Basic check for duplicate file names
@@ -309,7 +312,6 @@ class DataService extends ChangeNotifier {
            fileName = '$fileName (${DateTime.now().millisecond})';
         }
 
-        var bytes = file.readAsBytesSync();
         var excel = Excel.decodeBytes(bytes);
 
         List<MedicalPackage> newData = [];
@@ -529,23 +531,31 @@ class DataService extends ChangeNotifier {
                if (a.isEmpty) return b.length;
                if (b.isEmpty) return a.length;
 
-               final m = List.generate(a.length + 1, (i) => List<int>.filled(b.length + 1, 0));
-               for (int i = 0; i <= a.length; i++) {
-                 m[i][0] = i;
+               // Optimized 1D array approach to prevent severe memory allocation lag
+               var v0 = List<int>.filled(b.length + 1, 0);
+               var v1 = List<int>.filled(b.length + 1, 0);
+
+               for (int i = 0; i <= b.length; i++) {
+                 v0[i] = i;
                }
-               for (int j = 0; j <= b.length; j++) {
-                 m[0][j] = j;
-               }
-               for (int i = 1; i <= a.length; i++) {
-                 for (int j = 1; j <= b.length; j++) {
-                   final cost = a[i - 1] == b[j - 1] ? 0 : 1;
-                   final del = m[i - 1][j] + 1;
-                   final ins = m[i][j - 1] + 1;
-                   final sub = m[i - 1][j - 1] + cost;
-                   m[i][j] = [del, ins, sub].reduce((x, y) => x < y ? x : y);
+
+               for (int i = 0; i < a.length; i++) {
+                 v1[0] = i + 1;
+                 for (int j = 0; j < b.length; j++) {
+                   final deletionCost = v0[j + 1] + 1;
+                   final insertionCost = v1[j] + 1;
+                   final substitutionCost = a[i] == b[j] ? v0[j] : v0[j] + 1;
+
+                   int min = deletionCost;
+                   if (insertionCost < min) min = insertionCost;
+                   if (substitutionCost < min) min = substitutionCost;
+                   v1[j + 1] = min;
                  }
+                 final temp = v0;
+                 v0 = v1;
+                 v1 = temp;
                }
-               return m[a.length][b.length];
+               return v0[b.length];
             }
 
             // Strong guardrails: same first letter and small length difference.

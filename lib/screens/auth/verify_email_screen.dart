@@ -1,3 +1,4 @@
+import '../../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
@@ -85,7 +86,8 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
 
           // Scrollable Content
           SafeArea(
-            child: SingleChildScrollView(
+            child: ResponsiveContent(
+              child: SingleChildScrollView(
               physics: const ClampingScrollPhysics(),
               child: Column(
                 children: [
@@ -255,6 +257,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                   ),
                   const SizedBox(height: 30),
                 ],
+              ),
               ),
             ),
           ),

@@ -30,9 +30,11 @@ import '../widgets/mp_animated_icon.dart';
 import 'cart_screen.dart';
 import '../models/smart_search_result.dart';
 import 'interactive_search_screen.dart';
-import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../security/security_manager.dart';
 import 'package:flutter/services.dart';
+import '../utils/responsive_utils.dart';
+import '../widgets/lottie_loader.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -173,9 +175,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   Future<void> _checkInternetStatus() async {
     bool connected = false;
     try {
-      final result = await InternetAddress.lookup('example.com').timeout(const Duration(seconds: 3));
-      connected = result.isNotEmpty && result.first.rawAddress.isNotEmpty;
-      if (connected) {
+      if (kIsWeb) {
+        // On web, assume online (browser manages connectivity natively).
+        // Avoids CORS errors from pinging external domains.
+        connected = true;
+      } else {
         final ping = await http.get(
           Uri.parse('https://clients3.google.com/generate_204'),
         ).timeout(const Duration(seconds: 3));
@@ -362,7 +366,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     if (_debounce?.isActive ?? false) _debounce!.cancel();
 
     if (_searchMode == SearchMode.normal) {
-      _debounce = Timer(const Duration(milliseconds: 250), () async {
+      _debounce = Timer(const Duration(milliseconds: 400), () async {
         await ds.setSearch(query);
         if (query.isEmpty) {
           ss.clearSearch();
@@ -679,14 +683,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       return Scaffold(backgroundColor: theme.scaffoldBackgroundColor); // Blank while loading profile
     }
 
-    if (SecurityManager.threatCause != null && !authProvider.isSecurityExempt) {
+    if (!kIsWeb && SecurityManager.threatCause != null && !authProvider.isSecurityExempt) {
       // 🚨 THREAT BLOCK 🚨
-      // Wait 6 seconds and forcefully terminate process
+      // Wait 6 seconds and forcefully terminate process (native only)
       Future.delayed(const Duration(seconds: 6), () {
-         exit(0);
+         SystemNavigator.pop(); // Web-safe alternative to exit(0)
       });
       return Scaffold(
-        body: Container(
+        body: ResponsiveContent(
+          child: Container(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
@@ -856,13 +861,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               ),
             ),
           ),
+          ),
         ),
       );
     }
 
     return Scaffold(
       backgroundColor: theme.scaffoldBackgroundColor,
-      body: Consumer2<DataService, SmartSearchService>(
+      body: ResponsiveContent(
+        child: Consumer2<DataService, SmartSearchService>(
         builder: (context, dataService, smartSearchService, child) {
           return RefreshIndicator(
             onRefresh: () async {
@@ -898,29 +905,34 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                   child: SizedBox(height: 12),
                 ),
                 SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _buildSearchBarRow(context, dataService, smartSearchService, theme),
-                        const SizedBox(height: 24),
-                        _buildDatasetTabs(context, dataService, theme),
-                        if (_searchMode == SearchMode.normal) ...[
-                          const SizedBox(height: 24),
-                          _buildStatsSummary(context, dataService, theme),
-                          const SizedBox(height: 24),
-                          _buildFilterSection(context, dataService, theme),
-                          _buildActiveFilters(context, dataService, theme),
-                        ],
-                      ],
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: ResponsiveLayout.contentMaxWidth(context)),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(ResponsiveLayout.horizontalPadding(context), 0, ResponsiveLayout.horizontalPadding(context), 20),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildSearchBarRow(context, dataService, smartSearchService, theme),
+                            const SizedBox(height: 24),
+                            _buildDatasetTabs(context, dataService, theme),
+                            if (_searchMode == SearchMode.normal) ...[
+                              const SizedBox(height: 24),
+                              _buildStatsSummary(context, dataService, theme),
+                              const SizedBox(height: 24),
+                              _buildFilterSection(context, dataService, theme),
+                              _buildActiveFilters(context, dataService, theme),
+                            ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
                 if (dataService.isLoading)
-                  SliverFillRemaining(
+                  const SliverFillRemaining(
                     child: Center(
-                      child: CircularProgressIndicator(color: theme.colorScheme.primary),
+                      child: LottieLoader(size: 150),
                     ),
                   )
                 else if (dataService.filteredData.isEmpty && _searchMode == SearchMode.normal && dataService.currentSearchQuery.isNotEmpty)
@@ -981,7 +993,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                       ),
                     ),
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                    padding: EdgeInsets.symmetric(horizontal: ResponsiveLayout.horizontalPadding(context)),
                     sliver: Builder(
                       builder: (context) {
                         List<MedicalPackage> displayPackages = dataService.filteredData;
@@ -1040,7 +1052,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             child: Padding(
                               padding: EdgeInsets.all(40.0),
                               child: Center(
-                                child: CircularProgressIndicator(),
+                                child: LottieLoader(size: 120),
                               ),
                             ),
                           );
@@ -1072,6 +1084,64 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                         final showSmartSummaryCard =
                             _searchMode == SearchMode.smart && smartSearchService.result != null;
 
+                        final gridCols = ResponsiveLayout.packageGridColumns(context);
+                        final useGrid = gridCols > 1;
+
+                        // Smart summary card (full width, before the grid)
+                        final smartSummary = showSmartSummaryCard
+                            ? SliverToBoxAdapter(
+                                child: FadeInUp(
+                                  duration: const Duration(milliseconds: 380),
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: 16),
+                                    child: _buildAIResultsCard(context, smartSearchService, theme),
+                                  ),
+                                ),
+                              )
+                            : null;
+
+                        Widget buildCard(int pkgIndex) {
+                          final pkg = displayPackages[pkgIndex];
+                          final card = _buildCleanPackageCard(
+                            context,
+                            pkg,
+                            theme,
+                            isDark,
+                            smartMode: _searchMode == SearchMode.smart,
+                            smartRank: _searchMode == SearchMode.smart ? pkgIndex + 1 : null,
+                          );
+                          if (pkgIndex < 6) {
+                            return FadeInUp(
+                              duration: const Duration(milliseconds: 400),
+                              delay: Duration(milliseconds: pkgIndex * 50),
+                              child: card,
+                            );
+                          }
+                          return card;
+                        }
+
+                        // Multi-column grid for tablet/desktop
+                        if (useGrid) {
+                          return SliverMainAxisGroup(
+                            slivers: [
+                              if (smartSummary != null) smartSummary,
+                              SliverGrid(
+                                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: gridCols,
+                                  crossAxisSpacing: ResponsiveLayout.gridSpacing(context),
+                                  mainAxisSpacing: ResponsiveLayout.gridSpacing(context),
+                                  childAspectRatio: ResponsiveLayout.packageCardAspectRatio(context),
+                                ),
+                                delegate: SliverChildBuilderDelegate(
+                                  (context, index) => buildCard(index),
+                                  childCount: displayPackages.length,
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+
+                        // Single column for mobile (original layout)
                         return SliverList(
                           delegate: SliverChildBuilderDelegate(
                             (context, index) {
@@ -1081,32 +1151,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                                   child: _buildAIResultsCard(context, smartSearchService, theme),
                                 );
                               }
-
                               final pkgIndex = showSmartSummaryCard ? index - 1 : index;
-                              final pkg = displayPackages[pkgIndex];
-                              // Simple fade in for performance
-                              if (pkgIndex < 6) {
-                                return FadeInUp(
-                                  duration: const Duration(milliseconds: 400),
-                                  delay: Duration(milliseconds: pkgIndex * 50),
-                                  child: _buildCleanPackageCard(
-                                    context,
-                                    pkg,
-                                    theme,
-                                    isDark,
-                                    smartMode: _searchMode == SearchMode.smart,
-                                    smartRank: _searchMode == SearchMode.smart ? pkgIndex + 1 : null,
-                                  ),
-                                );
-                              }
-                              return _buildCleanPackageCard(
-                                context,
-                                pkg,
-                                theme,
-                                isDark,
-                                smartMode: _searchMode == SearchMode.smart,
-                                smartRank: _searchMode == SearchMode.smart ? pkgIndex + 1 : null,
-                              );
+                              return buildCard(pkgIndex);
                             },
                             childCount: displayPackages.length + (showSmartSummaryCard ? 1 : 0),
                           ),
@@ -1120,6 +1166,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             ),
           );
         },
+      ),
       ),
       bottomNavigationBar: Consumer<DataService>(
         builder: (context, dataService, _) => _buildPaginationBar(context, dataService, theme),
@@ -1476,6 +1523,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                          if (value == 'cart') {
                            Navigator.push(context, SlideUpRoute(page: const CartScreen()));
                          } else if (value == 'ocr') {
+                           if (kIsWeb) {
+                             ScaffoldMessenger.of(context).showSnackBar(
+                               const SnackBar(
+                                 content: Text('OCR document scanner is available on mobile app only.'),
+                                 behavior: SnackBarBehavior.floating,
+                               ),
+                             );
+                             return;
+                           }
                            // ━━ AI Access Gate for OCR ━━━━━━━━━━━━━━━━━━━━━━━━
                            AiUsageTrackerService.checkAiAccess().then((hasAccess) {
                              if (!mounted) return;
@@ -3130,6 +3186,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     final smartAccent = theme.colorScheme.primary;
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
+      clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
         color: theme.cardTheme.color,
         borderRadius: BorderRadius.circular(20),
@@ -3277,11 +3334,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                           const SizedBox(height: 6),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: detailLines.map((line) {
+                            children: detailLines.take(3).map((line) {
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 4),
                                 child: Text(
                                   '• $line',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.w400,
                                     fontSize: 14,
@@ -3644,7 +3703,8 @@ class _NoInternetSmartSearchScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('No Internet'),
       ),
-      body: Center(
+      body: ResponsiveContent(
+        child: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
           child: Column(
@@ -3674,6 +3734,7 @@ class _NoInternetSmartSearchScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

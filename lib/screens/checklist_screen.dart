@@ -1,3 +1,4 @@
+import '../utils/responsive_utils.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -203,8 +204,9 @@ class ChecklistScreen extends StatelessWidget {
             }
           }
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
+          return ResponsiveContent(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -285,6 +287,7 @@ class ChecklistScreen extends StatelessWidget {
                   ),
               ],
             ),
+          ),
           );
         },
       ),

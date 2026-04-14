@@ -42,6 +42,12 @@ class SecurityManager {
   /// Per-user bypass is handled at the UI level via `isSecurityExempt`
   /// on each user's Firestore document — NOT here.
   static Future<void> initialize() async {
+    // Web: skip all native security — freeRASP, MethodChannel, Play Integrity don't exist
+    if (kIsWeb) {
+      debugPrint('🌐 Web platform — skipping native security initialization.');
+      return;
+    }
+
     // 1. Check if app is from Play Store (Android only)
     if (!kDebugMode) {
       _isPlayStoreInstall = await _isInstalledFromPlayStore();

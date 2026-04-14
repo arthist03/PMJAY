@@ -1,3 +1,4 @@
+import '../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'dart:async';
 import 'package:provider/provider.dart';
@@ -58,7 +59,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
       body: Consumer<AuthService>(
         builder: (context, auth, _) {
-          return ListView(
+          return ResponsiveContent(
+            child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
               // 1. Profile Card
@@ -269,6 +271,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const SizedBox(height: 48),
             ],
+          ),
           );
         },
       ),

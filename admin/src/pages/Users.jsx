@@ -19,19 +19,8 @@ const Users = () => {
     const { updateDocument, setDocument } = useFirestore('users');
     const { exportToExcel } = useExport();
 
-    // ── Migration: seed aiEnabled=true for existing active users ──
-    useEffect(() => {
-        if (!users || users.length === 0) return;
-        if (!currentUser || currentUser.role !== 'super_admin') return;
-        const toMigrate = users.filter(
-            u => u.isActive !== false && u.role !== 'super_admin' && u.aiEnabled === undefined
-        );
-        if (toMigrate.length === 0) return;
-        toMigrate.forEach(u => {
-            updateDocument(u.id, { aiEnabled: true }).catch(() => { });
-        });
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [users?.length]);
+    // AI access is now opt-in: new users start with aiEnabled=false.
+    // Super admin must explicitly grant AI access from this panel.
 
 
     const [searchTerm, setSearchTerm] = useState('');
@@ -150,7 +139,7 @@ const Users = () => {
     // ── Toggle AI access (super_admin only) ──
     const handleToggleAiAccess = async (user) => {
         if (!currentUser || currentUser.role !== 'super_admin') return;
-        const newVal = !user.aiEnabled;
+        const newVal = !(user.aiEnabled === true);
         try {
             await updateDocument(user.id, { aiEnabled: newVal });
             toast.success(
@@ -317,9 +306,9 @@ const Users = () => {
                     <div
                         className="ai-toggle-wrapper"
                         onClick={() => handleToggleAiAccess(row)}
-                        title={row.aiEnabled !== false ? 'AI enabled — click to revoke' : 'AI disabled — click to grant'}
+                        title={row.aiEnabled === true ? 'AI enabled — click to revoke' : 'AI disabled — click to grant'}
                     >
-                        <button className={`modern-toggle ${row.aiEnabled !== false ? 'on' : 'off'}`}>
+                        <button className={`modern-toggle ${row.aiEnabled === true ? 'on' : 'off'}`}>
                             <span className="modern-toggle-thumb"></span>
                         </button>
                     </div>
@@ -467,7 +456,7 @@ const Users = () => {
                                 <div className="detail-item">
                                     <label>AI Access</label>
                                     <div className="ai-toggle-wrapper" style={{ cursor: 'default' }}>
-                                        <button className={`modern-toggle ${viewUser.aiEnabled !== false ? 'on' : 'off'}`} style={{ cursor: 'default' }}>
+                                        <button className={`modern-toggle ${viewUser.aiEnabled === true ? 'on' : 'off'}`} style={{ cursor: 'default' }}>
                                             <span className="modern-toggle-thumb"></span>
                                         </button>
                                     </div>

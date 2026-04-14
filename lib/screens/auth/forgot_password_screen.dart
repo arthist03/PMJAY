@@ -1,3 +1,4 @@
+import '../../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
@@ -54,8 +55,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         foregroundColor: Colors.white,
         elevation: 0,
       ),
-      body: SingleChildScrollView(
-        child: Column(
+      body: ResponsiveContent(
+        child: SingleChildScrollView(
+          child: Column(
           children: [
             Container(
               height: size.height * 0.15,
@@ -192,6 +194,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               ),
             ),
           ],
+        ),
         ),
       ),
     );

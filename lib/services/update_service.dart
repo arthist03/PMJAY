@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +9,8 @@ class UpdateService {
   
   /// Checks for update and returns details if available, else null.
   static Future<Map<String, dynamic>?> checkForUpdate() async {
+    // Web doesn't need APK/IPA updates
+    if (kIsWeb) return null;
     try {
       // 1. Get current app version
       final packageInfo = await PackageInfo.fromPlatform();
@@ -36,7 +38,7 @@ class UpdateService {
       }
 
       // 4. Detect platform and get the correct version/URL
-      final bool isIOS = Platform.isIOS;
+      final bool isIOS = defaultTargetPlatform == TargetPlatform.iOS;
       
       String latestVersion;
       String updateUrl;

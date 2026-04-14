@@ -1,3 +1,4 @@
+import '../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/update_service.dart';
@@ -32,7 +33,8 @@ class UpdateScreen extends StatelessWidget {
       },
       child: Scaffold(
         backgroundColor: theme.scaffoldBackgroundColor,
-        body: SafeArea(
+        body: ResponsiveContent(
+          child: SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(24.0),
             child: SingleChildScrollView(
@@ -226,7 +228,8 @@ class UpdateScreen extends StatelessWidget {
               ],
             ),
           ),
-          ),
+        ),
+        ),
         ),
       ),
     );

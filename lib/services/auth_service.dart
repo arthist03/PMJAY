@@ -9,6 +9,7 @@ class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   late final GoogleSignIn _googleSignIn = GoogleSignIn(
+    clientId: kIsWeb ? (dotenv.env['GOOGLE_SERVER_CLIENT_ID'] ?? 'default_client_id_placeholder') : null,
     serverClientId: dotenv.env['GOOGLE_SERVER_CLIENT_ID'] ?? 'default_client_id_placeholder',
   );
 
@@ -135,6 +136,7 @@ class AuthService extends ChangeNotifier {
           'createdAt': FieldValue.serverTimestamp(),
           'onboarded': false,
           'role': 'user',
+          'aiEnabled': false, // New users start with AI disabled; super_admin grants access
           'loginCount': 0,
           'lastLogin': FieldValue.serverTimestamp(),
         });
@@ -224,6 +226,7 @@ class AuthService extends ChangeNotifier {
             'createdAt': FieldValue.serverTimestamp(),
             'onboarded': false,
             'role': 'user',
+            'aiEnabled': false, // New users start with AI disabled; super_admin grants access
             'loginCount': 0, // Will inc below
             'lastLogin': FieldValue.serverTimestamp(),
           });
@@ -395,18 +398,20 @@ class AuthService extends ChangeNotifier {
       _loginCount = data['loginCount'] ?? 0;
       _isSecurityExempt = data['isSecurityExempt'] ?? false;
       }
-      
       // Handle Notification Scheduling & FCM Token capture
-      if (_userName != null) {
-          try {
-              final token = await NotificationService().getFcmToken();
-              if (token != null) {
-                  await _firestore.collection('users').doc(_auth.currentUser!.uid).update({'fcmToken': token});
-              }
-              await NotificationService().scheduleDailyMotivation(_userName!);
-          } catch(e) {
-              debugPrint('Notification setup error: $e');
-          }
+      if (!kIsWeb && _userName != null) {
+          // Fire and forget to not block login/profile loading
+          Future(() async {
+            try {
+                final token = await NotificationService().getFcmToken();
+                if (token != null) {
+                    await _firestore.collection('users').doc(_auth.currentUser!.uid).update({'fcmToken': token});
+                }
+                await NotificationService().scheduleDailyMotivation(_userName!);
+            } catch(e) {
+                debugPrint('Notification setup error: $e');
+            }
+          });
       }
 
       notifyListeners();

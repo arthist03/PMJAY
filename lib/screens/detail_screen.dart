@@ -1,3 +1,4 @@
+import '../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:share_plus/share_plus.dart';
@@ -139,9 +140,10 @@ ${package.claimDocument}
           IconButton(icon: const Icon(Icons.share), tooltip: 'Share details', onPressed: () => _sharePackage(context)),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
-        child: Consumer<SmartSearchService>(
+      body: ResponsiveContent(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+          child: Consumer<SmartSearchService>(
           builder: (context, smartSearchService, _) {
             final resolved = smartSearchService.resolveImplantsAndStratifications(
               package.packageCode,
@@ -238,7 +240,7 @@ ${package.claimDocument}
             );
           },
         ),
-      ),
+      )),
       floatingActionButton: Consumer2<CartService, SmartSearchService>(
         builder: (context, cartService, smartSearchService, _) {
           final activeCart = cartService.activeCart;

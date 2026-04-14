@@ -1,3 +1,4 @@
+import '../../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -5,7 +6,8 @@ import '../../services/auth_service.dart';
 import 'package:intl/intl.dart';
 import 'package:excel/excel.dart' hide Border;
 import 'package:share_plus/share_plus.dart';
-import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:universal_io/io.dart';
 import 'package:path_provider/path_provider.dart';
 
 class AdminDashboard extends StatefulWidget {
@@ -121,7 +123,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
 
     if (!auth.isAdmin) {
       return Scaffold(
-        body: Center(child: Text("Access Denied", style: TextStyle(color: theme.colorScheme.error))),
+        body: ResponsiveContent(child: Center(child: Text("Access Denied", style: TextStyle(color: theme.colorScheme.error)))),
       );
     }
 
@@ -144,9 +146,10 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
           ],
         ),
       ),
-      body: Column(
-        children: [
-          _buildStatsSection(theme),
+      body: ResponsiveContent(
+        child: Column(
+          children: [
+            _buildStatsSection(theme),
           Expanded(
             child: TabBarView(
               controller: _tabController,
@@ -157,6 +160,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
             ),
           ),
         ],
+      ),
       ),
     );
   }
@@ -656,10 +660,21 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
 
     final fileBytes = excel.save();
     if (fileBytes != null) {
-      final directory = await getApplicationDocumentsDirectory();
-      final file = File('${directory.path}/users_export.xlsx');
-      await file.writeAsBytes(fileBytes);
-      await Share.shareXFiles([XFile(file.path)], text: 'Users Export');
+      if (kIsWeb) {
+        // On web, trigger download via anchor element
+        // ignore: avoid_web_libraries_in_flutter
+        // For now, show a snackbar; full web download would need dart:html
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Export is available on mobile app only.')),
+          );
+        }
+      } else {
+        final directory = await getApplicationDocumentsDirectory();
+        final file = File('${directory.path}/users_export.xlsx');
+        await file.writeAsBytes(fileBytes);
+        await Share.shareXFiles([XFile(file.path)], text: 'Users Export');
+      }
     }
   }
 
@@ -690,10 +705,18 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
 
     final fileBytes = excel.save();
     if (fileBytes != null) {
-      final directory = await getApplicationDocumentsDirectory();
-      final file = File('${directory.path}/feedback_export.xlsx');
-      await file.writeAsBytes(fileBytes);
-      await Share.shareXFiles([XFile(file.path)], text: 'Feedback Export');
+      if (kIsWeb) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Export is available on mobile app only.')),
+          );
+        }
+      } else {
+        final directory = await getApplicationDocumentsDirectory();
+        final file = File('${directory.path}/feedback_export.xlsx');
+        await file.writeAsBytes(fileBytes);
+        await Share.shareXFiles([XFile(file.path)], text: 'Feedback Export');
+      }
     }
   }
 }

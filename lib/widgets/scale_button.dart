@@ -37,24 +37,44 @@ class _ScaleButtonState extends State<ScaleButton> with SingleTickerProviderStat
     super.dispose();
   }
 
+  bool _isHovered = false;
+
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) {
-        if (widget.onTap != null) _controller.forward();
-      },
-      onTapUp: (_) {
+    return MouseRegion(
+      onEnter: (_) {
         if (widget.onTap != null) {
-          _controller.reverse();
-          widget.onTap!();
+          setState(() => _isHovered = true);
         }
       },
-      onTapCancel: () {
-        if (widget.onTap != null) _controller.reverse();
+      onExit: (_) {
+        if (widget.onTap != null) {
+          setState(() => _isHovered = false);
+        }
       },
-      child: ScaleTransition(
-        scale: _scaleAnimation,
-        child: widget.child,
+      cursor: widget.onTap != null ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      child: GestureDetector(
+        onTapDown: (_) {
+          if (widget.onTap != null) _controller.forward();
+        },
+        onTapUp: (_) {
+          if (widget.onTap != null) {
+            _controller.reverse();
+            widget.onTap!();
+          }
+        },
+        onTapCancel: () {
+          if (widget.onTap != null) _controller.reverse();
+        },
+        child: AnimatedScale(
+          scale: _isHovered ? 1.02 : 1.0,
+          duration: const Duration(milliseconds: 150),
+          curve: Curves.easeOut,
+          child: ScaleTransition(
+            scale: _scaleAnimation,
+            child: widget.child,
+          ),
+        ),
       ),
     );
   }

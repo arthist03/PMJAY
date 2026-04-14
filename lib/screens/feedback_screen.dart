@@ -1,3 +1,4 @@
+import '../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:provider/provider.dart';
@@ -94,7 +95,8 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           elevation: 0,
           automaticallyImplyLeading: false, // Hides back button
         ),
-        body: SafeArea(
+        body: ResponsiveContent(
+          child: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
             child: Column(
@@ -238,6 +240,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
             ],
           ),
         ),
+      ),
       ),
       ),
     );

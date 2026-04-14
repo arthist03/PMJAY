@@ -78,12 +78,13 @@ class AiUsageTrackerService {
     } catch (e) {
       debugPrint('Failed to read AI limit status: $e');
       return const AiLimitStatus(
-        allowed: true,
+        allowed: false,
+        aiEnabled: false,
         usedToday: 0,
         baseLimit: _defaultDailyLimit,
         bonusLimit: 0,
         limit: _defaultDailyLimit,
-        remaining: _defaultDailyLimit,
+        remaining: 0,
         resetCount: 0,
         role: 'user',
       );
@@ -128,10 +129,10 @@ class AiUsageTrackerService {
 
     final role = (data['role'] ?? 'user').toString();
 
-    // AI access gate — must be explicitly true (or field absent for legacy active users)
-    // If the field is explicitly false, block all AI regardless of quota.
+    // AI access gate — must be explicitly true.
+    // New users start with aiEnabled=false; super_admin grants access from admin panel.
     final rawAiEnabled = data['aiEnabled'];
-    final aiEnabled = rawAiEnabled == null ? true : (rawAiEnabled == true);
+    final aiEnabled = rawAiEnabled == true;
     
     // 1. Base Limit from document or fallback to default
     int baseLimit = _asInt(data['aiLimit']) ?? _asInt(data['baseLimit']) ?? _defaultDailyLimit;
@@ -184,8 +185,8 @@ class AiUsageTrackerService {
   }
 
   /// Quick one-shot access check — use this before launching AI screens.
-  /// Returns true only when the user's Firestore document has `aiEnabled == true`
-  /// (or the field is absent, which we treat as enabled for legacy users).
+  /// Returns true only when the user's Firestore document has `aiEnabled == true`.
+  /// New users default to false; super_admin must grant access from admin panel.
   static Future<bool> checkAiAccess() async {
     final currentUser = _auth.currentUser;
     if (currentUser == null) return false;
@@ -194,11 +195,11 @@ class AiUsageTrackerService {
       final data = doc.data();
       if (data == null) return false;
       final raw = data['aiEnabled'];
-      // absent (null) → grandfathered in as true; explicit false → blocked
-      return raw == null ? true : (raw == true);
+      // Must be explicitly true — absent or false means blocked
+      return raw == true;
     } catch (e) {
       debugPrint('checkAiAccess error: $e');
-      return true; // fail open so network blips don't fully block users
+      return false; // fail closed — network errors block AI access
     }
   }
 
