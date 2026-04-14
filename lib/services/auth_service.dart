@@ -8,9 +8,12 @@ import 'notification_service.dart';
 class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
+  // On Web, the public Google Client ID must be explicitly provided since we disabled .env on Web
+  static const String _webGoogleClientId = '75260101878-96smc4vhrh1p8hhvbe5h1lk00r9bs1ji.apps.googleusercontent.com';
+
   late final GoogleSignIn _googleSignIn = GoogleSignIn(
-    clientId: kIsWeb ? (dotenv.env['GOOGLE_SERVER_CLIENT_ID'] ?? 'default_client_id_placeholder') : null,
-    serverClientId: dotenv.env['GOOGLE_SERVER_CLIENT_ID'] ?? 'default_client_id_placeholder',
+    clientId: kIsWeb ? _webGoogleClientId : null,
+    serverClientId: kIsWeb ? _webGoogleClientId : (dotenv.env['GOOGLE_SERVER_CLIENT_ID'] ?? 'default_client_id_placeholder'),
   );
 
   User? get currentUser => _auth.currentUser;
