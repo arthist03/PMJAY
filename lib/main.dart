@@ -66,9 +66,9 @@ void main() async {
   
   // Load .env keys safely (may not exist on web builds)
   try {
-    await dotenv.load(fileName: "config.env");
+    await dotenv.load(fileName: "env.txt");
   } catch (e) {
-    debugPrint('⚠️ .env file not found — using defaults: $e');
+    debugPrint('⚠️ env.txt file not found — using defaults: $e');
   }
 
   await Firebase.initializeApp(

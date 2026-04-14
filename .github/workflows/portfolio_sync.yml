@@ -23,8 +23,8 @@ jobs:
       - name: Install Dependencies
         run: flutter pub get
 
-      - name: Create config.env file
-        run: touch config.env
+      - name: Create env.txt file
+        run: echo "DUMMY_VAR=true" > env.txt
 
       - name: Build Web App
         run: flutter build web --release --base-href /app/
