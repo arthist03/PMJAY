@@ -3,35 +3,43 @@ name: Sync Portfolio
 on:
   push:
     branches:
-      - Arth  # Ensure this matches the branch you actively develop on
+      - Arth
 
 jobs:
   build-and-sync:
     runs-on: ubuntu-latest
     steps:
-      - name: 📥 Checkout Code
+      - name: Checkout App Code
         uses: actions/checkout@v4
 
-      - name: ⚙️ Setup Flutter 
+      - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.24.4'
           channel: 'stable'
 
-      - name: 📦 Install Dependencies
+      - name: Install Dependencies
         run: flutter pub get
 
-      - name: 🔨 Build Web App for Portfolio Subdirectory
+      - name: Build Web App
         run: flutter build web --release --base-href /app/
 
-      - name: 🚀 Push to Portfolio Repository
-        uses: cpina/github-action-push-to-another-repository@main
-        env:
-          API_TOKEN_GITHUB: ${{ secrets.PORTFOLIO_TOKEN }}
-        with:
-          source-directory: 'build/web'
-          destination-github-username: 'arthist03'
-          destination-repository-name: 'MediPackages_Portfolio'
-          user-email: 'action@github.actions'
-          target-branch: 'main'  # Or whatever the main branch of your portfolio is
-          target-directory: 'app' # Puts all the files inside the /app/ folder
+      - name: Clone Portfolio Repo
+        run: |
+          git clone https://x-access-token:${{ secrets.PORTFOLIO_TOKEN }}@github.com/arthist03/MediPackages_Portfolio.git portfolio
+
+      - name: Sync App Files to Portfolio
+        run: |
+          rm -rf portfolio/app
+          mkdir -p portfolio/app
+          cp -r build/web/* portfolio/app/
+
+      - name: Commit and Push to Portfolio
+        run: |
+          cd portfolio
+          git config user.name "GitHub Actions Bot"
+          git config user.email "actions@github.com"
+          git add -A
+          git diff --cached --quiet && echo "No changes to commit" && exit 0
+          git commit -m "Auto-sync Flutter Web App from PMJAY"
+          git push origin main
