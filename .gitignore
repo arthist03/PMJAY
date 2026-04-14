@@ -93,6 +93,7 @@ dist-ssr/
 
 # Secrets and Env
 .env
+config.env
 .env.*
 *.zip
 *.mp4

@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html>
+
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -37,9 +38,17 @@
   <style id="splash-screen-style">
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-    html { height: 100%; }
+    html {
+      height: 100%;
+    }
 
     body {
       margin: 0;
@@ -63,16 +72,30 @@
       animation: gradientShift 8s ease infinite;
       transition: opacity 0.6s ease;
     }
+
     #splash-container.fade-out {
       opacity: 0;
       pointer-events: none;
     }
 
     @keyframes gradientShift {
-      0%, 100% { background-position: 0% 50%; }
-      25% { background-position: 100% 0%; }
-      50% { background-position: 100% 100%; }
-      75% { background-position: 0% 100%; }
+
+      0%,
+      100% {
+        background-position: 0% 50%;
+      }
+
+      25% {
+        background-position: 100% 0%;
+      }
+
+      50% {
+        background-position: 100% 100%;
+      }
+
+      75% {
+        background-position: 0% 100%;
+      }
     }
 
     /* ── Mesh overlay ─────────────────────────────── */
@@ -94,11 +117,25 @@
       pointer-events: none;
       animation: particleFloat linear infinite;
     }
+
     @keyframes particleFloat {
-      0%   { transform: translateY(100vh) scale(0); opacity: 0; }
-      10%  { opacity: 1; }
-      90%  { opacity: 1; }
-      100% { transform: translateY(-10vh) scale(1); opacity: 0; }
+      0% {
+        transform: translateY(100vh) scale(0);
+        opacity: 0;
+      }
+
+      10% {
+        opacity: 1;
+      }
+
+      90% {
+        opacity: 1;
+      }
+
+      100% {
+        transform: translateY(-10vh) scale(1);
+        opacity: 0;
+      }
     }
 
     /* ── Orbiting dots ───────────────────────────── */
@@ -107,8 +144,15 @@
       border-radius: 50%;
       animation: orbitSpin 12s linear infinite;
     }
-    .orbit-ring:nth-child(2) { animation-duration: 18s; animation-direction: reverse; }
-    .orbit-ring:nth-child(3) { animation-duration: 25s; }
+
+    .orbit-ring:nth-child(2) {
+      animation-duration: 18s;
+      animation-direction: reverse;
+    }
+
+    .orbit-ring:nth-child(3) {
+      animation-duration: 25s;
+    }
 
     .orbit-dot {
       position: absolute;
@@ -119,7 +163,11 @@
       box-shadow: 0 0 6px rgba(255, 255, 255, 0.3);
     }
 
-    @keyframes orbitSpin { to { transform: rotate(360deg); } }
+    @keyframes orbitSpin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
 
     /* ── Expanding rings behind icon ─────────────── */
     .ring-pulse {
@@ -128,12 +176,27 @@
       border: 1.5px solid rgba(255, 255, 255, 0.12);
       animation: ringExpand 3s ease-out infinite;
     }
-    .ring-pulse:nth-child(2) { animation-delay: 1s; }
-    .ring-pulse:nth-child(3) { animation-delay: 2s; }
+
+    .ring-pulse:nth-child(2) {
+      animation-delay: 1s;
+    }
+
+    .ring-pulse:nth-child(3) {
+      animation-delay: 2s;
+    }
 
     @keyframes ringExpand {
-      0%   { width: 100px; height: 100px; opacity: 0.5; }
-      100% { width: 300px; height: 300px; opacity: 0; }
+      0% {
+        width: 100px;
+        height: 100px;
+        opacity: 0.5;
+      }
+
+      100% {
+        width: 300px;
+        height: 300px;
+        opacity: 0;
+      }
     }
 
     /* ── Central content zone ────────────────────── */
@@ -148,8 +211,12 @@
       opacity: 0;
       transform: translateY(30px);
     }
+
     @keyframes contentEntry {
-      to { opacity: 1; transform: translateY(0); }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     /* ── Icon container ──────────────────────────── */
@@ -172,9 +239,17 @@
       filter: blur(30px);
       animation: glowPulse 2.4s ease-in-out infinite alternate;
     }
+
     @keyframes glowPulse {
-      0%   { transform: scale(1); opacity: 0.6; }
-      100% { transform: scale(1.4); opacity: 1; }
+      0% {
+        transform: scale(1);
+        opacity: 0.6;
+      }
+
+      100% {
+        transform: scale(1.4);
+        opacity: 1;
+      }
     }
 
     .icon-wrapper {
@@ -189,16 +264,28 @@
         0 0 0 1.5px rgba(255, 255, 255, 0.15),
         0 0 60px rgba(0, 128, 255, 0.2);
       animation: iconBounce 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) 0.3s forwards,
-                 iconFloat 4s ease-in-out 1.2s infinite;
+        iconFloat 4s ease-in-out 1.2s infinite;
       opacity: 0;
       transform: scale(0.3) rotate(-8deg);
     }
+
     @keyframes iconBounce {
-      to { opacity: 1; transform: scale(1) rotate(0deg); }
+      to {
+        opacity: 1;
+        transform: scale(1) rotate(0deg);
+      }
     }
+
     @keyframes iconFloat {
-      0%, 100% { transform: translateY(0) scale(1); }
-      50%      { transform: translateY(-6px) scale(1.02); }
+
+      0%,
+      100% {
+        transform: translateY(0) scale(1);
+      }
+
+      50% {
+        transform: translateY(-6px) scale(1.02);
+      }
     }
 
     .icon-wrapper img {
@@ -212,17 +299,21 @@
       content: '';
       position: absolute;
       inset: 0;
-      background: linear-gradient(
-        105deg,
-        transparent 40%,
-        rgba(255, 255, 255, 0.25) 50%,
-        transparent 60%
-      );
+      background: linear-gradient(105deg,
+          transparent 40%,
+          rgba(255, 255, 255, 0.25) 50%,
+          transparent 60%);
       animation: shimmerSweep 3s ease-in-out 1.5s infinite;
     }
+
     @keyframes shimmerSweep {
-      0%   { transform: translateX(-100%); }
-      100% { transform: translateX(200%); }
+      0% {
+        transform: translateX(-100%);
+      }
+
+      100% {
+        transform: translateX(200%);
+      }
     }
 
     /* ── Text ─────────────────────────────────────── */
@@ -238,19 +329,28 @@
       opacity: 0;
       transform: translateY(16px);
     }
+
     @keyframes textReveal {
-      to { opacity: 1; transform: translateY(0); }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
     .divider-line {
       width: 0;
       height: 2.5px;
       border-radius: 2px;
-      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.7), transparent);
+      background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.7), transparent);
       margin: 12px 0;
       animation: lineGrow 0.6s ease 1s forwards;
     }
-    @keyframes lineGrow { to { width: 120px; } }
+
+    @keyframes lineGrow {
+      to {
+        width: 120px;
+      }
+    }
 
     .app-subtitle {
       font-size: 13px;
@@ -298,6 +398,7 @@
       background: rgba(255, 255, 255, 0.08);
       overflow: hidden;
     }
+
     .loading-bar-fill {
       width: 0%;
       height: 100%;
@@ -306,8 +407,18 @@
       background-size: 200% 100%;
       animation: barFill 2.5s ease-in-out 2s forwards, barShimmer 1.5s linear infinite;
     }
-    @keyframes barFill { to { width: 100%; } }
-    @keyframes barShimmer { to { background-position: -200% 0; } }
+
+    @keyframes barFill {
+      to {
+        width: 100%;
+      }
+    }
+
+    @keyframes barShimmer {
+      to {
+        background-position: -200% 0;
+      }
+    }
 
     .loading-text {
       font-size: 10px;
@@ -325,12 +436,14 @@
       animation: textReveal 0.5s ease 2s forwards;
       opacity: 0;
     }
+
     .branding-label {
       font-size: 9px;
       color: rgba(255, 255, 255, 0.3);
       letter-spacing: 1.5px;
       text-transform: uppercase;
     }
+
     .branding-name {
       font-size: 12px;
       font-weight: 700;
@@ -345,22 +458,23 @@
       var splash = document.getElementById("splash-container");
       if (splash) {
         splash.classList.add("fade-out");
-        setTimeout(function() { splash.remove(); }, 700);
+        setTimeout(function () { splash.remove(); }, 700);
       }
       document.body.style.background = "transparent";
     }
   </script>
 </head>
+
 <body>
   <script src='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs' type='module'></script>
   <script type='module'>
-  var { pdfjsLib } = globalThis;
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.mjs';
+    var { pdfjsLib } = globalThis;
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.mjs';
 
-  var pdfRenderOptions = {
-    cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/cmaps/',
-    cMapPacked: true,
-  }
+    var pdfRenderOptions = {
+      cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/cmaps/',
+      cMapPacked: true,
+    }
   </script>
 
   <!-- ── SPLASH SCREEN ───────────────────────────────── -->
@@ -412,30 +526,32 @@
     <!-- Bottom branding -->
     <div class="branding" id="splash-branding">
       <div class="branding-label">Developed by</div>
-      <div class="branding-name">ClaimSure AIIMS Jodhpur</div>
+      <div class="branding-name">Team AIIMS Jodhpur</div>
     </div>
   </div>
 
   <!-- Generate particles dynamically -->
   <script>
-    (function() {
-      var container = document.getElementById('particles');
-      if (!container) return;
-      for (var i = 0; i < 18; i++) {
-        var p = document.createElement('div');
-        p.className = 'particle';
-        var size = 2 + Math.random() * 6;
-        p.style.width = size + 'px';
-        p.style.height = size + 'px';
-        p.style.left = Math.random() * 100 + '%';
-        p.style.animationDuration = (6 + Math.random() * 10) + 's';
-        p.style.animationDelay = (Math.random() * 8) + 's';
-        container.appendChild(p);
-      }
-    })();
+      (function () {
+        var container = document.getElementById('particles');
+        if (!container) return;
+        for (var i = 0; i < 18; i++) {
+          var p = document.createElement('div');
+          p.className = 'particle';
+          var size = 2 + Math.random() * 6;
+          p.style.width = size + 'px';
+          p.style.height = size + 'px';
+          p.style.left = Math.random() * 100 + '%';
+          p.style.animationDuration = (6 + Math.random() * 10) + 's';
+          p.style.animationDelay = (Math.random() * 8) + 's';
+          container.appendChild(p);
+        }
+      })();
   </script>
 
   <script src="flutter_bootstrap.js" async=""></script>
 
 
-</body></html>
+</body>
+
+</html>

@@ -66,7 +66,7 @@ void main() async {
   
   // Load .env keys safely (may not exist on web builds)
   try {
-    await dotenv.load(fileName: ".env");
+    await dotenv.load(fileName: "config.env");
   } catch (e) {
     debugPrint('⚠️ .env file not found — using defaults: $e');
   }

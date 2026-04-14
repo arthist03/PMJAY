@@ -23,8 +23,8 @@ jobs:
       - name: Install Dependencies
         run: flutter pub get
 
-      - name: Create .env file
-        run: touch .env
+      - name: Create config.env file
+        run: touch config.env
 
       - name: Build Web App
         run: flutter build web --release --base-href /app/
