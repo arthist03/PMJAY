@@ -13,7 +13,7 @@ class AuthService extends ChangeNotifier {
 
   late final GoogleSignIn _googleSignIn = GoogleSignIn(
     clientId: kIsWeb ? _webGoogleClientId : null,
-    serverClientId: kIsWeb ? _webGoogleClientId : (dotenv.env['GOOGLE_SERVER_CLIENT_ID'] ?? 'default_client_id_placeholder'),
+    serverClientId: kIsWeb ? null : (dotenv.env['GOOGLE_SERVER_CLIENT_ID'] ?? 'default_client_id_placeholder'),
   );
 
   User? get currentUser => _auth.currentUser;
@@ -239,8 +239,18 @@ class AuthService extends ChangeNotifier {
         await loadUserProfile();
         return true;
       }
+    } on Exception catch (e) {
+      if (e.toString().contains('popup_closed_by_user')) {
+        _setError('Sign-in cancelled. Please complete the Google popup.');
+      } else if (e.toString().contains('popup_blocked_by_browser')) {
+        _setError('Popup blocked! Please allow popups for this site.');
+      } else if (e.toString().contains('idpiframe_initialization_failed') || e.toString().contains('a03')) {
+        _setError('Browser security blocked login. Try disabling incognito or clearing cache.');
+      } else {
+        _setError('Google Sign-In failed: Please try again.');
+      }
     } catch (e) {
-      _setError(e.toString());
+      _setError('Google Sign-In failed: Please try again.');
     } finally {
       _setLoading(false);
     }
