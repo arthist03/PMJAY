@@ -25,6 +25,7 @@ import '../services/update_service.dart';
 import '../services/smart_search_service.dart';
 import '../services/ai_usage_tracker_service.dart';
 import '../services/funnel_analytics_service.dart';
+import '../services/streak_service.dart';
 import '../screens/coming_soon_screen.dart';
 import '../widgets/mp_animated_icon.dart';
 import 'cart_screen.dart';
@@ -141,6 +142,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       if (auth.currentUser != null && mounted) {
         auth.setOnlineStatus(true);
         auth.notifyAppLaunch();
+        StreakService.trackActiveDay();
         
         // Wait for profile to load for security exemption check
         if (!auth.isSecurityExempt && SecurityManager.threatCause != null) {
@@ -201,6 +203,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     if (state == AppLifecycleState.resumed) {
       _checkInternetStatus();
       authProvider.setOnlineStatus(true);
+      StreakService.trackActiveDay();
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
       authProvider.setOnlineStatus(false);
     }
@@ -2677,60 +2680,85 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                   ss.clearSearch();
                 }
               },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? (mode == SearchMode.normal ? theme.colorScheme.primary : null)
-                      : Colors.transparent,
-                  gradient: isSelected && mode == SearchMode.smart ? selectedGradient : null,
-                  borderRadius: BorderRadius.circular(8),
-                  border: isSelected
-                      ? Border.all(
-                          color: mode == SearchMode.smart
-                              ? const Color(0xFF2456D5)
-                              : theme.colorScheme.primary,
-                        )
-                      : null,
-                  boxShadow: isSelected
-                      ? [
-                          BoxShadow(
-                            color: (mode == SearchMode.smart
-                                    ? const Color(0xFF2C65E8)
-                                    : theme.colorScheme.primary)
-                                .withOpacity(isDark ? 0.28 : 0.20),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
+              child: mode == SearchMode.smart
+                  ? _SnakeBorderContainer(
+                      isSelected: isSelected,
+                      isDark: isDark,
+                      selectedGradient: selectedGradient,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _getModeIcon(mode),
+                            size: 16,
+                            color: isSelected
+                                ? Colors.white
+                                : unselectedTextColor,
                           ),
-                        ]
-                      : null,
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      _getModeIcon(mode),
-                      size: 16,
-                      color: isSelected
-                          ? Colors.white
-                          : unselectedTextColor,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      _getModeLabel(mode),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                          const SizedBox(width: 4),
+                          Text(
+                            _getModeLabel(mode),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                              color: isSelected
+                                  ? Colors.white
+                                  : unselectedTextColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      decoration: BoxDecoration(
                         color: isSelected
-                            ? Colors.white
-                            : unselectedTextColor,
+                            ? theme.colorScheme.primary
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(8),
+                        border: isSelected
+                            ? Border.all(
+                                color: theme.colorScheme.primary,
+                              )
+                            : null,
+                        boxShadow: isSelected
+                            ? [
+                                BoxShadow(
+                                  color: theme.colorScheme.primary
+                                      .withOpacity(isDark ? 0.28 : 0.20),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ]
+                            : null,
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            _getModeIcon(mode),
+                            size: 16,
+                            color: isSelected
+                                ? Colors.white
+                                : unselectedTextColor,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _getModeLabel(mode),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                              color: isSelected
+                                  ? Colors.white
+                                  : unselectedTextColor,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ),
             ),
           );
         }).toList(),
@@ -3737,6 +3765,128 @@ class _NoInternetSmartSearchScreen extends StatelessWidget {
         ),
         ),
       ),
+    );
+  }
+}
+
+class _SnakeBorderContainer extends StatefulWidget {
+  final Widget child;
+  final bool isSelected;
+  final bool isDark;
+  final LinearGradient? selectedGradient;
+  
+  const _SnakeBorderContainer({
+    Key? key,
+    required this.child,
+    required this.isSelected,
+    required this.isDark,
+    this.selectedGradient,
+  }) : super(key: key);
+
+  @override
+  State<_SnakeBorderContainer> createState() => _SnakeBorderContainerState();
+}
+
+class _SnakeBorderContainerState extends State<_SnakeBorderContainer> with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    // A slightly slower, continuous animation for an elegant standby look
+    _controller = AnimationController(vsync: this, duration: const Duration(seconds: 3));
+    _controller.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SnakeBorderContainer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Animation runs continuously now, no toggle needed
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        if (!widget.isSelected) {
+          // Smooth triangle wave 0→1→0 for a breathing effect
+          double t = _controller.value <= 0.5
+              ? (_controller.value / 0.5)
+              : ((1.0 - _controller.value) / 0.5);
+          double easedT = Curves.easeInOut.transform(t);
+
+          // Pulsing glow opacity: 0.0 → 0.45 → 0.0
+          double glowOpacity = easedT * 0.45;
+          // Subtle scale pulse: 1.0 → 1.03 → 1.0
+          double scale = 1.0 + (easedT * 0.03);
+
+          return Transform.scale(
+            scale: scale,
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF3B82F6).withOpacity(glowOpacity),
+                    blurRadius: 12 + (easedT * 6),
+                    spreadRadius: easedT * 2,
+                  ),
+                ],
+              ),
+              child: widget.child,
+            ),
+          );
+        }
+
+        // Selected: Full neon snake border effect
+        return Container(
+          // 2px border when selected
+          padding: const EdgeInsets.all(2.0), 
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            // Sweeping snake border!
+            gradient: SweepGradient(
+                center: Alignment.center,
+                startAngle: 0.0,
+                endAngle: 2 * 3.141592653589793,
+                colors: const [
+                  Colors.transparent,
+                  Colors.transparent,
+                  Color(0xFF60A5FA), // bright tail
+                  Colors.white,      // bright head
+                  Colors.transparent,
+                ],
+                stops: const [0.0, 0.5, 0.9, 1.0, 1.0],
+                transform: GradientRotation(_controller.value * 2 * 3.141592653589793),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF2C65E8).withOpacity(widget.isDark ? 0.28 : 0.20),
+                blurRadius: 8,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              // Fill background inside the border
+              gradient: widget.selectedGradient,
+              borderRadius: BorderRadius.circular(6), 
+            ),
+            // compensate for 2px border pad so visual size looks exact same as normal tab
+            padding: const EdgeInsets.symmetric(vertical: 8), 
+            child: widget.child,
+          ),
+        );
+      },
     );
   }
 }

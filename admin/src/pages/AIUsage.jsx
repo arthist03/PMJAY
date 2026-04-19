@@ -42,6 +42,7 @@ const AIUsage = () => {
           aiResetCount: ai.resetCount,
           aiLastUsedAt: ai.lastUsedAt,
           aiUtilization: ai.dailyLimit > 0 ? Math.round((ai.todayTokensUsed / ai.dailyLimit) * 100) : 0,
+          streakData: u.streak || {},
         };
       });
   }, [users]);
@@ -88,6 +89,36 @@ const AIUsage = () => {
       console.error(error);
       toast.error('Failed to update limit.');
     }
+  };
+
+  const handleResetStreak = async () => {
+    if (!window.confirm("Reset this user's streak to 0?")) return;
+    try {
+      await updateDoc(doc(db, 'users', selectedUserId), { 'streak.currentStreak': 0 });
+      toast.success('Streak reset to 0');
+    } catch (e) { toast.error('Failed to reset streak'); }
+  };
+
+  const handleGrantBonus = async () => {
+    const val = prompt('Enter bonus tokens to grant (e.g. 5000):', '5000');
+    if (!val) return;
+    const num = parseInt(val, 10);
+    if (isNaN(num) || num <= 0) { toast.error('Invalid amount'); return; }
+    try {
+      await updateDoc(doc(db, 'users', selectedUserId), { 'streak.bonusTokens': increment(num) });
+      toast.success(`Granted ${num} bonus tokens`);
+    } catch (e) { toast.error('Failed to grant bonus'); }
+  };
+
+  const handleOverrideStreak = async () => {
+    const val = prompt('Enter new streak days (0-3):', '3');
+    if (!val) return;
+    const num = parseInt(val, 10);
+    if (isNaN(num) || num < 0) { toast.error('Invalid days'); return; }
+    try {
+      await updateDoc(doc(db, 'users', selectedUserId), { 'streak.currentStreak': num });
+      toast.success(`Streak set to ${num} days`);
+    } catch (e) { toast.error('Failed to update streak'); }
   };
 
   const filteredRows = useMemo(() => {
@@ -420,6 +451,38 @@ const AIUsage = () => {
                 </strong>
               </div>
             </div>
+
+            {currentUser?.role === 'super_admin' && (
+              <div style={{ marginTop: '1.5rem', background: '#f8fafc', padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+                <h4 style={{ margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1rem', color: '#0f172a' }}>
+                  🔥 Streak & Bonus Management
+                </h4>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
+                   <div style={{ display: 'flex', flexDirection: 'column' }}>
+                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Current Streak</span>
+                     <strong style={{ fontSize: '1.1rem' }}>{selectedUser.streakData?.currentStreak || 0} days</strong>
+                   </div>
+                   <div style={{ display: 'flex', flexDirection: 'column' }}>
+                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Bonus Tokens</span>
+                     <strong style={{ fontSize: '1.1rem', color: '#f59e0b' }}>{selectedUser.streakData?.bonusTokens || 0}</strong>
+                   </div>
+                   <div style={{ display: 'flex', flexDirection: 'column' }}>
+                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Claims This Week</span>
+                     <strong style={{ fontSize: '1.1rem' }}>{selectedUser.streakData?.claimsThisWeek || 0} / 2</strong>
+                   </div>
+                   <div style={{ display: 'flex', flexDirection: 'column' }}>
+                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Last Active</span>
+                     <strong style={{ fontSize: '1.1rem' }}>{selectedUser.streakData?.lastActiveDate || '-'}</strong>
+                   </div>
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <button className="btn btn-secondary btn-sm" onClick={handleGrantBonus}>Grant Bonus Tokens</button>
+                  <button className="btn btn-secondary btn-sm" onClick={handleOverrideStreak}>Override Streak Days</button>
+                  <button className="btn btn-danger btn-sm" onClick={handleResetStreak} style={{ background: 'transparent', color: '#ef4444', border: '1px solid #fee2e2' }}>Reset Streak to 0</button>
+                </div>
+              </div>
+            )}
+
           </div>
         )}
       </Modal>

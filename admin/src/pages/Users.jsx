@@ -270,25 +270,35 @@ const Users = () => {
     const columns = [
         { header: '#', width: '50px', render: (_, index) => index + 1 },
         {
-            header: 'Name',
+            header: 'User / Email',
             accessor: 'fullName',
             render: (row) => (
-                <div className="font-medium" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    {isActuallyOnline(row) && (
-                        <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10B981', boxShadow: '0 0 6px #10B981', flexShrink: 0 }} title="Online"></div>
-                    )}
-                    {row.fullName || 'N/A'}
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    <div className="font-medium" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        {isActuallyOnline(row) && (
+                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10B981', boxShadow: '0 0 6px #10B981', flexShrink: 0 }} title="Online"></div>
+                        )}
+                        {row.fullName || 'N/A'}
+                    </div>
+                    <span style={{ color: '#64748b', fontSize: '0.80rem', marginTop: '2px', marginLeft: isActuallyOnline(row) ? '16px' : '0' }}>
+                        {row.email || 'N/A'}
+                    </span>
                 </div>
             )
         },
-        {
-            header: 'Email',
-            accessor: 'email',
-            render: (row) => <span style={{ color: '#64748b', fontSize: '0.875rem' }}>{row.email || 'N/A'}</span>
-        },
         { header: 'Department', accessor: 'department' },
-        { header: 'Position', accessor: 'position' },
-        { header: 'Experience', accessor: 'yearsOfExperience', render: (row) => (row.yearsOfExperience || row.experience) ? `${row.yearsOfExperience || row.experience} Years` : '-' },
+        {
+            header: 'Position / Exp.',
+            accessor: 'position',
+            render: (row) => (
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    <span className="font-medium">{row.position || 'N/A'}</span>
+                    <span style={{ color: '#64748b', fontSize: '0.80rem', marginTop: '2px' }}>
+                        {(row.yearsOfExperience || row.experience) ? `${row.yearsOfExperience || row.experience} Years` : '-'}
+                    </span>
+                </div>
+            )
+        },
         { header: 'Last Login', accessor: 'lastLogin', render: (row) => (row.lastLogin && typeof row.lastLogin.toDate === 'function') ? format(row.lastLogin.toDate(), "dd MMM, h:mm a") : '-' },
         {
             header: 'Status', accessor: 'isActive', render: (row) => (

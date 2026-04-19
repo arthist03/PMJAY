@@ -19,7 +19,18 @@ const Dashboard = () => {
         if (usersLoading || feedbackLoading) return null;
 
         const totalUsers = users.length;
-        const activeUsers = users.filter(u => u.isActive !== false).length;
+        
+        const startOfToday = new Date();
+        startOfToday.setHours(0, 0, 0, 0);
+        const startOfTodayTs = startOfToday.getTime();
+
+        const activeUsers = users.filter(u => {
+            const ts = u.lastActiveAt || u.lastLogin;
+            if (!ts) return false;
+            const ms = typeof ts.toDate === 'function' ? ts.toDate().getTime() : new Date(ts).getTime();
+            return ms >= startOfTodayTs;
+        }).length;
+
         const deactivatedUsers = users.filter(u => u.isActive === false).length;
         const totalFeedback = feedback.length;
         const aiSummaries = users.map(getAiUsageSummary);
@@ -98,7 +109,7 @@ const Dashboard = () => {
                 ) : (
                     <div className="stats-grid">
                         <StatCard icon={Users} title="Total Users" value={stats.totalUsers} color="#0080FF" delay={0} />
-                        <StatCard icon={UserCheck} title="Active Users" value={stats.activeUsers} color="#009C46" delay={100} />
+                        <StatCard icon={UserCheck} title="Active Today" value={stats.activeUsers} color="#009C46" delay={100} />
                         <StatCard icon={UserX} title="Deactivated" value={stats.deactivatedUsers} color="#D90000" delay={200} />
                         <StatCard icon={Star} title="Avg Rating" value={stats.avgRating} color="#FFA600" delay={300} />
                         <StatCard icon={MessageSquare} title="Total Feedback" value={stats.totalFeedback} color="#0080FF" delay={400} />

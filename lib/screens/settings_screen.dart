@@ -17,6 +17,7 @@ import '../providers/theme_provider.dart';
 import '../services/ai_usage_tracker_service.dart';
 import '../services/smart_search_service.dart';
 import '../services/funnel_analytics_service.dart';
+import '../services/streak_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -67,9 +68,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _buildProfileCard(context, auth, theme, isDark),
               const SizedBox(height: 24),
 
-              // 2. AI Usage
-              _buildSectionHeader('AI Usage', theme),
-              _buildAiUsageCard(context, auth, theme, isDark),
+              // 2. AI Usage & Rewards
+              _buildSectionHeader('AI Usage & Rewards', theme),
+              _buildListTile(
+                context,
+                icon: Icons.workspace_premium_rounded,
+                title: 'AI Usage & Daily Streak',
+                subtitle: 'Track your AI limits and bonus tokens',
+                theme: theme,
+                onTap: () => _showAiUsageBottomSheet(context, auth, theme, isDark),
+              ),
               const SizedBox(height: 24),
 
               // 3. Data Management
@@ -205,11 +213,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               _buildListTile(
                  context,
                  icon: Icons.explore_outlined,
-                 title: 'Behind the Scenes',
+                 title: 'About Developers',
                  subtitle: 'Discover the creators',
                  theme: theme,
                  onTap: () async {
-                   final url = Uri.parse('https://arthist03.github.io/MediPackages_Portfolio/');
+                   final url = Uri.parse('https://medipackages.app/about');
                    if (await canLaunchUrl(url)) {
                      await launchUrl(url);
                    } else {
@@ -280,7 +288,163 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
 
 
-  Widget _buildAiUsageCard(BuildContext context, AuthService auth, ThemeData theme, bool isDark) {
+  void _showAiUsageBottomSheet(BuildContext context, AuthService auth, ThemeData theme, bool isDark) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => DraggableScrollableSheet(
+        initialChildSize: 0.85,
+        maxChildSize: 0.95,
+        minChildSize: 0.5,
+        builder: (_, scrollController) => Container(
+          decoration: BoxDecoration(
+            color: theme.scaffoldBackgroundColor,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: Column(
+            children: [
+              Container(
+                margin: const EdgeInsets.symmetric(vertical: 12),
+                width: 40,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white24 : Colors.black12,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  controller: scrollController,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  children: [
+                    _buildAiUsageContent(ctx, auth, theme, isDark),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStreakCard(ThemeData theme, bool isDark, StreakStatus streak) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.only(bottom: 16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isDark 
+            ? [const Color(0xFF4F46E5).withOpacity(0.2), const Color(0xFF7C3AED).withOpacity(0.2)]
+            : [const Color(0xFFEEF2FF), const Color(0xFFF3E8FF)],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF4F46E5).withOpacity(0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+             children: [
+               Icon(Icons.local_fire_department_rounded, color: isDark ? Colors.orange.shade400 : Colors.orange.shade700),
+               const SizedBox(width: 8),
+               Expanded(
+                 child: Text('Daily Streak Rewards', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: theme.textTheme.titleMedium?.color)),
+               ),
+               if (streak.bonusTokens > 0)
+                 Container(
+                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                   decoration: BoxDecoration(
+                     color: isDark ? Colors.orange.withOpacity(0.2) : Colors.amber.shade100,
+                     borderRadius: BorderRadius.circular(12),
+                   ),
+                   child: Text('+${streak.bonusTokens} Bonus', style: TextStyle(color: isDark ? Colors.orange.shade300 : Colors.amber.shade900, fontWeight: FontWeight.bold, fontSize: 12)),
+                 )
+             ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            streak.canClaimMore 
+                ? 'Open the app ${streak.streakRequired} days in a row to earn +${streak.bonusPerStreak} bonus AI tokens!'
+                : 'Max claims reached for this week (${streak.maxWeeklyBonus} tokens).',
+            style: TextStyle(fontSize: 13, color: theme.textTheme.bodyMedium?.color),
+          ),
+          const SizedBox(height: 16),
+          Row(
+             mainAxisAlignment: MainAxisAlignment.spaceBetween,
+             children: List.generate(7, (index) {
+                // Determine day name using current week
+                final baseDate = DateTime.parse(StreakService.currentWeekStart());
+                final dayDate = baseDate.add(Duration(days: index));
+                final dayName = DateFormat('E').format(dayDate)[0]; // S, M, T, W...
+                final dayKey = StreakService.todayKey(dayDate);
+                
+                final isPassed = dayDate.isBefore(DateTime.parse(StreakService.todayKey()));
+                final isToday = dayKey == StreakService.todayKey();
+                final isActive = streak.activeDaysThisWeek.contains(dayKey);
+                
+                Color bgColor;
+                Color textColor;
+                if (isActive) {
+                  bgColor = const Color(0xFF10B981);
+                  textColor = Colors.white;
+                } else if (isToday) {
+                  bgColor = isDark ? Colors.white12 : Colors.black12;
+                  textColor = theme.textTheme.bodyMedium?.color ?? Colors.black;
+                } else {
+                  bgColor = Colors.transparent;
+                  textColor = isDark ? Colors.white38 : Colors.black38;
+                }
+                
+                return Column(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: bgColor,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: isActive ? Colors.transparent : (isDark ? Colors.white24 : Colors.black12)),
+                      ),
+                      child: Center(
+                        child: isActive 
+                            ? const Icon(Icons.check, color: Colors.white, size: 18)
+                            : Text(dayName, style: TextStyle(color: textColor, fontWeight: FontWeight.bold, fontSize: 12)),
+                      ),
+                    ),
+                  ],
+                );
+             }),
+          ),
+          const SizedBox(height: 16),
+          if (streak.bonusTokens > 0)
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: isDark ? Colors.amber.withOpacity(0.1) : Colors.amber.shade50,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: isDark ? Colors.amber.withOpacity(0.3) : Colors.amber.shade200),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.info_outline, size: 16, color: isDark ? Colors.amber.shade300 : Colors.amber.shade800),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Bonus tokens will be used only after your daily base limit is exhausted. Resets on Sunday 12:00 AM IST.',
+                      style: TextStyle(fontSize: 11, color: isDark ? Colors.amber.shade100 : Colors.amber.shade900),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ]
+      )
+    );
+  }
+
+  Widget _buildAiUsageContent(BuildContext context, AuthService auth, ThemeData theme, bool isDark) {
     final user = auth.currentUser;
     if (user == null) {
       return const SizedBox.shrink();
@@ -315,28 +479,40 @@ class _SettingsScreenState extends State<SettingsScreen> {
             final data = snapshot.data?.data() ?? const <String, dynamic>{};
             final usage = _extractUsage(data, _usageRangeDays);
 
-            return Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: theme.cardTheme.color,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                StreamBuilder<StreakStatus>(
+                  stream: StreakService.watchStreakStatus(),
+                  builder: (context, streakSnapshot) {
+                    if (streakSnapshot.hasData) {
+                      return _buildStreakCard(theme, isDark, streakSnapshot.data!);
+                    }
+                    return const SizedBox.shrink();
+                  },
                 ),
-                boxShadow: isDark
-                    ? []
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
-                          blurRadius: 12,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: theme.cardTheme.color,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
+                    ),
+                    boxShadow: isDark
+                        ? []
+                        : [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.04),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
@@ -506,6 +682,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ],
               ),
+            ),
+              ],
             );
           },
         );

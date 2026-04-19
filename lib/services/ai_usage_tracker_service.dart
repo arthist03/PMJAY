@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
+import 'streak_service.dart';
 
 class AiLimitStatus {
   final bool allowed;
@@ -34,7 +35,7 @@ class AiLimitStatus {
 class AiUsageTrackerService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static final FirebaseAuth _auth = FirebaseAuth.instance;
-  static const int _defaultDailyLimit = 100000;
+  static const int _defaultDailyLimit = 15000;
   static const Duration _istOffset = Duration(hours: 5, minutes: 30);
 
   static DateTime _toIst(DateTime value) {
@@ -152,8 +153,20 @@ class AiUsageTrackerService {
 
     int usedToday = _asInt(todayNode['tokens']) ?? 0;
     
-    // 2. Bonus Limit from the daily node (where Admin adds it)
-    final bonusLimit = _asInt(todayNode['bonusRequests']) ?? 0;
+    // 2. Bonus Limit from Streak (fallback to manual admin bonus if streak is missing)
+    final streak = (data['streak'] is Map<String, dynamic>)
+        ? data['streak'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    
+    int bonusLimit = 0;
+    final storedWeekStart = (streak['weekStart'] ?? '') as String;
+    // Check if the bonus is still valid for this week
+    if (storedWeekStart == StreakService.currentWeekStart()) {
+      bonusLimit = _asInt(streak['bonusTokens']) ?? 0;
+    }
+    
+    // Add legacy manual admin bonus if present
+    bonusLimit += _asInt(todayNode['bonusRequests']) ?? 0;
     
     // 3. Total Limit = Base + Bonus
     final limit = baseLimit + bonusLimit;

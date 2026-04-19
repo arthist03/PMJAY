@@ -92,6 +92,34 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   int? _autoWarnedStepNumber;
   final TextEditingController _keywordController = TextEditingController();
 
+  /// Detect patient type from free-text input (age mentions, pediatric/adult keywords)
+  String _detectPatientTypeFromInput(String text) {
+    final t = text.toLowerCase();
+
+    // Check for explicit pediatric mentions
+    const pedWords = ['pediatric', 'paediatric', 'child', 'infant', 'neonatal',
+        'neonate', 'newborn', 'toddler', 'juvenile', 'baby'];
+    for (final w in pedWords) {
+      if (t.contains(w)) return 'Pediatric';
+    }
+
+    // Check for age mentions like "58-year-old", "5 year old", "3yr", "12 y/o"
+    final ageMatch = RegExp(r'(\d{1,3})\s*[-–]?\s*(?:year|yr|y/?o|yrs)').firstMatch(t);
+    if (ageMatch != null) {
+      final age = int.tryParse(ageMatch.group(1) ?? '');
+      if (age != null) {
+        return age < 18 ? 'Pediatric' : 'Adult';
+      }
+    }
+
+    // Check for explicit adult mentions
+    const adultWords = ['adult', 'elderly', 'geriatric'];
+    for (final w in adultWords) {
+      if (t.contains(w)) return 'Adult';
+    }
+
+    return 'Adult'; // Default
+  }
 
 
   bool _isAiLimitReachedMessage(String message) {
@@ -119,6 +147,44 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       'Hospital/Medical College: $hospital\n'
       'Position: $position\n\n'
       'Please enable AI access on my account at your earliest convenience.\n\n'
+      'Thank you.\n\n'
+      'Best regards,\n$name',
+    );
+    final cc = Uri.encodeComponent(
+      'm25im1006@iitj.ac.in,m25im1004@iitj.ac.in,d25im1005@iitj.ac.in',
+    );
+
+    final mailtoUri = Uri.parse(
+      'mailto:claimsure.packages@gmail.com?cc=$cc&subject=$subject&body=$body',
+    );
+
+    if (await canLaunchUrl(mailtoUri)) {
+      await launchUrl(mailtoUri);
+      return;
+    }
+
+    if (ctx.mounted) {
+      ScaffoldMessenger.of(ctx).showSnackBar(
+        const SnackBar(
+          content: Text('Could not open email client. Please email claimsure.packages@gmail.com directly.'),
+          duration: Duration(seconds: 3),
+        ),
+      );
+    }
+  }
+
+  Future<void> _launchAiLimitExceededEmailRequest(BuildContext ctx) async {
+    final auth = Provider.of<AuthService>(ctx, listen: false);
+    final name = auth.userName ?? 'Unknown User';
+    final email = auth.currentUser?.email ?? 'Unknown Email';
+
+    final subject = Uri.encodeComponent('AI Token Limit Exhausted - Request for Additional Tokens ($name)');
+    final body = Uri.encodeComponent(
+      'Dear MediPackages Team,\n\n'
+      'My daily AI token limit has been exhausted. I am requesting additional AI tokens to continue using Smart Search and OCR Scanner.\n\n'
+      'User Details:\n'
+      'Name: $name\n'
+      'Email: $email\n\n'
       'Thank you.\n\n'
       'Best regards,\n$name',
     );
@@ -662,113 +728,422 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     if (analysis != null && mounted) {
       final summary = analysis['summary'] ?? '';
       final List<dynamic> kwList = analysis['keywords'] ?? [];
-      final keywordsStr = kwList.join(', ');
       
-      _keywordController.text = keywordsStr;
-      
-      String? selectedPatientType = 'Adult';
+      // Auto-detect patient type from AI response or from user input text
+      String detectedPatientType = (analysis['patient_type'] ?? '').toString().trim();
+      if (detectedPatientType != 'Adult' && detectedPatientType != 'Pediatric') {
+        detectedPatientType = _detectPatientTypeFromInput(widget.initialQuery);
+      }
+      String? selectedPatientType = detectedPatientType;
+
+      // Mutable keyword list for chip-input
+      final List<String> editableKeywords = kwList.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+      final chipInputController = TextEditingController();
 
       final Map<String, dynamic>? result = await showDialog<Map<String, dynamic>>(
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) {
           return StatefulBuilder(
-            builder: (ctx, setState) {
+            builder: (ctx, setDialogState) {
+              final isDark = Theme.of(ctx).brightness == Brightness.dark;
+
+              // Theme-aware color palette — Amber/Gold scheme
+              final cardBg = isDark ? const Color(0xFF0F172A) : Colors.white;
+              final cardBorder = isDark ? const Color(0xFFF59E0B).withValues(alpha: 0.3) : const Color(0xFFF59E0B).withValues(alpha: 0.2);
+              const accentColor = Color(0xFFF59E0B); // Amber/Gold
+              final accentLight = isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
+              final surfaceTint = isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFFFFBEB);
+              final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+              final textSecondary = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B);
+              final chipBg = isDark ? accentColor.withValues(alpha: 0.12) : accentColor.withValues(alpha: 0.08);
+              final chipBorder = isDark ? accentColor.withValues(alpha: 0.35) : accentColor.withValues(alpha: 0.25);
+              final chipText = isDark ? const Color(0xFFFBBF24) : const Color(0xFF92400E);
+              final inputBg = isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFFFFBEB);
+              final inputBorder = isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFFDE68A);
+
+              void addKeyword(String value) {
+                final trimmed = value.trim();
+                if (trimmed.isNotEmpty && !editableKeywords.any((k) => k.toLowerCase() == trimmed.toLowerCase())) {
+                  setDialogState(() => editableKeywords.add(trimmed));
+                }
+                chipInputController.clear();
+              }
+
               return Dialog(
                 backgroundColor: Colors.transparent,
-                insetPadding: const EdgeInsets.symmetric(horizontal: 22),
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0F172A),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
-                    boxShadow: [
-                      BoxShadow(color: Colors.black.withValues(alpha: 0.5), blurRadius: 20, spreadRadius: 5),
-                    ],
+                insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.of(ctx).size.height * 0.85,
                   ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 64, height: 64,
-                        decoration: BoxDecoration(color: const Color(0xFFF59E0B).withValues(alpha: 0.12), shape: BoxShape.circle),
-                        child: const Icon(Icons.psychology_alt, color: Color(0xFFF59E0B), size: 32),
-                      ),
-                      const SizedBox(height: 20),
-                      const Text('AI Case Summary', textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
-                      const SizedBox(height: 16),
-                      Text(summary, textAlign: TextAlign.center, style: const TextStyle(fontSize: 14, color: Color(0xFFCBD5E1), height: 1.5)),
-                      const SizedBox(height: 24),
-                      const Align(alignment: Alignment.centerLeft, child: Text('Patient Type:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFF59E0B)))),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: SegmentedButton<String>(
-                          segments: const [
-                            ButtonSegment<String>(value: 'Adult', label: Text('Adult'), icon: Icon(Icons.person)),
-                            ButtonSegment<String>(value: 'Pediatric', label: Text('Pediatric'), icon: Icon(Icons.child_care)),
-                          ],
-                          selected: {selectedPatientType ?? 'Adult'},
-                          onSelectionChanged: (Set<String> newSelection) {
-                            setState(() => selectedPatientType = newSelection.first);
-                          },
-                          style: ButtonStyle(
-                            backgroundColor: WidgetStateProperty.resolveWith<Color>(
-                              (Set<WidgetState> states) {
-                                if (states.contains(WidgetState.selected)) {
-                                  return const Color(0xFFF59E0B).withValues(alpha: 0.2);
-                                }
-                                return Colors.transparent;
-                              },
+                  child: Container(
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      color: cardBg,
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: cardBorder),
+                      boxShadow: [
+                        BoxShadow(
+                          color: isDark ? Colors.black.withValues(alpha: 0.6) : Colors.black.withValues(alpha: 0.08),
+                          blurRadius: 40,
+                          spreadRadius: isDark ? 8 : 0,
+                          offset: const Offset(0, 16),
+                        ),
+                      ],
+                    ),
+                    child: SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // ── Gradient Header ──
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: isDark
+                                    ? [const Color(0xFF1C1408), const Color(0xFF0F172A)]
+                                    : [const Color(0xFFFFFBEB), const Color(0xFFFEF3C7)],
+                              ),
                             ),
-                            foregroundColor: WidgetStateProperty.resolveWith<Color>(
-                              (Set<WidgetState> states) {
-                                if (states.contains(WidgetState.selected)) {
-                                  return const Color(0xFFF59E0B);
-                                }
-                                return const Color(0xFF94A3B8);
-                              },
+                            child: Column(
+                              children: [
+                                // AI Icon with glow
+                                Container(
+                                  width: 56, height: 56,
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [Color(0xFFF59E0B), Color(0xFFEF8C00)],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                    borderRadius: BorderRadius.circular(18),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                                        blurRadius: 20,
+                                        offset: const Offset(0, 6),
+                                      ),
+                                    ],
+                                  ),
+                                  child: const Icon(Icons.psychology_alt, color: Colors.white, size: 28),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'AI Case Summary',
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    color: textPrimary,
+                                    letterSpacing: -0.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  summary,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    color: textSecondary,
+                                    height: 1.5,
+                                  ),
+                                ),
+                              ],
                             ),
-                            side: WidgetStateProperty.all(BorderSide(color: const Color(0xFFF59E0B).withValues(alpha: 0.3))),
                           ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      const Align(alignment: Alignment.centerLeft, child: Text('Extracted Keywords (Edit if needed):', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFF59E0B)))),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: _keywordController,
-                        style: const TextStyle(color: Colors.white, fontSize: 14),
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: Colors.white.withValues(alpha: 0.05),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
-                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
-                          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFF59E0B))),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        ),
-                      ),
-                      const SizedBox(height: 28),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton(
-                          onPressed: () => Navigator.of(dialogContext).pop({'proceed': true, 'patientType': selectedPatientType}),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFFF59E0B),
-                            foregroundColor: const Color(0xFF0F172A),
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+
+                          // ── Body Content ──
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Patient Type Section
+                                Row(
+                                  children: [
+                                    Icon(Icons.person_outline_rounded, size: 15, color: accentLight),
+                                    const SizedBox(width: 6),
+                                    Text('Patient Type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accentLight, letterSpacing: 0.5)),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: surfaceTint,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: inputBorder),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      // Adult button
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: () => setDialogState(() => selectedPatientType = 'Adult'),
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 200),
+                                            padding: const EdgeInsets.symmetric(vertical: 12),
+                                            decoration: BoxDecoration(
+                                              color: selectedPatientType == 'Adult' ? accentColor : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  Icons.person_rounded,
+                                                  size: 16,
+                                                  color: selectedPatientType == 'Adult' ? Colors.white : textSecondary,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  'Adult',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: selectedPatientType == 'Adult' ? Colors.white : textSecondary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      // Pediatric button
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: () => setDialogState(() => selectedPatientType = 'Pediatric'),
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 200),
+                                            padding: const EdgeInsets.symmetric(vertical: 12),
+                                            decoration: BoxDecoration(
+                                              color: selectedPatientType == 'Pediatric' ? accentColor : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  Icons.child_care_rounded,
+                                                  size: 16,
+                                                  color: selectedPatientType == 'Pediatric' ? Colors.white : textSecondary,
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  'Pediatric',
+                                                  style: TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: selectedPatientType == 'Pediatric' ? Colors.white : textSecondary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                                const SizedBox(height: 22),
+
+                                // Keywords Section
+                                Row(
+                                  children: [
+                                    Icon(Icons.label_outline_rounded, size: 15, color: accentLight),
+                                    const SizedBox(width: 6),
+                                    Text('Keywords', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accentLight, letterSpacing: 0.5)),
+                                    const Spacer(),
+                                    if (editableKeywords.isNotEmpty)
+                                      GestureDetector(
+                                        onTap: () {
+                                          Clipboard.setData(ClipboardData(text: editableKeywords.join(', ')));
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            const SnackBar(
+                                              content: Text('Keywords copied to clipboard'),
+                                              backgroundColor: accentColor,
+                                              behavior: SnackBarBehavior.floating,
+                                              duration: Duration(seconds: 2),
+                                            ),
+                                          );
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                          margin: const EdgeInsets.only(right: 8),
+                                          decoration: BoxDecoration(
+                                            color: accentColor.withValues(alpha: 0.1),
+                                            borderRadius: BorderRadius.circular(8),
+                                            border: Border.all(color: accentColor.withValues(alpha: 0.2)),
+                                          ),
+                                          child: Row(
+                                            children: [
+                                              Icon(Icons.copy_rounded, size: 12, color: accentLight),
+                                              const SizedBox(width: 4),
+                                              Text('Copy All', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: accentLight)),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    Text('${editableKeywords.length} tags', style: TextStyle(fontSize: 11, color: textSecondary)),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+
+                                // Chip-input container
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: inputBg,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: inputBorder),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      // Search input
+                                      Row(
+                                        children: [
+                                          Icon(Icons.add_rounded, size: 18, color: accentLight.withValues(alpha: 0.6)),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: TextField(
+                                              controller: chipInputController,
+                                              style: TextStyle(color: textPrimary, fontSize: 13),
+                                              textInputAction: TextInputAction.done,
+                                              onSubmitted: (v) => addKeyword(v),
+                                              onChanged: (v) {
+                                                if (v.contains(',')) {
+                                                  for (final part in v.split(',')) {
+                                                    addKeyword(part);
+                                                  }
+                                                }
+                                              },
+                                              decoration: InputDecoration(
+                                                border: InputBorder.none,
+                                                hintText: 'Type to add keyword…',
+                                                hintStyle: TextStyle(color: textSecondary.withValues(alpha: 0.5), fontSize: 13),
+                                                isDense: true,
+                                                contentPadding: const EdgeInsets.symmetric(vertical: 6),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      // Keyword chips
+                                      if (editableKeywords.isNotEmpty) ...[
+                                        Padding(
+                                          padding: const EdgeInsets.only(top: 10),
+                                          child: Wrap(
+                                            spacing: 8,
+                                            runSpacing: 8,
+                                            children: editableKeywords.map((kw) => Container(
+                                              padding: const EdgeInsets.only(left: 12, right: 6, top: 6, bottom: 6),
+                                              decoration: BoxDecoration(
+                                                color: chipBg,
+                                                borderRadius: BorderRadius.circular(10),
+                                                border: Border.all(color: chipBorder),
+                                              ),
+                                              child: Row(
+                                                mainAxisSize: MainAxisSize.min,
+                                                children: [
+                                                  Flexible(
+                                                    child: Text(
+                                                      kw,
+                                                      style: TextStyle(color: chipText, fontSize: 12, fontWeight: FontWeight.w600),
+                                                      overflow: TextOverflow.ellipsis,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 4),
+                                                  GestureDetector(
+                                                    onTap: () => setDialogState(() => editableKeywords.remove(kw)),
+                                                    child: Container(
+                                                      width: 20, height: 20,
+                                                      decoration: BoxDecoration(
+                                                        color: chipText.withValues(alpha: 0.12),
+                                                        borderRadius: BorderRadius.circular(6),
+                                                      ),
+                                                      child: Icon(Icons.close_rounded, size: 13, color: chipText),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            )).toList(),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+
+                                const SizedBox(height: 24),
+
+                                // Continue button with gradient
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [Color(0xFFF59E0B), Color(0xFFEF8C00)],
+                                      ),
+                                      borderRadius: BorderRadius.circular(14),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: const Color(0xFFF59E0B).withValues(alpha: 0.3),
+                                          blurRadius: 12,
+                                          offset: const Offset(0, 4),
+                                        ),
+                                      ],
+                                    ),
+                                    child: FilledButton(
+                                      onPressed: () {
+                                        final remaining = chipInputController.text.trim();
+                                        if (remaining.isNotEmpty) {
+                                          for (final part in remaining.split(',')) {
+                                            final trimmed = part.trim();
+                                            if (trimmed.isNotEmpty && !editableKeywords.any((k) => k.toLowerCase() == trimmed.toLowerCase())) {
+                                              editableKeywords.add(trimmed);
+                                            }
+                                          }
+                                        }
+                                        _keywordController.text = editableKeywords.join(', ');
+                                        Navigator.of(dialogContext).pop({'proceed': true, 'patientType': selectedPatientType});
+                                      },
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: Colors.transparent,
+                                        foregroundColor: const Color(0xFF0F172A),
+                                        padding: const EdgeInsets.symmetric(vertical: 16),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                        elevation: 0,
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          const Icon(Icons.search_rounded, size: 18),
+                                          const SizedBox(width: 8),
+                                          const Text('Continue to Search', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Center(
+                                  child: TextButton(
+                                    onPressed: () => Navigator.of(dialogContext).pop({'proceed': false}),
+                                    child: Text('Cancel', style: TextStyle(color: textSecondary, fontWeight: FontWeight.w600)),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                          child: const Text('Continue to Search', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
-                        ),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                      TextButton(
-                        onPressed: () => Navigator.of(dialogContext).pop({'proceed': false}),
-                        child: const Text('Cancel Request', style: TextStyle(color: Color(0xFF94A3B8))),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               );
@@ -1109,9 +1484,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               SizedBox(
                 width: double.infinity,
                 child: OutlinedButton.icon(
-                  onPressed: () => _launchAiAccessEmailRequest(context),
+                  onPressed: () => _launchAiLimitExceededEmailRequest(context),
                   icon: const Icon(Icons.mail_outline_rounded, size: 18),
-                  label: const Text('Send Mail for AI Access'),
+                  label: const Text('Contact Team MediPackages'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFFEF4444),
                     side: BorderSide(
