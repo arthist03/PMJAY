@@ -5,7 +5,10 @@ import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 class SecurityManager {
-  static String? threatCause;
+  static final ValueNotifier<String?> threatCauseNotifier = ValueNotifier<String?>(null);
+  
+  static String? get threatCause => threatCauseNotifier.value;
+  
   static bool _isPlayStoreInstall = true; // Default to safe (Play Store)
   static const platform = MethodChannel('in.medi.packages/security');
 
@@ -52,6 +55,10 @@ class SecurityManager {
     if (!kDebugMode) {
       _isPlayStoreInstall = await _isInstalledFromPlayStore();
       debugPrint('🏪 Play Store install: $_isPlayStoreInstall');
+      // Block if Android and not installed from trusted store
+      if (defaultTargetPlatform == TargetPlatform.android && !_isPlayStoreInstall) {
+        _handleThreat('Unofficial store / Sideloaded APK');
+      }
     }
 
     // 2. Firebase App Check — always activate
@@ -95,19 +102,34 @@ class SecurityManager {
     );
 
     final callback = ThreatCallback(
-      // ── ALL THREATS: Log-only (no blocking) ──
-      // This allows sideloaded APKs to work normally for testing.
-      // Threats are still logged for telemetry.
       onAppIntegrity: () => _logThreat('App Integrity flag (logged only)'),
-      onUnofficialStore: () => _logThreat('Unofficial store detected (logged only)'),
+      onUnofficialStore: () {
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          _handleThreat('Unofficial store detected (Sideloaded APK)');
+        } else {
+          _logThreat('Unofficial store detected (logged only)');
+        }
+      },
       onHooks: () => _logThreat('Hooking Framework Detected (logged only)'),
       onDebug: () => _logThreat('Debug mode detected (logged only)'),
-      onSimulator: () => _logThreat('Emulator detected (logged only)'),
+      onSimulator: () {
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          _handleThreat('Emulator / Simulator detected');
+        } else {
+          _logThreat('Emulator detected (logged only)');
+        }
+      },
       onObfuscationIssues: () => _logThreat('Obfuscation issues detected (logged only)'),
       onSecureHardwareNotAvailable: () => _logThreat('Secure hardware not available (logged only)'),
       onDeviceBinding: () => _logThreat('Device binding changed (logged only)'),
       onDeviceID: () => _logThreat('Device ID mismatch (logged only)'),
-      onPrivilegedAccess: () => _logThreat('Root / Custom ROM detected (logged only)'),
+      onPrivilegedAccess: () {
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          _handleThreat('Root / Custom ROM / Jailbreak detected');
+        } else {
+          _logThreat('Root / Custom ROM detected (logged only)');
+        }
+      },
     );
 
     Talsec.instance.attachListener(callback);
@@ -122,8 +144,8 @@ class SecurityManager {
   /// Blocks the user — sets threatCause which triggers the red security screen.
   static void _handleThreat(String issue) {
     debugPrint('🚨 SECURITY THREAT DETECTED (BLOCKING): $issue');
-    if (threatCause == null) {
-      threatCause = issue;
+    if (threatCauseNotifier.value == null) {
+      threatCauseNotifier.value = issue;
     }
   }
 

@@ -112,6 +112,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     super.initState();
     FunnelAnalyticsService.trackScreenView('home');
     WidgetsBinding.instance.addObserver(this);
+    
+    if (!kIsWeb) {
+      SecurityManager.threatCauseNotifier.addListener(_onSecurityThreatDetected);
+    }
     // Force-init the animation
     pulseAnim;
     _startHintCycle();
@@ -587,8 +591,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     );
   }
 
-  Future<void> _executeSearch() async {
+  void _onSecurityThreatDetected() {
+    if (mounted) {
+      setState(() {}); // Rebuild to show the security blocked screen if threatCause != null
+    }
+  }
 
+  Future<void> _executeSearch() async {
     final query = _searchController.text.trim();
     final ds = context.read<DataService>();
     final ss = context.read<SmartSearchService>();
@@ -3793,6 +3802,12 @@ class _SnakeBorderContainerState extends State<_SnakeBorderContainer> with Singl
   @override
   void initState() {
     super.initState();
+    
+    // Listen for asynchronous security threats (e.g. from Talsec)
+    if (!kIsWeb) {
+      SecurityManager.threatCauseNotifier.addListener(() => setState(() {}));
+    }
+
     // A slightly slower, continuous animation for an elegant standby look
     _controller = AnimationController(vsync: this, duration: const Duration(seconds: 3));
     _controller.repeat();
