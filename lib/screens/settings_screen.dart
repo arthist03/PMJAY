@@ -1551,16 +1551,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Disclaimer & Security'),
-         content: const SingleChildScrollView(
+         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              // ── Non-Government Disclaimer ──
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.orange.withOpacity(0.25)),
+                ),
+                child: const Text(
+                  '⚠️ This app is NOT affiliated with, endorsed by, or representative of any government entity including the National Health Authority (NHA), PMJAY, or any State Health Agency. This is an independent reference tool.',
+                  style: TextStyle(fontSize: 13, height: 1.5, fontWeight: FontWeight.w500),
+                ),
+              ),
+              const SizedBox(height: 16),
+              const Text(
                 'Disclaimer\n',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
-              Text(
+              const Text(
                 'This application is intended for reference and educational purposes only. '
                 'It is designed to assist medical professionals in identifying potential MAA YOJANA packages '
                 'but does NOT guarantee pre-authorization or claim approval.\n\n'
@@ -1569,12 +1584,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'against official guidelines.\n',
                 style: TextStyle(fontSize: 14, height: 1.5),
               ),
-              Divider(),
-              Text(
+              const Divider(),
+              // ── Official Data Sources ──
+              const Text(
+                '\nOfficial Data Sources\n',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              const Text(
+                'Package data is sourced from publicly available government datasets:',
+                style: TextStyle(fontSize: 14, height: 1.5),
+              ),
+              const SizedBox(height: 8),
+              _buildDialogSourceLink(context, 'PMJAY (Ayushman Bharat)', 'https://pmjay.gov.in'),
+              _buildDialogSourceLink(context, 'National Health Authority', 'https://nha.gov.in'),
+              _buildDialogSourceLink(context, 'Ayushman Bharat Digital Mission', 'https://abdm.gov.in'),
+              const Divider(),
+              const Text(
                 '\nSecurity Info\n',
                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
               ),
-              Text(
+              const Text(
                 'Your data privacy is important to us.\n\n'
                 '• Dataset uploads are processed locally on your device.\n'
                 '• Profile information is stored securely in the cloud.\n'
@@ -1587,6 +1616,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDialogSourceLink(BuildContext context, String label, String url) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: InkWell(
+        onTap: () async {
+          final uri = Uri.parse(url);
+          if (await canLaunchUrl(uri)) {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          }
+        },
+        child: Row(
+          children: [
+            const Icon(Icons.open_in_new_rounded, size: 14, color: Color(0xFF0080FF)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                '$label ($url)',
+                style: const TextStyle(fontSize: 13, color: Color(0xFF0080FF), fontWeight: FontWeight.w500),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
