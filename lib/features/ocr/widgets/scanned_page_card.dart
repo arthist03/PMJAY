@@ -158,7 +158,7 @@ class _ScannedPageCardState extends State<ScannedPageCard> {
                 if (_hasValue(result.doctorName))
                   _infoRow(context, Icons.medical_services_outlined, 'Dr. ${result.doctorName}'),
                 if (_hasValue(result.diagnosis))
-                  _infoRow(context, Icons.healing_outlined, result.diagnosis!),
+                  _infoRow(context, Icons.info_outline, result.diagnosis!),
                 if (result.medications != null && result.medications!.isNotEmpty)
                   _infoRow(context, Icons.medication_outlined, '${result.medications!.length} medication(s)'),
                 if (!_hasValue(result.patientName) && !_hasValue(result.doctorName) && !_hasValue(result.diagnosis))

@@ -39,7 +39,7 @@ class OcrPageDetailScreen extends StatelessWidget {
         centerTitle: true,
         iconTheme: IconThemeData(color: OcrTheme.textPrimary(context)),
         title: Text(
-          'Clinical Summary',
+          'Document Summary',
           style: OcrTheme.headline(context).copyWith(fontSize: 18),
         ),
         actions: [
@@ -169,12 +169,12 @@ class _MedicalCardsTab extends StatelessWidget {
     return _CardContainer(
       context: context,
       icon: Icons.person_outline,
-      title: 'Patient & Doctor',
+      title: 'Beneficiary & Provider',
       accentColor: Colors.blue,
       child: Column(
         children: [
           if (_hasValue(result.patientName))
-            _field(context, 'Patient Name', result.patientName!),
+            _field(context, 'Beneficiary Name', result.patientName!),
           if (result.patientAge != null)
             _field(context, 'Age', result.patientAge.toString()),
           if (_hasValue(result.patientGender))
@@ -197,8 +197,8 @@ class _MedicalCardsTab extends StatelessWidget {
   Widget _buildDiagnosisCard(BuildContext context) {
     return _CardContainer(
       context: context,
-      icon: Icons.healing_outlined,
-      title: 'Diagnosis',
+      icon: Icons.info_outline,
+      title: 'Extracted Terms',
       accentColor: Colors.orange,
       child: SelectableText(
         result.diagnosis!,
@@ -706,7 +706,7 @@ class _VerificationButtonsState extends State<_VerificationButtons> {
             maxLines: 3,
             style: OcrTheme.body(ctx),
             decoration: InputDecoration(
-              hintText: 'e.g. Wrong patient name, missing medications...',
+              hintText: 'e.g. Wrong beneficiary name, missing matches...',
               hintStyle: OcrTheme.body(ctx).copyWith(color: OcrTheme.textTertiary(ctx)),
               border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             ),

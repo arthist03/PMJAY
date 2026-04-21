@@ -861,12 +861,12 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                // Patient Type Section
+                                // Beneficiary Type Section
                                 Row(
                                   children: [
                                     Icon(Icons.person_outline_rounded, size: 15, color: accentLight),
                                     const SizedBox(width: 6),
-                                    Text('Patient Type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accentLight, letterSpacing: 0.5)),
+                                    Text('Beneficiary Type', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accentLight, letterSpacing: 0.5)),
                                   ],
                                 ),
                                 const SizedBox(height: 10),

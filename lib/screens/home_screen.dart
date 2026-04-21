@@ -65,26 +65,26 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
   static const _smartHintExamples = [
     'Procedures...',
-    'Diagnosis...',
-    'History without name and age...',
-    'Symptoms...',
+    'Package descriptions...',
+    'Search without name and age...',
+    'Associated keywords...',
     'Anemia...',
     'Blood transfusion...',
   ];
 
-  static const _clinicalHints = [
-    'Chest pain with breathlessness',
-    'Child with heart murmur',
-    'Diabetic foot with gangrene',
+  static const _searchHints = [
+    'Search general surgery procedures',
+    'Cardiology package lookup',
+    'Orthopedic surgery options',
     'Knee replacement surgery cost',
     'CABG with bypass grafting',
     'Laparoscopic cholecystectomy',
-    'Brain tumor removal options',
+    'Brain surgery package options',
     'Chronic kidney disease dialysis',
     'Retinal detachment repair',
     'Fracture fixation with implant',
     'Cleft lip and palate repair',
-    'Spinal fusion for scoliosis',
+    'Spinal procedure search',
   ];
 
   static const _normalHintExamples = [
@@ -2014,8 +2014,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   }
 
   Widget _buildSmartSearchHintAnimation(ThemeData theme) {
-    if (_clinicalHints.isEmpty) return const SizedBox.shrink();
-    final currentHint = _clinicalHints[_hintIndex % _clinicalHints.length];
+    if (_searchHints.isEmpty) return const SizedBox.shrink();
+    final currentHint = _searchHints[_hintIndex % _searchHints.length];
     
     return SliverToBoxAdapter(
       child: Padding(
