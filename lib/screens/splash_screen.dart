@@ -474,7 +474,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                       child: Column(
                         children: [
                           Text(
-                            'Your Healthcare Package Companion',
+                            'Your Package Reference Guide',
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w500,

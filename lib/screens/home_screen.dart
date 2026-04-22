@@ -1953,7 +1953,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'MediPackages AI is crafting premium recommendations...',
+                      'Searching for best matching packages...',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
@@ -2274,7 +2274,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Smart Search Doctor Board',
+                      'Smart Search Results',
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 15,
@@ -2283,7 +2283,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                       ),
                     ),
                     Text(
-                      'Clinically ranked recommendations',
+                      'Relevance-ranked results',
                       style: TextStyle(
                         fontSize: 11,
                         color: theme.colorScheme.onSurface.withOpacity(0.72),
@@ -2364,7 +2364,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                         Icon(Icons.medical_information_rounded, size: 16, color: theme.colorScheme.primary),
                         const SizedBox(width: 6),
                         Text(
-                          'Doctor Reasoning',
+                          'Search Reasoning',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,

@@ -120,7 +120,7 @@ class NotificationService {
                 break;
             case DateTime.tuesday:
                 title = 'Stay Updated';
-                body = 'Hello $fullName. Review the latest medical packages and guidelines today.';
+                body = 'Hello $fullName. Review the latest scheme packages and reference data today.';
                 break;
             case DateTime.wednesday:
                 title = 'Mid-week Check-in';
@@ -139,13 +139,13 @@ class NotificationService {
                 body = 'Hi $fullName. Access critical package info quickly, even on the weekend.';
                 break;
             default:
-                title = 'MediPackages Portal';
-                body = 'Good morning $fullName. MediPackages is ready for your searches today.';
+                title = 'MediPackages';
+                body = 'Good morning $fullName. MediPackages is ready for your reference lookups today.';
         }
 
         if (_isHoliday(scheduleTime)) {
             title = 'Happy Holidays, $fullName! 🎉';
-            body = 'Take some time to review your medical knowledge goals today while you relax.';
+            body = 'Take some time to review your package reference goals today while you relax.';
         }
 
         await _localNotifications.zonedSchedule(

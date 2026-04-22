@@ -1566,7 +1566,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   border: Border.all(color: Colors.orange.withOpacity(0.25)),
                 ),
                 child: const Text(
-                  '⚠️ This app is NOT affiliated with, endorsed by, or representative of any government entity including the National Health Authority (NHA), PMJAY, or any State Health Agency. This is an independent reference tool.',
+                  '⚠️ This app is NOT affiliated with, endorsed by, or representative of any government entity including the National Health Authority (NHA), PMJAY, or any State Health Agency. This is an independent reference tool. It does not provide any healthcare services.',
                   style: TextStyle(fontSize: 13, height: 1.5, fontWeight: FontWeight.w500),
                 ),
               ),
@@ -1577,10 +1577,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               const Text(
                 'This application is intended for reference and educational purposes only. '
-                'It is designed to assist medical professionals in identifying potential MAA YOJANA packages '
+                'It is designed to assist users in identifying potential scheme packages '
                 'but does NOT guarantee pre-authorization or claim approval.\n\n'
                 'The final decision regarding package eligibility, coding, and claims rests with the '
-                'insurance provider and government authorities. Users are advised to verify all information '
+                'relevant authorities. Users are advised to verify all information '
                 'against official guidelines.\n',
                 style: TextStyle(fontSize: 14, height: 1.5),
               ),
@@ -1607,7 +1607,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'Your data privacy is important to us.\n\n'
                 '• Dataset uploads are processed locally on your device.\n'
                 '• Profile information is stored securely in the cloud.\n'
-                '• No patient data is collected or transmitted by this app.',
+                '• No personal data is collected or transmitted by this app.',
                 style: TextStyle(fontSize: 14, height: 1.5),
               ),
             ],

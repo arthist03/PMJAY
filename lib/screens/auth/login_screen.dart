@@ -226,7 +226,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Column(
                             children: [
                               Text(
-                                'Smarter way to choose your healthcare packages',
+                                'Browse & search government scheme packages',
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: Colors.white.withOpacity(0.6),

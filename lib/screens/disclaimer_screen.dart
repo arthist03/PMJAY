@@ -89,7 +89,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                               Expanded(
                                 child: Text(
                                   'This app is NOT affiliated with, endorsed by, or representative of any government entity including the National Health Authority (NHA), PMJAY, or any State Health Agency. '
-                                  'This is an independent reference tool developed for healthcare professionals.',
+                                  'This is an independent reference tool. It does not provide any healthcare services.',
                                   style: TextStyle(
                                     fontSize: 13.5,
                                     height: 1.5,
