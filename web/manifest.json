@@ -1,13 +1,14 @@
 {
-    "name": "MediPackages",
+    "name": "MediPackages — MAA YOJANA Reference",
     "short_name": "MediPackages",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "MediPackages",
+    "background_color": "#0F172A",
+    "theme_color": "#0080FF",
+    "description": "Your pocket reference for MAA YOJANA medical packages. AI-powered Smart Search, package codes, rates, documents, and more.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
+    "categories": ["medical", "health", "reference", "books"],
     "icons": [
         {
             "src": "icons/Icon-192.png",

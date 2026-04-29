@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 
 <head>
   <!--
@@ -19,109 +19,184 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="MediPackages - Your Healthcare Package Companion">
+  <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
+
+  <!-- SEO Meta Tags -->
+  <meta name="description" content="MediPackages — Your pocket reference for MAA YOJANA (Mukhyamantri Ayushman Arogya) medical packages. Instantly search package codes, rates, required documents, implant details, and more.">
+  <meta name="keywords" content="MediPackages, MAA YOJANA, Ayushman Arogya, medical packages, TPA, pre-authorization, health packages, PMJAY, Rajasthan">
+  <meta name="author" content="MediPackages Team">
+  <meta name="theme-color" content="#0080FF" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0F172A" media="(prefers-color-scheme: dark)">
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:title" content="MediPackages — MAA YOJANA Package Reference">
+  <meta property="og:description" content="Instantly search MAA YOJANA medical packages with AI-powered Smart Search. Find codes, rates, documents, implants, and stratifications.">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="icons/Icon-512.png">
 
   <!-- Mobile web app meta tags -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="MediPackages">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
 
-  <title>MediPackages</title>
+  <title>MediPackages — MAA YOJANA Package Reference</title>
   <link rel="manifest" href="manifest.json">
-  <meta name="google-signin-client_id" content="75260101878-96smc4vhrh1p8hhvbe5h1lk00r9bs1ji.apps.googleusercontent.com">
 
-  <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" name="viewport">
+  <!-- Preconnect to critical origins for faster loading -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 
   <style id="splash-screen-style">
-    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
-
-    *,
-    *::before,
-    *::after {
+    *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
       padding: 0;
     }
 
-    html {
-      height: 100%;
-    }
+    html { height: 100%; }
 
     body {
       margin: 0;
       min-height: 100%;
-      background: #0a0e27;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      /* Adaptive background: dark by default, light for prefers-light */
+      background: #0F172A;
+    }
+
+    @media (prefers-color-scheme: light) {
+      body { background: #F5F8FF; }
+    }
+
+    /* ── Premium Splash Screen ── */
+    #splash {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+      transition: opacity 0.4s ease-out;
+    }
+
+    #splash.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #splash-icon {
+      width: 80px;
+      height: 80px;
+      border-radius: 20px;
+      animation: pulse-icon 2s ease-in-out infinite;
+    }
+
+    #splash-title {
+      margin-top: 20px;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: #fff;
+    }
+
+    #splash-subtitle {
+      margin-top: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.5);
+    }
+
+    @media (prefers-color-scheme: light) {
+      #splash-title { color: #0F172A; }
+      #splash-subtitle { color: rgba(15, 23, 42, 0.45); }
+    }
+
+    /* Smooth loader bar */
+    #splash-loader {
+      margin-top: 32px;
+      width: 160px;
+      height: 3px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.1);
       overflow: hidden;
     }
 
-    /* ── SPLASH SCREEN ─────────────────────────────────── */
+    @media (prefers-color-scheme: light) {
+      #splash-loader { background: rgba(0, 128, 255, 0.1); }
+    }
+
+    #splash-loader-bar {
+      height: 100%;
+      width: 40%;
+      border-radius: 3px;
+      background: linear-gradient(90deg, #3B82F6, #60A5FA);
+      animation: loader-slide 1.2s ease-in-out infinite;
+    }
+
+    @keyframes loader-slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(400%); }
+    }
+
+    @keyframes pulse-icon {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.05); opacity: 0.85; }
+    }
   </style>
 
   <script id="splash-screen-script">
     function removeSplashFromWeb() {
-      // Reverted to minimal standard bootstrap behavior
+      var splash = document.getElementById('splash');
+      if (splash) {
+        splash.classList.add('fade-out');
+        setTimeout(function() { splash.remove(); }, 400);
+      }
+      // Clean up splash styles to save memory
+      var style = document.getElementById('splash-screen-style');
+      if (style) style.remove();
     }
-    // Fluter web engine fires this event when the first frame is rendered
     window.addEventListener('flutter-first-frame', function() {
       removeSplashFromWeb();
     });
+    // Safety fallback: remove splash after 15s even if Flutter hasn't fired
+    setTimeout(function() { removeSplashFromWeb(); }, 15000);
   </script>
 </head>
 
 <body>
-  <script src='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs' type='module'></script>
+  <!-- PDF.js — loaded async to not block initial paint -->
+  <script src='https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.min.mjs' type='module' async></script>
   <script type='module'>
     var { pdfjsLib } = globalThis;
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.mjs';
-
+    if (pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/build/pdf.worker.mjs';
+    }
     var pdfRenderOptions = {
       cMapUrl: 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.6.82/cmaps/',
       cMapPacked: true,
     }
   </script>
 
-  <!-- ── Standard Loading indicator before Flutter boots ───────────────────────────────── -->
-  <div class="loading">
-     <style>
-       .loading {
-         display: flex;
-         justify-content: center;
-         align-items: center;
-         margin: 0;
-         position: absolute;
-         top: 50%;
-         left: 50%;
-         -ms-transform: translate(-50%, -50%);
-         transform: translate(-50%, -50%);
-       }
-       .loader {
-         border: 4px solid #f3f3f3;
-         border-radius: 50%;
-         border-top: 4px solid #3498db;
-         width: 30px;
-         height: 30px;
-         -webkit-animation: spin 1s linear infinite; /* Safari */
-         animation: spin 1s linear infinite;
-       }
-       @-webkit-keyframes spin {
-         0% { -webkit-transform: rotate(0deg); }
-         100% { -webkit-transform: rotate(360deg); }
-       }
-       @keyframes spin {
-         0% { transform: rotate(0deg); }
-         100% { transform: rotate(360deg); }
-       }
-     </style>
-     <div class="loader"></div>
+  <!-- ── Branded Splash Screen ── -->
+  <div id="splash">
+    <img id="splash-icon" src="icons/Icon-192.png" alt="MediPackages" width="80" height="80">
+    <div id="splash-title">MediPackages</div>
+    <div id="splash-subtitle">MAA YOJANA Reference</div>
+    <div id="splash-loader">
+      <div id="splash-loader-bar"></div>
+    </div>
   </div>
 
-  <script src="flutter_bootstrap.js" async=""></script>
-
+  <script src="flutter_bootstrap.js" async></script>
 
 </body>
 
