@@ -26,11 +26,18 @@ class LottieLoader extends StatelessWidget {
         _animationUrl,
         frameBuilder: (ctx, dotlottie) {
           if (dotlottie != null) {
-            return Lottie.memory(
-              dotlottie.animations.values.single,
-              fit: BoxFit.contain,
-              repeat: true,
-              animate: true,
+            final isDark = Theme.of(context).brightness == Brightness.dark;
+            return ColorFiltered(
+              colorFilter: ColorFilter.mode(
+                isDark ? Colors.white : Theme.of(context).primaryColor,
+                BlendMode.srcATop,
+              ),
+              child: Lottie.memory(
+                dotlottie.animations.values.single,
+                fit: BoxFit.contain,
+                repeat: true,
+                animate: true,
+              ),
             );
           }
           // Fallback while Lottie is loading from network

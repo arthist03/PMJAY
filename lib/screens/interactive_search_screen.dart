@@ -160,17 +160,25 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
     if (await canLaunchUrl(mailtoUri)) {
       await launchUrl(mailtoUri);
-      return;
+    } else {
+      if (ctx.mounted) {
+        ScaffoldMessenger.of(ctx).showSnackBar(
+          const SnackBar(
+            content: Text('Could not open email client. Please email claimsure.packages@gmail.com directly.'),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
     }
 
-    if (ctx.mounted) {
-      ScaffoldMessenger.of(ctx).showSnackBar(
-        const SnackBar(
-          content: Text('Could not open email client. Please email claimsure.packages@gmail.com directly.'),
-          duration: Duration(seconds: 3),
-        ),
-      );
-    }
+    // Also log the request to Firestore so it shows in the admin panel
+    AiUsageTrackerService.submitAiAccessRequest(
+      userName: name,
+      userEmail: email,
+      hospital: hospital,
+      position: position,
+      department: auth.userDepartment,
+    );
   }
 
   Future<void> _launchAiLimitExceededEmailRequest(BuildContext ctx) async {
@@ -696,14 +704,33 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     }
   }
 
+  StreamSubscription<AiLimitStatus>? _aiStatusSubscription;
+
   @override
   void initState() {
     super.initState();
     _service = InteractiveSearchService(
       apiBaseUrl: AppConfig.baseUrl,
     );
+
+    // Listen for real-time AI access changes to auto-unlock the screen
+    _aiStatusSubscription = AiUsageTrackerService.watchLimitStatus().listen((status) {
+      if (!mounted) return;
+      if (status.aiEnabled && _aiAccessDenied) {
+        setState(() => _aiAccessDenied = false);
+        _startSearch(); // Auto-restart search when granted
+      } else if (!status.aiEnabled && !_aiAccessDenied) {
+        // Only set denied if we've already initialized once
+        if (_initialized) {
+          setState(() => _aiAccessDenied = true);
+        }
+      }
+    });
+
     _startSearch();
   }
+
+
 
   Future<void> _startSearch() async {
     _primarySelectedInFlow = false;
@@ -737,7 +764,16 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       String? selectedPatientType = detectedPatientType;
 
       // Mutable keyword list for chip-input
-      final List<String> editableKeywords = kwList.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList();
+      final List<String> editableKeywords = [];
+      for (final kw in kwList) {
+        final str = kw.toString().trim();
+        if (str.isEmpty) continue;
+        if (str.contains(',')) {
+          editableKeywords.addAll(str.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty));
+        } else {
+          editableKeywords.add(str);
+        }
+      }
       final chipInputController = TextEditingController();
 
       final Map<String, dynamic>? result = await showDialog<Map<String, dynamic>>(
@@ -3987,9 +4023,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       }
 
       final isStandalone = selectedType == 'Stand Alone';
-      final isManualFlow = optionId.startsWith('manual_add');
 
-      if ((pickedPrimary || isManualFlow) && selectedOption != null && !isStandalone) {
+      if (selectedOption != null && !isStandalone) {
         await _openImplantStratificationSelectorIfNeeded(
           context,
           selectedOption,
@@ -4004,19 +4039,20 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       if (_isAiLimitReachedMessage(err)) {
         return;
       }
-      final isRuleViolation =
-          lower.contains('rule violation') ||
-          lower.contains('stand-alone') ||
-          lower.contains('stand alone') ||
-          lower.contains('cannot be combined') ||
-          lower.contains('cannot add') ||
-          lower.contains('only be booked');
 
-      if (isRuleViolation) {
-        // Full-screen state handled by build method already.
-      } else {
-        // Other errors also handled by build method error state
-      }
+      // Show the error via SnackBar so the user knows exactly why the selection failed.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(err.isNotEmpty ? err : 'An error occurred. Please try again.'),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
+        ),
+      );
+      
+      // Clear the error so the UI stays on the current step and the user can pick another option
+      // without getting stuck in a full-screen error state.
+      service.clearError();
     }
   }
 
@@ -4726,6 +4762,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
   @override
   void dispose() {
+    _aiStatusSubscription?.cancel();
     if (!_flowCompleted && _initialized) {
       FunnelAnalyticsService.trackSmartSearchAbandon(
         widget.initialQuery,
@@ -4734,6 +4771,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       );
     }
     _service.dispose();
+    _keywordController.dispose();
     super.dispose();
   }
 }

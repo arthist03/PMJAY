@@ -9,6 +9,12 @@ export const useCollection = (collectionName, constraints = []) => {
     const [error, setError] = useState(null);
 
     useEffect(() => {
+        if (!collectionName) {
+            setData([]);
+            setLoading(false);
+            return;
+        }
+
         setLoading(true);
         const ref = collection(db, collectionName);
         const q = query(ref, ...constraints);

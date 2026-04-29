@@ -91,6 +91,18 @@ service cloud.firestore {
       allow read, update, delete: if isAdmin();
     }
 
+    // AI Access Requests (users request AI → admin approves)
+    match /aiAccessRequests/{requestId} {
+      // Users can create their own request (requestId = uid)
+      allow create: if isSignedIn() && requestId == request.auth.uid;
+      
+      // Users can update their own, OR super_admins can update
+      allow update: if (isSignedIn() && requestId == request.auth.uid) || isSuperAdmin();
+      
+      // Admins can read and delete requests
+      allow read, delete: if isSuperAdmin();
+    }
+
     // DENY all other collections by default (no wildcard admin rule)
     // Admins manage data through the admin panel which should use 
     // Firebase Admin SDK (server-side) with elevated privileges.

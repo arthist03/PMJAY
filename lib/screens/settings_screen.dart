@@ -852,6 +852,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       }
     }
+
+    // Also log the request to Firestore so it shows in the admin panel
+    AiUsageTrackerService.submitAiAccessRequest(
+      userName: name,
+      userEmail: email,
+      hospital: hospital,
+      position: position,
+      department: auth.userDepartment,
+    );
   }
 
   Widget _buildTodayUsageRing(ThemeData theme, _AiUsageView usage) {

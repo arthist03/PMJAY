@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Download, Bot, Gauge, RotateCcw } from 'lucide-react';
 import { format } from 'date-fns';
-import { doc, increment, updateDoc } from 'firebase/firestore';
+import { doc, increment, updateDoc, writeBatch } from 'firebase/firestore';
 import toast from 'react-hot-toast';
 import Layout from '../components/Layout';
 import DataTable from '../components/DataTable';
@@ -119,6 +119,44 @@ const AIUsage = () => {
       await updateDoc(doc(db, 'users', selectedUserId), { 'streak.currentStreak': num });
       toast.success(`Streak set to ${num} days`);
     } catch (e) { toast.error('Failed to update streak'); }
+  };
+
+  const handleBulkSetLimit = async () => {
+    if (currentUser?.role !== 'super_admin') {
+      toast.error('Only Super Admin can perform bulk updates.');
+      return;
+    }
+
+    const val = window.prompt("Enter the new AI limit for ALL users (e.g., 15000):", "15000");
+    if (!val) return;
+
+    const newLimit = parseInt(val, 10);
+    if (isNaN(newLimit) || newLimit < 0) {
+      toast.error('Invalid limit amount. Please enter a positive number.');
+      return;
+    }
+
+    if (!window.confirm(`Are you sure you want to set the AI limit to ${newLimit.toLocaleString()} for ALL users?`)) {
+      return;
+    }
+
+    const toastId = toast.loading('Updating all users...');
+    try {
+      const batch = writeBatch(db);
+      let count = 0;
+      users.forEach(u => {
+        if (u.role !== 'super_admin') {
+          const ref = doc(db, 'users', u.id);
+          batch.update(ref, { aiLimit: newLimit });
+          count++;
+        }
+      });
+      await batch.commit();
+      toast.success(`Successfully updated limit to ${newLimit.toLocaleString()} for ${count} users.`, { id: toastId });
+    } catch (e) {
+      console.error(e);
+      toast.error('Failed to bulk update limits.', { id: toastId });
+    }
   };
 
   const filteredRows = useMemo(() => {
@@ -297,9 +335,16 @@ const AIUsage = () => {
         <div>
           <h1>AI Usage</h1>
         </div>
-        <button className="btn btn-success" onClick={handleExport}>
-          <Download size={16} style={{ marginRight: 8 }} /> Export AI Report
-        </button>
+        <div style={{ display: 'flex', gap: '10px' }}>
+          {currentUser?.role === 'super_admin' && (
+            <button className="btn btn-danger" onClick={handleBulkSetLimit} style={{ backgroundColor: 'var(--primary-blue)' }}>
+              Bulk Set Limit
+            </button>
+          )}
+          <button className="btn btn-success" onClick={handleExport}>
+            <Download size={16} style={{ marginRight: 8 }} /> Export AI Report
+          </button>
+        </div>
       </div>
 
       <div className="stats-grid">

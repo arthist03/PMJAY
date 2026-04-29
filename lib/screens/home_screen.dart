@@ -430,6 +430,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       }
     }
 
+    // Also log the request to Firestore so it shows in the admin panel
+    AiUsageTrackerService.submitAiAccessRequest(
+      userName: name,
+      userEmail: email,
+      hospital: hospital,
+      position: position,
+      department: auth.userDepartment,
+    );
+
     // In dialog contexts we close the current route; in page-card contexts we keep the screen open.
     if (closeCurrentRoute && ctx.mounted) {
       Navigator.of(ctx).pop();
@@ -3837,8 +3846,8 @@ class _SnakeBorderContainerState extends State<_SnakeBorderContainer> with Singl
               : ((1.0 - _controller.value) / 0.5);
           double easedT = Curves.easeInOut.transform(t);
 
-          // Pulsing glow opacity: 0.0 → 0.45 → 0.0
-          double glowOpacity = easedT * 0.45;
+          // Pulsing glow opacity
+          double glowOpacity = easedT * (widget.isDark ? 0.45 : 0.25);
           // Subtle scale pulse: 1.0 → 1.03 → 1.0
           double scale = 1.0 + (easedT * 0.03);
 
@@ -3850,7 +3859,7 @@ class _SnakeBorderContainerState extends State<_SnakeBorderContainer> with Singl
                 borderRadius: BorderRadius.circular(8),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(0xFF3B82F6).withOpacity(glowOpacity),
+                    color: (widget.isDark ? const Color(0xFF3B82F6) : Theme.of(context).colorScheme.primary).withOpacity(glowOpacity),
                     blurRadius: 12 + (easedT * 6),
                     spreadRadius: easedT * 2,
                   ),
@@ -3872,11 +3881,17 @@ class _SnakeBorderContainerState extends State<_SnakeBorderContainer> with Singl
                 center: Alignment.center,
                 startAngle: 0.0,
                 endAngle: 2 * 3.141592653589793,
-                colors: const [
+                colors: widget.isDark ? const [
                   Colors.transparent,
                   Colors.transparent,
                   Color(0xFF60A5FA), // bright tail
                   Colors.white,      // bright head
+                  Colors.transparent,
+                ] : const [
+                  Colors.transparent,
+                  Colors.transparent,
+                  Color(0xFF93C5FD), // light blue tail
+                  Color(0xFF3B82F6), // vibrant blue head
                   Colors.transparent,
                 ],
                 stops: const [0.0, 0.5, 0.9, 1.0, 1.0],
@@ -3884,7 +3899,7 @@ class _SnakeBorderContainerState extends State<_SnakeBorderContainer> with Singl
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF2C65E8).withOpacity(widget.isDark ? 0.28 : 0.20),
+                color: const Color(0xFF2C65E8).withOpacity(widget.isDark ? 0.28 : 0.15),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),

@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Search, Download, Edit2, Eye, UserX, UserCheck, Filter, Send, Users as UsersIcon, Target, Sparkles } from 'lucide-react';
+import { Search, Download, Edit2, Eye, UserX, UserCheck, Filter, Send, Users as UsersIcon, Target, Sparkles, Mail, CheckCircle, XCircle, Clock, Zap } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import Sidebar from '../components/Sidebar';
@@ -16,7 +16,11 @@ import '../styles/global.css';
 const Users = () => {
     const { user: currentUser } = useAuth();
     const { data: users, loading } = useCollection('users');
+    const { data: aiAccessRequests, loading: loadingRequests } = useCollection(
+        currentUser?.role === 'super_admin' ? 'aiAccessRequests' : null
+    );
     const { updateDocument, setDocument } = useFirestore('users');
+    const { updateDocument: updateRequest } = useFirestore('aiAccessRequests');
     const { exportToExcel } = useExport();
 
     // AI access is now opt-in: new users start with aiEnabled=false.
@@ -44,6 +48,69 @@ const Users = () => {
     const [isPushing, setIsPushing] = useState(false);
 
     const [confirmDialog, setConfirmDialog] = useState(null); // { message, onConfirm, type }
+
+    // AI Access Requests — pending requests that need admin attention
+    const pendingRequests = useMemo(() => {
+        return (aiAccessRequests || []).filter(r => r.status === 'pending');
+    }, [aiAccessRequests]);
+
+    // ── Grant AI Access from request card ──
+    const handleGrantFromRequest = async (request) => {
+        if (!currentUser || currentUser.role !== 'super_admin') return;
+        try {
+            // 1. Enable AI on the user doc
+            await updateDocument(request.uid, { aiEnabled: true });
+            // 2. Mark request as approved
+            await updateRequest(request.id, { status: 'approved', approvedAt: new Date() });
+            toast.success(`✅ AI access granted to ${request.userName}`);
+
+            // 3. Automatically open the confirmation mail
+            handleSendConfirmationMail(request);
+        } catch {
+            toast.error('Failed to grant AI access.');
+        }
+    };
+
+    // ── Send confirmation mail via mailto ──
+    const handleSendConfirmationMail = (request) => {
+        const name = request.userName || 'User';
+        const firstName = name.split(' ')[0];
+        const email = request.userEmail;
+
+        const subject = encodeURIComponent(`\u{1F389} AI Access Granted — Welcome, ${firstName}!`);
+        const body = encodeURIComponent(
+            `Hi ${firstName},\n\n` +
+            `\u{2728} Great news! Your AI access has been ACTIVATED on MediPackages.\n\n` +
+            `You now have access to:\n` +
+            `\u{1F9E0}  Smart Search — AI-powered package recommendations\n` +
+            `\u{1F4F7}  OCR Scanner — Scan and extract package data instantly\n\n` +
+            `\u{1F680} Getting Started:\n` +
+            `1. Open MediPackages app\n` +
+            `2. Switch to \u{2728} Smart Search mode on the home screen\n` +
+            `3. Type your query in natural language (e.g. "knee replacement")\n` +
+            `4. Let AI guide you step-by-step to the right packages\n\n` +
+            `\u{1F4CA} Your AI Quota:\n` +
+            `• Daily Token Limit: 100,000 tokens\n` +
+            `• Resets every day at 12:00 AM IST\n` +
+            `• Use the Settings screen to monitor your usage\n\n` +
+            `If you have any questions, feel free to reach out.\n\n` +
+            `Best regards,\n` +
+            `Team MediPackages \u{1F48A}`
+        );
+
+        window.open(`mailto:${email}?subject=${subject}&body=${body}`, '_self');
+        toast.success(`Mail client opened for ${firstName}`);
+    };
+
+    // ── Dismiss request ──
+    const handleDismissRequest = async (request) => {
+        try {
+            await updateRequest(request.id, { status: 'dismissed', dismissedAt: new Date() });
+            toast.success('Request dismissed');
+        } catch {
+            toast.error('Failed to dismiss request.');
+        }
+    };
 
 
 
@@ -415,6 +482,93 @@ const Users = () => {
                     </select>
                 </div>
             </div>
+
+            {/* ━━ AI ACCESS REQUESTS SECTION ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */}
+            {currentUser && currentUser.role === 'super_admin' && (
+                <div className="ai-requests-section">
+                    <div className="ai-requests-header">
+                        <div className="ai-requests-title">
+                            <div className="ai-requests-icon-wrap">
+                                <Zap size={18} />
+                            </div>
+                            <h2>AI Access Requests</h2>
+                            {pendingRequests.length > 0 && (
+                                <span className="ai-requests-badge">{pendingRequests.length}</span>
+                            )}
+                        </div>
+                        <p className="ai-requests-subtitle">Users requesting AI feature access</p>
+                    </div>
+
+                    {pendingRequests.length > 0 ? (
+                        <div className="ai-requests-grid">
+                            {pendingRequests.map((req, i) => (
+                                <div
+                                    key={req.id}
+                                    className="ai-request-card"
+                                    style={{ animationDelay: `${i * 0.08}s` }}
+                                >
+                                    <div className="ai-req-top">
+                                        <div className="ai-req-avatar">
+                                            {(req.userName || '?')[0].toUpperCase()}
+                                        </div>
+                                        <div className="ai-req-info">
+                                            <strong>{req.userName || 'Unknown'}</strong>
+                                            <span className="ai-req-email">{req.userEmail || '-'}</span>
+                                        </div>
+                                        <div className="ai-req-time">
+                                            <Clock size={12} />
+                                            {req.requestedAt && typeof req.requestedAt.toDate === 'function'
+                                                ? format(req.requestedAt.toDate(), 'dd MMM, h:mm a')
+                                                : 'Just now'}
+                                        </div>
+                                    </div>
+                                    <div className="ai-req-details">
+                                        {req.hospital && (
+                                            <span className="ai-req-tag">🏥 {req.hospital}</span>
+                                        )}
+                                        {req.position && (
+                                            <span className="ai-req-tag">💼 {req.position}</span>
+                                        )}
+                                        {(req.department || users?.find(u => u.id === req.uid)?.department) && (
+                                            <span className="ai-req-tag">🏛️ {req.department || users?.find(u => u.id === req.uid)?.department}</span>
+                                        )}
+                                    </div>
+                                    <div className="ai-req-actions">
+                                        <button
+                                            className="ai-req-btn grant"
+                                            onClick={() => handleGrantFromRequest(req)}
+                                            title="Grant AI Access"
+                                        >
+                                            <CheckCircle size={15} />
+                                            <span>Grant Access</span>
+                                        </button>
+                                        <button
+                                            className="ai-req-btn dismiss"
+                                            onClick={() => handleDismissRequest(req)}
+                                            title="Dismiss request"
+                                        >
+                                            <XCircle size={14} />
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <div style={{
+                            padding: '2.5rem',
+                            textAlign: 'center',
+                            background: '#f8fafc',
+                            borderRadius: '16px',
+                            border: '1.5px dashed #cbd5e1',
+                            color: '#64748b',
+                            fontSize: '0.9rem',
+                            fontWeight: '600'
+                        }}>
+                            No pending AI access requests at the moment.
+                        </div>
+                    )}
+                </div>
+            )}
 
             <div className="card">
                 <DataTable
@@ -1212,6 +1366,242 @@ const Users = () => {
           .personalization-alert { flex-direction: column; gap: 6px; }
 
           .premium-input { padding: 0.7rem 0.85rem; font-size: 0.88rem; }
+          .ai-requests-grid { grid-template-columns: 1fr; }
+          .ai-req-actions { flex-direction: column; }
+          .ai-req-btn { width: 100%; justify-content: center; }
+        }
+
+        /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+           AI ACCESS REQUESTS — Premium Glassmorphism 
+           ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+        .ai-requests-section {
+            margin-bottom: 1.5rem;
+            animation: fadeInUp 0.5s ease-out;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(16px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .ai-requests-header {
+            margin-bottom: 1rem;
+        }
+
+        .ai-requests-title {
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .ai-requests-title h2 {
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #0f172a;
+            margin: 0;
+        }
+
+        .ai-requests-icon-wrap {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
+        }
+
+        .ai-requests-badge {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+            font-size: 0.72rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            min-width: 22px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(239, 68, 68, 0.35);
+            animation: badgePulse 2s infinite;
+        }
+
+        @keyframes badgePulse {
+            0%, 100% { box-shadow: 0 2px 8px rgba(239, 68, 68, 0.35); }
+            50% { box-shadow: 0 2px 16px rgba(239, 68, 68, 0.6); }
+        }
+
+        .ai-requests-subtitle {
+            font-size: 0.82rem;
+            color: #64748b;
+            margin: 4px 0 0 42px;
+        }
+
+        .ai-requests-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+            gap: 1rem;
+        }
+
+        .ai-request-card {
+            background: linear-gradient(135deg, #ffffff 0%, #f8faff 100%);
+            border: 1.5px solid #e0e7ff;
+            border-radius: 16px;
+            padding: 1.15rem;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            animation: cardSlideIn 0.4s ease-out both;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .ai-request-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #6366f1, #8b5cf6, #a78bfa);
+            border-radius: 16px 16px 0 0;
+        }
+
+        @keyframes cardSlideIn {
+            from { opacity: 0; transform: translateY(12px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .ai-request-card:hover {
+            border-color: #a5b4fc;
+            box-shadow: 0 8px 28px rgba(99, 102, 241, 0.12);
+            transform: translateY(-2px);
+        }
+
+        .ai-req-top {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.85rem;
+        }
+
+        .ai-req-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #6366f1, #8b5cf6);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 1rem;
+            flex-shrink: 0;
+            box-shadow: 0 3px 10px rgba(99, 102, 241, 0.25);
+        }
+
+        .ai-req-info {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+
+        .ai-req-info strong {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #0f172a;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ai-req-email {
+            font-size: 0.78rem;
+            color: #64748b;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .ai-req-time {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.72rem;
+            color: #94a3b8;
+            font-weight: 600;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .ai-req-details {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-bottom: 0.85rem;
+        }
+
+        .ai-req-tag {
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 3px 9px;
+            border-radius: 8px;
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #e2e8f0;
+        }
+
+        .ai-req-actions {
+            display: flex;
+            gap: 0.45rem;
+            flex-wrap: wrap;
+        }
+
+        .ai-req-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 0.45rem 0.75rem;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            border: 1.5px solid transparent;
+            cursor: pointer;
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .ai-req-btn.grant {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            box-shadow: 0 3px 10px rgba(16, 185, 129, 0.25);
+        }
+
+        .ai-req-btn.grant:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 5px 16px rgba(16, 185, 129, 0.35);
+        }
+
+        .ai-req-btn.mail {
+            background: linear-gradient(135deg, #6366f1, #4f46e5);
+            color: white;
+            box-shadow: 0 3px 10px rgba(99, 102, 241, 0.25);
+        }
+
+        .ai-req-btn.mail:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 5px 16px rgba(99, 102, 241, 0.35);
+        }
+
+        .ai-req-btn.dismiss {
+            background: transparent;
+            border-color: #fee2e2;
+            color: #ef4444;
+            padding: 0.45rem;
+        }
+
+        .ai-req-btn.dismiss:hover {
+            background: #fef2f2;
+            border-color: #fca5a5;
         }
       `}</style>
         </Layout>

@@ -218,6 +218,36 @@ class AiUsageTrackerService {
 
 
 
+  /// Writes an AI access request to Firestore so it shows in the admin panel.
+  /// Uses the user's UID as the document ID to prevent duplicate requests.
+  static Future<void> submitAiAccessRequest({
+    required String userName,
+    required String userEmail,
+    required String hospital,
+    required String position,
+    String? department,
+  }) async {
+    final currentUser = _auth.currentUser;
+    if (currentUser == null) return;
+
+    try {
+      final docRef = _firestore.collection('aiAccessRequests').doc(currentUser.uid);
+      await docRef.set({
+        'uid': currentUser.uid,
+        'userName': userName,
+        'userEmail': userEmail,
+        'hospital': hospital,
+        'position': position,
+        if (department != null && department.isNotEmpty) 'department': department,
+        'status': 'pending',
+        'requestedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      debugPrint('AI access request logged for ${currentUser.uid}');
+    } catch (e) {
+      debugPrint('Failed to log AI access request: $e');
+    }
+  }
+
   static Future<void> recordSmartSearch({
     required int promptTokens,
     required int completionTokens,
