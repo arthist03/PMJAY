@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:lottie/lottie.dart';
 import 'package:dotlottie_loader/dotlottie_loader.dart';
 
 /// A beautiful, lightweight Lottie loading animation widget.
 /// Uses the dotLottie format for maximum compression and performance.
+/// On web / low-end devices, shows an instant CSS-style fallback spinner
+/// while the Lottie animation downloads from the network.
 class LottieLoader extends StatelessWidget {
   final double size;
   final Color? backgroundColor;
@@ -19,6 +22,28 @@ class LottieLoader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final spinnerColor = isDark ? Colors.white : Theme.of(context).primaryColor;
+
+    // On web, use a lightweight Material spinner instead of downloading
+    // a Lottie from the network (saves bandwidth + instant display)
+    if (kIsWeb) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: Center(
+          child: SizedBox(
+            width: size * 0.4,
+            height: size * 0.4,
+            child: CircularProgressIndicator(
+              strokeWidth: 3,
+              valueColor: AlwaysStoppedAnimation<Color>(spinnerColor),
+            ),
+          ),
+        ),
+      );
+    }
+
     return SizedBox(
       width: size,
       height: size,
@@ -26,10 +51,9 @@ class LottieLoader extends StatelessWidget {
         _animationUrl,
         frameBuilder: (ctx, dotlottie) {
           if (dotlottie != null) {
-            final isDark = Theme.of(context).brightness == Brightness.dark;
             return ColorFiltered(
               colorFilter: ColorFilter.mode(
-                isDark ? Colors.white : Theme.of(context).primaryColor,
+                spinnerColor,
                 BlendMode.srcATop,
               ),
               child: Lottie.memory(
@@ -41,7 +65,16 @@ class LottieLoader extends StatelessWidget {
             );
           }
           // Fallback while Lottie is loading from network
-          return const SizedBox.shrink();
+          return Center(
+            child: SizedBox(
+              width: size * 0.4,
+              height: size * 0.4,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                valueColor: AlwaysStoppedAnimation<Color>(spinnerColor),
+              ),
+            ),
+          );
         },
       ),
     );

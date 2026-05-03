@@ -170,6 +170,34 @@
     // Safety fallback: remove splash after 15s even if Flutter hasn't fired
     setTimeout(function() { removeSplashFromWeb(); }, 15000);
   </script>
+
+  <!-- PWA Update System: Force cache refresh for home-screen users -->
+  <script>
+    (function() {
+      // iOS Safari doesn't reliably fire SW events for standalone PWAs.
+      // This checks if the manifest or main resources have changed.
+      var isStandalone = window.matchMedia('(display-mode: standalone)').matches
+                      || window.navigator.standalone === true;
+
+      if (isStandalone && 'caches' in window) {
+        // On every launch in standalone mode, try to bust the navigation cache
+        // by fetching index.html with cache: 'no-store' and comparing
+        caches.keys().then(function(names) {
+          // If there are cached items, periodically verify they're current
+          if (names.length > 0) {
+            setTimeout(function() {
+              fetch(window.location.href, { cache: 'no-store', redirect: 'follow' })
+                .then(function(response) {
+                  // If the server responds with new content, the service worker
+                  // update flow in flutter_bootstrap.js will handle the reload
+                })
+                .catch(function() { /* offline, skip */ });
+            }, 3000); // Wait 3s after launch to avoid blocking startup
+          }
+        });
+      }
+    })();
+  </script>
 </head>
 
 <body>

@@ -2,6 +2,8 @@
     "name": "MediPackages — MAA YOJANA Reference",
     "short_name": "MediPackages",
     "start_url": ".",
+    "scope": ".",
+    "id": "/",
     "display": "standalone",
     "background_color": "#0F172A",
     "theme_color": "#0080FF",

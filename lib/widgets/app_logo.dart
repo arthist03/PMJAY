@@ -15,6 +15,9 @@ class AppLogo extends StatelessWidget {
         child: Image.asset(
           'assets/icon/icon.png',
           fit: BoxFit.contain,
+          // Decode at display size to avoid loading the full 7.6 MB bitmap
+          cacheWidth: (size * 2).toInt(), // 2x for retina
+          cacheHeight: (size * 2).toInt(),
         ),
       ),
     );

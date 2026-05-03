@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -44,7 +45,8 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   late Animation<double> _logoRock;
   late Animation<double> _logoPulse;
 
-  final List<_ParticleSpec> _particles = List.generate(12, (i) {
+  // Fewer particles on web for performance on low-end devices
+  final List<_ParticleSpec> _particles = List.generate(kIsWeb ? 6 : 12, (i) {
     final random = math.Random(42 + i);
     return _ParticleSpec(
       dx: random.nextDouble(),
@@ -407,8 +409,10 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(28),
                                       child: Image.asset(
-                                        'assets/icon.png',
+                                        'assets/icon/icon.png',
                                         fit: BoxFit.cover,
+                                        cacheWidth: 220,
+                                        cacheHeight: 220,
                                       ),
                                     ),
                                   ),
