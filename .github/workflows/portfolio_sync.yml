@@ -27,7 +27,7 @@ jobs:
         run: echo "DUMMY_VAR=true" > env.txt
 
       - name: Build Web App
-        run: flutter build web --release --web-renderer html --base-href /app/
+        run: flutter build web --release --base-href /app/
 
       - name: Clone Portfolio and Push
         run: |
