@@ -50,12 +50,8 @@
   });
 })();
 
-// ── Load Flutter App with HTML renderer for performance ──
+// ── Load Flutter App ──
 _flutter.loader.load({
-  config: {
-    // HTML renderer is ~3x faster to load on low-end phones (no 2.5MB WASM download)
-    renderer: 'html',
-  },
   serviceWorker: {
     serviceWorkerVersion: {{flutter_service_worker_version}},
   },

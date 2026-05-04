@@ -83,8 +83,8 @@ class ResponsiveLayout {
   /// Child aspect ratio for package cards in grid
   static double packageCardAspectRatio(BuildContext ctx) {
     final cols = packageGridColumns(ctx);
-    if (cols >= 3) return 1.1;  // Taller cards to fit all content
-    if (cols == 2) return 1.2;
+    if (cols >= 3) return 0.82;  // Taller cards to fit variable-length content
+    if (cols == 2) return 0.88;
     return 3.2; // Single column — horizontal card
   }
 }

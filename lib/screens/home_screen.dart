@@ -113,7 +113,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     FunnelAnalyticsService.trackScreenView('home');
     WidgetsBinding.instance.addObserver(this);
     
-    if (!kIsWeb) {
+    // Web: skip native security entirely — freeRASP doesn't exist on web
+    if (kIsWeb) {
+      _isCheckingSecurity = false;
+    } else {
       SecurityManager.threatCauseNotifier.addListener(_onSecurityThreatDetected);
     }
     // Force-init the animation
@@ -701,7 +704,33 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     final authProvider = Provider.of<AuthService>(context);
 
     if (_isCheckingSecurity) {
-      return Scaffold(backgroundColor: theme.scaffoldBackgroundColor); // Blank while loading profile
+      // Show branded loading instead of blank white screen
+      return Scaffold(
+        backgroundColor: theme.scaffoldBackgroundColor,
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Image.asset(
+                'assets/icon/icon.png',
+                width: 72,
+                height: 72,
+                cacheWidth: 144,
+                cacheHeight: 144,
+              ),
+              const SizedBox(height: 24),
+              SizedBox(
+                width: 28,
+                height: 28,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  valueColor: AlwaysStoppedAnimation<Color>(theme.colorScheme.primary),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
     }
 
     if (!kIsWeb && SecurityManager.threatCause != null && !authProvider.isSecurityExempt) {
@@ -3234,7 +3263,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     final smartAccent = theme.colorScheme.primary;
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      clipBehavior: Clip.hardEdge,
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: theme.cardTheme.color,
         borderRadius: BorderRadius.circular(20),
@@ -3382,12 +3411,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                           const SizedBox(height: 6),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
-                            children: detailLines.take(3).map((line) {
+                            children: detailLines.take(2).map((line) {
                               return Padding(
                                 padding: const EdgeInsets.only(bottom: 4),
                                 child: Text(
                                   '• $line',
-                                  maxLines: 2,
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.w400,

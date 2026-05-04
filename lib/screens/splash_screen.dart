@@ -12,7 +12,7 @@ import 'home_screen.dart';
 import 'auth/onboarding_screen.dart';
 import 'disclaimer_screen.dart';
 import 'auth/login_screen.dart';
-import '../widgets/animated_medical_magnifier.dart';
+// animated_medical_magnifier import removed — unused in this file
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -60,10 +60,10 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   void initState() {
     super.initState();
 
-    // Main sequencer – 3 seconds
+    // Main sequencer – faster on web since HTML splash already showed branding
     _mainController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3000),
+      duration: Duration(milliseconds: kIsWeb ? 1500 : 3000),
     );
 
     // Pulse for root icon (matches pulse.xml: 1850ms)
