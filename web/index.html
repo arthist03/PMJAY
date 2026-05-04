@@ -256,7 +256,16 @@
     </div>
   </div>
 
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    (function() {
+      var bustedParam = new URLSearchParams(window.location.search).get('busted');
+      var scriptSrc = bustedParam ? "flutter_bootstrap.js?v=" + bustedParam : "flutter_bootstrap.js?v=4";
+      var script = document.createElement('script');
+      script.src = scriptSrc;
+      script.async = true;
+      document.body.appendChild(script);
+    })();
+  </script>
 
 </body>
 
