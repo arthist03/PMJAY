@@ -198,6 +198,24 @@
       }
     })();
   </script>
+
+  <!-- Auto-recovery for stale/broken Service Worker caches -->
+  <script>
+    window.addEventListener('unhandledrejection', function(event) {
+      if (event.reason && event.reason.toString().includes('FlutterLoader could not find a build compatible')) {
+        console.warn('Detected stale Flutter cache configuration. Purging service workers and reloading...');
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.getRegistrations().then(function(registrations) {
+            for(var i = 0; i < registrations.length; i++) {
+              registrations[i].unregister();
+            }
+            // Force reload from server
+            setTimeout(function() { window.location.reload(true); }, 500);
+          });
+        }
+      }
+    });
+  </script>
 </head>
 
 <body>
