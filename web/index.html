@@ -203,16 +203,30 @@
   <script>
     window.addEventListener('unhandledrejection', function(event) {
       if (event.reason && event.reason.toString().includes('FlutterLoader could not find a build compatible')) {
-        console.warn('Detected stale Flutter cache configuration. Purging service workers and reloading...');
-        if ('serviceWorker' in navigator) {
-          navigator.serviceWorker.getRegistrations().then(function(registrations) {
-            for(var i = 0; i < registrations.length; i++) {
-              registrations[i].unregister();
-            }
-            // Force reload from server
-            setTimeout(function() { window.location.reload(true); }, 500);
-          });
+        console.warn('Detected stale Flutter cache configuration. Purging service workers and caches...');
+        
+        var promises = [];
+        if ('caches' in window) {
+          promises.push(caches.keys().then(function(names) {
+            return Promise.all(names.map(function(name) { return caches.delete(name); }));
+          }));
         }
+        
+        if ('serviceWorker' in navigator) {
+          promises.push(navigator.serviceWorker.getRegistrations().then(function(registrations) {
+            return Promise.all(registrations.map(function(reg) { return reg.unregister(); }));
+          }));
+        }
+
+        Promise.all(promises).finally(function() {
+          var url = new URL(window.location.href);
+          if (!url.searchParams.has('busted')) {
+            url.searchParams.set('busted', new Date().getTime());
+            window.location.href = url.toString();
+          } else {
+            console.error('Cache busting failed. Please clear your site data manually.');
+          }
+        });
       }
     });
   </script>
