@@ -18,6 +18,7 @@ import '../services/ai_usage_tracker_service.dart';
 import '../services/smart_search_service.dart';
 import '../services/funnel_analytics_service.dart';
 import '../services/streak_service.dart';
+import '../services/subscription_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -66,6 +67,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               // 1. Profile Card
               _buildProfileCard(context, auth, theme, isDark),
+              const SizedBox(height: 16),
+
+              // 1b. Subscription Status Card
+              _buildSubscriptionCard(context, auth, theme, isDark),
               const SizedBox(height: 24),
 
               // 2. AI Usage & Rewards
@@ -286,7 +291,206 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  Widget _buildSubscriptionCard(BuildContext context, AuthService auth, ThemeData theme, bool isDark) {
+    final sub = auth.subscriptionStatus;
+    final isPro = sub.isPro;
+    final planName = sub.planDisplayName;
 
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: isPro
+            ? LinearGradient(
+                colors: isDark
+                    ? [const Color(0xFF4F46E5).withOpacity(0.2), const Color(0xFF7C3AED).withOpacity(0.15)]
+                    : [const Color(0xFFEEF2FF), const Color(0xFFF3E8FF)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        color: isPro ? null : (isDark ? const Color(0xFF1E293B) : Colors.white),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isPro
+              ? const Color(0xFF6366F1).withOpacity(0.4)
+              : (isDark ? Colors.white.withOpacity(0.1) : const Color(0xFFE2E8F0)),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: isPro
+                      ? const Color(0xFF6366F1).withOpacity(0.15)
+                      : (isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFF1F5F9)),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  isPro ? Icons.workspace_premium_rounded : Icons.account_circle_outlined,
+                  color: isPro ? const Color(0xFF6366F1) : (isDark ? Colors.white54 : const Color(0xFF64748B)),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Account',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Text(
+                          'Subscription: ',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: theme.textTheme.bodyMedium?.color,
+                          ),
+                        ),
+                        Text(
+                          isPro ? 'Active' : 'Not active',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: isPro ? const Color(0xFF10B981) : (isDark ? Colors.white54 : const Color(0xFF94A3B8)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              if (isPro)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    planName.toUpperCase(),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          // Token quota and plan details
+          Row(
+            children: [
+              Expanded(
+                child: _buildSubDetailItem(
+                  'Daily AI Quota',
+                  '${NumberFormat('#,###').format(sub.dailyTokenLimit)} tokens',
+                  isDark,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildSubDetailItem(
+                  isPro ? (sub.isTrialing ? 'Trial Ends' : 'Renews On') : 'Plan',
+                  isPro && sub.endDate != null
+                      ? DateFormat('dd MMM yyyy').format(sub.endDate!)
+                      : (isPro ? 'Active' : 'Free'),
+                  isDark,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Your account and subscription options are managed exclusively on our website at medipackages.app.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 12,
+              color: isDark ? Colors.white54 : const Color(0xFF64748B),
+            ),
+          ),
+          if (isPro) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: () async {
+                  final url = Uri.parse('https://medipackages.app/subscribe');
+                  if (await canLaunchUrl(url)) {
+                    await launchUrl(url, mode: LaunchMode.externalApplication);
+                  }
+                },
+                style: TextButton.styleFrom(
+                  backgroundColor: isDark ? Colors.white.withOpacity(0.06) : const Color(0xFFF1F5F9),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                ),
+                child: Text(
+                  'Manage subscription on website',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSubDetailItem(String label, String value, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withOpacity(0.05) : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+              letterSpacing: 0.3,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   void _showAiUsageBottomSheet(BuildContext context, AuthService auth, ThemeData theme, bool isDark) {
     showModalBottomSheet(

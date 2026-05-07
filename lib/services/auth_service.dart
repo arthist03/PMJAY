@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'notification_service.dart';
+import 'subscription_service.dart';
 
 class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -64,6 +65,12 @@ class AuthService extends ChangeNotifier {
   String? _userYearsOfExperience;
   String? get userYearsOfExperience => _userYearsOfExperience;
 
+  // ── Subscription ──
+  SubscriptionStatus _subscriptionStatus = SubscriptionStatus.free;
+  SubscriptionStatus get subscriptionStatus => _subscriptionStatus;
+  bool get isPro => _subscriptionStatus.isPro;
+  String get planDisplayName => _subscriptionStatus.planDisplayName;
+
   bool get shouldShowFeedback => _loginCount > 0 && _loginCount % 3 == 0;
 
   AuthService() {
@@ -103,6 +110,7 @@ class AuthService extends ChangeNotifier {
     _userCity = null;
     _loginCount = 0;
     _isSecurityExempt = false;
+    _subscriptionStatus = SubscriptionStatus.free;
   }
 
   // --- Auth Actions ---
@@ -422,6 +430,30 @@ class AuthService extends ChangeNotifier {
       _userYearsOfExperience = data['yearsOfExperience'];
       _loginCount = data['loginCount'] ?? 0;
       _isSecurityExempt = data['isSecurityExempt'] ?? false;
+
+        // ── Load Subscription Status ──
+        _subscriptionStatus = SubscriptionStatus.free;
+        final sub = data['subscription'];
+        if (sub is Map<String, dynamic>) {
+          final plan = (sub['plan'] ?? 'free').toString();
+          final status = (sub['status'] ?? 'none').toString();
+          final grantedBy = sub['grantedBy']?.toString();
+          DateTime? endDate;
+          DateTime? trialEndDate;
+          if (sub['endDate'] is Timestamp) {
+            endDate = (sub['endDate'] as Timestamp).toDate();
+          }
+          if (sub['trialEndDate'] is Timestamp) {
+            trialEndDate = (sub['trialEndDate'] as Timestamp).toDate();
+          }
+          _subscriptionStatus = SubscriptionStatus(
+            plan: plan,
+            status: status,
+            endDate: endDate,
+            trialEndDate: trialEndDate,
+            grantedBy: grantedBy,
+          );
+        }
       }
       // Handle Notification Scheduling & FCM Token capture
       if (!kIsWeb && _userName != null) {

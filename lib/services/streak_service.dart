@@ -113,6 +113,8 @@ class StreakService {
   }
 
   /// Check if a streak of 3 has been reached and auto-claim bonus.
+  /// Only Pro/Trial users earn bonus tokens — free users see streak
+  /// progress but do not receive token rewards.
   static Future<void> _checkAndClaimStreak(String uid) async {
     try {
       final userRef = _firestore.collection('users').doc(uid);
@@ -124,15 +126,29 @@ class StreakService {
       final claimsThisWeek = ((streak['claimsThisWeek'] ?? 0) as num).toInt();
       final bonusTokens = ((streak['bonusTokens'] ?? 0) as num).toInt();
 
+      // Check subscription plan — only Pro/Trial users earn bonus tokens
+      final sub = _safeMap(data['subscription']);
+      final plan = (sub['plan'] ?? 'free').toString();
+      final isPro = plan == 'pro' || plan == 'trial';
+
       if (currentStreak >= _streakRequired && claimsThisWeek < _maxClaimsPerWeek) {
-        // Auto-claim!
-        await userRef.update({
-          'streak.bonusTokens': bonusTokens + _bonusPerStreak,
-          'streak.claimsThisWeek': claimsThisWeek + 1,
-          'streak.currentStreak': 0, // Reset streak after claim
-          'streak.lastClaimDate': todayKey(),
-        });
-        debugPrint('🎉 Streak reward claimed! +$_bonusPerStreak bonus tokens (claim ${claimsThisWeek + 1}/$_maxClaimsPerWeek)');
+        if (isPro) {
+          // Pro user — award bonus tokens
+          await userRef.update({
+            'streak.bonusTokens': bonusTokens + _bonusPerStreak,
+            'streak.claimsThisWeek': claimsThisWeek + 1,
+            'streak.currentStreak': 0, // Reset streak after claim
+            'streak.lastClaimDate': todayKey(),
+          });
+          debugPrint('🎉 Streak reward claimed! +$_bonusPerStreak bonus tokens (claim ${claimsThisWeek + 1}/$_maxClaimsPerWeek)');
+        } else {
+          // Free user — reset streak but do NOT award tokens
+          await userRef.update({
+            'streak.currentStreak': 0,
+            'streak.lastClaimDate': todayKey(),
+          });
+          debugPrint('🔒 Streak reached but user is on Free plan — no bonus tokens awarded');
+        }
       }
     } catch (e) {
       debugPrint('❌ Streak claim check error: $e');

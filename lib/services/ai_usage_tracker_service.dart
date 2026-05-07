@@ -36,6 +36,7 @@ class AiUsageTrackerService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static final FirebaseAuth _auth = FirebaseAuth.instance;
   static const int _defaultDailyLimit = 15000;
+  static const int _proDailyLimit = 50000;
   static const Duration _istOffset = Duration(hours: 5, minutes: 30);
 
   static DateTime _toIst(DateTime value) {
@@ -135,11 +136,17 @@ class AiUsageTrackerService {
     final rawAiEnabled = data['aiEnabled'];
     final aiEnabled = rawAiEnabled == true;
     
-    // 1. Base Limit from document or fallback to default
-    int baseLimit = _asInt(data['aiLimit']) ?? _asInt(data['baseLimit']) ?? _defaultDailyLimit;
-    // Only use the default if the admin has not set a valid limit (i.e. field is null/absent). 
+    // 1. Determine base limit from subscription plan
+    //    Admin override (aiLimit field) takes priority over plan defaults.
+    final sub = (data['subscription'] is Map<String, dynamic>)
+        ? data['subscription'] as Map<String, dynamic>
+        : const <String, dynamic>{};
+    final plan = (sub['plan'] ?? 'free').toString();
+    final planDefault = (plan == 'pro' || plan == 'trial') ? _proDailyLimit : _defaultDailyLimit;
+    int baseLimit = _asInt(data['aiLimit']) ?? _asInt(data['baseLimit']) ?? planDefault;
+    // Only use the plan default if the admin has not set a valid limit (i.e. field is null/absent). 
     // Do NOT override an explicitly set limit, even if it is low.
-    if (baseLimit <= 0) baseLimit = _defaultDailyLimit;
+    if (baseLimit <= 0) baseLimit = planDefault;
     
     final resetCount = _asInt(usage['resetCount']) ?? _asInt(data['aiResetCount']) ?? 0;
     final dayKey = getUsageDayKey();

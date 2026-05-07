@@ -375,6 +375,18 @@ const Users = () => {
                 />
             )
         },
+        {
+            header: 'Plan',
+            width: '90px',
+            render: (row) => {
+                const sub = row.subscription || {};
+                const plan = sub.plan || 'free';
+                const grantedBy = sub.grantedBy;
+                if (plan === 'pro') return <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><Badge type="info" text="Pro" />{grantedBy === 'admin' && <span style={{ fontSize: '0.6rem', color: '#f59e0b' }}>🛡️</span>}</div>;
+                if (plan === 'trial') return <Badge type="warning" text="Trial" />;
+                return <Badge type="default" text="Free" />;
+            }
+        },
         ...(isSuperAdmin ? [
             {
                 header: 'AI Access',

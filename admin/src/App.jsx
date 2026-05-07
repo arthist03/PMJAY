@@ -12,6 +12,7 @@ const Activity = lazy(() => import('./pages/Activity'));
 const Feedback = lazy(() => import('./pages/Feedback'));
 const Settings = lazy(() => import('./pages/Settings'));
 const AppUpdates = lazy(() => import('./pages/AppUpdates'));
+const Subscriptions = lazy(() => import('./pages/Subscriptions'));
 
 const RouteLoader = () => (
   <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: '#334155' }}>
@@ -66,6 +67,12 @@ function App() {
             <Route path="/app-updates" element={
               <ProtectedRoute>
                 <AppUpdates />
+              </ProtectedRoute>
+            } />
+
+            <Route path="/subscriptions" element={
+              <ProtectedRoute>
+                <Subscriptions />
               </ProtectedRoute>
             } />
 

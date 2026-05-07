@@ -36,6 +36,7 @@ import '../security/security_manager.dart';
 import 'package:flutter/services.dart';
 import '../utils/responsive_utils.dart';
 import '../widgets/lottie_loader.dart';
+import '../widgets/pro_locked_overlay.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -113,11 +114,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     FunnelAnalyticsService.trackScreenView('home');
     WidgetsBinding.instance.addObserver(this);
     
-    // Web: skip native security entirely — freeRASP doesn't exist on web
+    // Security check is event-driven (ValueNotifier listener), not blocking.
+    // Resolve immediately: only block the UI if a threat is ALREADY detected.
     if (kIsWeb) {
       _isCheckingSecurity = false;
     } else {
       SecurityManager.threatCauseNotifier.addListener(_onSecurityThreatDetected);
+      // If no threat detected yet, show the home screen immediately.
+      // The listener will catch any threats that arrive later.
+      _isCheckingSecurity = SecurityManager.threatCause != null;
     }
     // Force-init the animation
     pulseAnim;
@@ -129,20 +134,27 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       final auth = context.read<AuthService>();
       final feedbackService = FeedbackService();
 
-      // Check for updates first
-      final updateInfo = await UpdateService.checkForUpdate();
+      // Load data in the background — home screen is already visible
+      // Run update check and data loading in parallel for speed
+      final results = await Future.wait([
+        UpdateService.checkForUpdate().catchError((_) => null),
+        ds.loadDataset('packages'),
+        ss.loadPackages(),
+      ]);
+
+      // Handle update info
+      final updateInfo = results[0] as Map<String, dynamic>?;
       if (updateInfo != null && mounted) {
         setState(() => _updateInfo = updateInfo);
         _showUpdateDialog(updateInfo);
       }
 
-      await ds.loadDataset('packages');
-      await ss.loadPackages();
+      if (!mounted) return;
 
       // Restore search state: if DataService has a stale search query
       // but the controller is empty (HomeScreen was re-created after navigation),
       // clear the stale query so all packages show
-      if (mounted && ds.currentSearchQuery.isNotEmpty && _searchController.text.isEmpty) {
+      if (ds.currentSearchQuery.isNotEmpty && _searchController.text.isEmpty) {
         ds.setSearch('');
       }
 
@@ -151,16 +163,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         auth.notifyAppLaunch();
         StreakService.trackActiveDay();
         
-        // Wait for profile to load for security exemption check
-        if (!auth.isSecurityExempt && SecurityManager.threatCause != null) {
-           setState(() { _isCheckingSecurity = false; });
+        // Re-check security after profile loads (for exemption)
+        if (!kIsWeb && !auth.isSecurityExempt && SecurityManager.threatCause != null) {
+           if (mounted) setState(() { _isCheckingSecurity = false; });
            return;
         }
 
         if (mounted) {
-           setState(() { 
-             _isCheckingSecurity = false;
-           });
+           setState(() { _isCheckingSecurity = false; });
            feedbackService.checkAndShowFeedback(context);
         }
       } else {
@@ -1584,6 +1594,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                              );
                              return;
                            }
+                           // ━━ Pro Subscription Gate for OCR ━━━━━━━━━━━━━━━
+                           final authService = Provider.of<AuthService>(context, listen: false);
+                           if (!authService.isPro) {
+                             // Show App Store compliant Pro gate
+                             ProLockedOverlay.show(context, featureName: 'OCR Scanner');
+                             return;
+                           }
                            // ━━ AI Access Gate for OCR ━━━━━━━━━━━━━━━━━━━━━━━━
                            AiUsageTrackerService.checkAiAccess().then((hasAccess) {
                              if (!mounted) return;
@@ -1630,6 +1647,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                                 Icon(Icons.document_scanner_outlined, size: 20, color: iconColor),
                                 const SizedBox(width: 12),
                                 Text('OCR Scanner', style: textStyle),
+                                if (!Provider.of<AuthService>(context, listen: false).isPro) ...[
+                                  const SizedBox(width: 6),
+                                  Icon(Icons.lock_outline_rounded, size: 14, color: iconColor.withOpacity(0.4)),
+                                ],
                               ],
                             ),
                           ),
