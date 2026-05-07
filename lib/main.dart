@@ -65,15 +65,18 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // [WEB] Edge-to-edge: paint behind the status bar to eliminate white band
+  // Edge-to-edge: paint behind the status bar to eliminate white band.
+  // Applied on ALL platforms so the app content extends seamlessly behind
+  // the translucent status bar (PWA on iOS/Android and native).
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    statusBarBrightness: Brightness.dark,
+    statusBarIconBrightness: Brightness.light,   // dark icons on Android
+    statusBarBrightness: Brightness.dark,         // light icons on iOS
+    systemNavigationBarColor: Colors.transparent, // transparent nav bar
+    systemNavigationBarIconBrightness: Brightness.light,
+    systemNavigationBarDividerColor: Colors.transparent,
   ));
-  if (kIsWeb) {
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  }
   
   // On web, skip loading env file entirely to prevent browser 404s
   if (!kIsWeb) {
