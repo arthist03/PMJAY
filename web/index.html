@@ -25,8 +25,7 @@
   <meta name="description" content="MediPackages — Your pocket reference for MAA YOJANA (Mukhyamantri Ayushman Arogya) medical packages. Instantly search package codes, rates, required documents, implant details, and more.">
   <meta name="keywords" content="MediPackages, MAA YOJANA, Ayushman Arogya, medical packages, TPA, pre-authorization, health packages, PMJAY, Rajasthan">
   <meta name="author" content="MediPackages Team">
-  <meta name="theme-color" content="#0080FF" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0F172A" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#0F172A">
 
   <!-- Open Graph / Social Sharing -->
   <meta property="og:title" content="MediPackages — MAA YOJANA Package Reference">
@@ -66,12 +65,7 @@
       min-height: 100%;
       overflow: hidden;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      /* Adaptive background: dark by default, light for prefers-light */
       background: #0F172A;
-    }
-
-    @media (prefers-color-scheme: light) {
-      body { background: #F5F8FF; }
     }
 
     /* ── Premium Splash Screen ── */
@@ -258,8 +252,8 @@
 
   <script>
     (function() {
-      var bustedParam = new URLSearchParams(window.location.search).get('busted');
-      var scriptSrc = bustedParam ? "flutter_bootstrap.js?v=" + bustedParam : "flutter_bootstrap.js?v=4";
+      var bustedParam = new Date().getTime();
+      var scriptSrc = "flutter_bootstrap.js?v=" + bustedParam;
       var script = document.createElement('script');
       script.src = scriptSrc;
       script.async = true;

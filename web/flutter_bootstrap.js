@@ -47,6 +47,13 @@
         // Silently ignore update check failures (offline, etc.)
       });
     }, UPDATE_CHECK_INTERVAL);
+
+    // Force update check when the app becomes visible again
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'visible') {
+        registration.update().catch(function() {});
+      }
+    });
   });
 })();
 
