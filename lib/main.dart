@@ -7,6 +7,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:provider/provider.dart';
 import 'dart:ui';
+import 'package:flutter/services.dart';
 import 'firebase_options.dart';
 import 'screens/splash_screen.dart';
 import 'services/data_service.dart';
@@ -63,6 +64,16 @@ Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // [WEB] Edge-to-edge: paint behind the status bar to eliminate white band
+  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: Brightness.light,
+    statusBarBrightness: Brightness.dark,
+  ));
+  if (kIsWeb) {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
   
   // On web, skip loading env file entirely to prevent browser 404s
   if (!kIsWeb) {

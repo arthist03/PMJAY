@@ -179,6 +179,12 @@ class CartService extends ChangeNotifier {
     }
 
     final hasRegularExisting = existingFlags.any((f) => f.isRegular);
+    
+    // New Rule: Two regular packages cannot be added together
+    if (candidateFlags.isRegular && hasRegularExisting) {
+      return 'Two or more regular packages cannot be added together';
+    }
+
     if (candidateFlags.isAddon && !hasRegularExisting) {
       return 'Add-on package can only be booked along with a regular/surgery package';
     }
