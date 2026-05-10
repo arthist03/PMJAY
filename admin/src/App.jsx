@@ -15,8 +15,14 @@ const AppUpdates = lazy(() => import('./pages/AppUpdates'));
 const Subscriptions = lazy(() => import('./pages/Subscriptions'));
 
 const RouteLoader = () => (
-  <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', color: '#334155' }}>
-    Loading...
+  <div className="unique-loader-container">
+    <div className="master-loader">
+      <div className="ring"></div>
+      <div className="ring"></div>
+      <div className="ring"></div>
+      <div className="core"></div>
+    </div>
+    <div className="loading-text">Loading System</div>
   </div>
 );
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -5,6 +7,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'notification_service.dart';
 import 'subscription_service.dart';
+import 'smart_search_service.dart';
 
 class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -71,13 +74,41 @@ class AuthService extends ChangeNotifier {
   bool get isPro => _subscriptionStatus.isPro;
   String get planDisplayName => _subscriptionStatus.planDisplayName;
 
+  // ── Single-Session Security ──
+  /// Unique session ID for this app instance (generated on login/app launch)
+  String _sessionId = '';
+  String get sessionId => _sessionId;
+
+  /// True when another device is using the same account
+  bool _isSessionConflict = false;
+  bool get isSessionConflict => _isSessionConflict;
+
+  /// Real-time Firestore listener for session changes
+  StreamSubscription<DocumentSnapshot>? _sessionListener;
+
+  /// Timer that fires every 30 seconds to show a warning when session conflict is active
+  Timer? _sessionWarningTimer;
+
+  /// Callback for the 30-second warning popup (set by the UI)
+  VoidCallback? onSessionWarningTick;
+
+  /// Generates a unique session ID using random hex
+  static String _generateSessionId() {
+    final rng = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  }
+
   bool get shouldShowFeedback => _loginCount > 0 && _loginCount % 3 == 0;
 
   AuthService() {
     _auth.authStateChanges().listen((User? user) {
       if (user != null) {
         loadUserProfile();
+        // Start session tracking for the logged-in user
+        _registerSession(user.uid);
       } else {
+        _stopSessionTracking();
         _clearLocalState();
       }
       notifyListeners();
@@ -111,6 +142,96 @@ class AuthService extends ChangeNotifier {
     _loginCount = 0;
     _isSecurityExempt = false;
     _subscriptionStatus = SubscriptionStatus.free;
+    _isSessionConflict = false;
+    _sessionId = '';
+  }
+
+  // ── Session Security Methods ──
+
+  /// Registers this device as the active session in Firestore.
+  /// Called on login and on app resume.
+  Future<void> _registerSession(String uid) async {
+    if (_sessionId.isEmpty) {
+      _sessionId = _generateSessionId();
+    }
+    try {
+      await _firestore.collection('users').doc(uid).update({
+        'activeSession': {
+          'sessionId': _sessionId,
+          'platform': kIsWeb ? 'web' : 'mobile',
+          'startedAt': FieldValue.serverTimestamp(),
+        },
+      });
+      debugPrint('🔐 Session registered: $_sessionId');
+    } catch (e) {
+      debugPrint('⚠️ Failed to register session: $e');
+    }
+    // Start listening for session changes in real-time
+    _startSessionListener(uid);
+  }
+
+  /// Listens in real-time for changes to activeSession in Firestore.
+  /// If another device writes a different sessionId, we flag a conflict.
+  void _startSessionListener(String uid) {
+    _sessionListener?.cancel();
+    _sessionListener = _firestore
+        .collection('users')
+        .doc(uid)
+        .snapshots(includeMetadataChanges: false)
+        .listen((snapshot) {
+      final data = snapshot.data();
+      if (data == null) return;
+
+      final activeSession = data['activeSession'];
+      if (activeSession is Map<String, dynamic>) {
+        final remoteSessionId = activeSession['sessionId'] ?? '';
+        final wasConflict = _isSessionConflict;
+
+        if (remoteSessionId.isNotEmpty && remoteSessionId != _sessionId) {
+          // Another device took over
+          _isSessionConflict = true;
+          SmartSearchService.isSessionBlocked = true;
+          if (!wasConflict) {
+            debugPrint('🚨 Session conflict detected! Remote: $remoteSessionId, Local: $_sessionId');
+            _startSessionWarningTimer();
+          }
+        } else {
+          // We are the active session
+          _isSessionConflict = false;
+          SmartSearchService.isSessionBlocked = false;
+          if (wasConflict) {
+            debugPrint('✅ Session conflict resolved');
+            _stopSessionWarningTimer();
+          }
+        }
+        notifyListeners();
+      }
+    }, onError: (e) {
+      debugPrint('⚠️ Session listener error: $e');
+    });
+  }
+
+  /// Starts a 30-second recurring timer that triggers the warning callback.
+  void _startSessionWarningTimer() {
+    _sessionWarningTimer?.cancel();
+    _sessionWarningTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (_isSessionConflict) {
+        debugPrint('⏰ Session warning tick — another user is using this account');
+        onSessionWarningTick?.call();
+      }
+    });
+  }
+
+  void _stopSessionWarningTimer() {
+    _sessionWarningTimer?.cancel();
+    _sessionWarningTimer = null;
+  }
+
+  /// Stops all session tracking listeners and timers.
+  void _stopSessionTracking() {
+    _sessionListener?.cancel();
+    _sessionListener = null;
+    _stopSessionWarningTimer();
   }
 
   // --- Auth Actions ---
@@ -299,6 +420,7 @@ class AuthService extends ChangeNotifier {
   Future<void> signOut() async {
     _setLoading(true);
     try {
+      _stopSessionTracking();
       await _googleSignIn.signOut();
       await _auth.signOut();
       _clearLocalState();

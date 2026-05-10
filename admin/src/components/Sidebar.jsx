@@ -109,17 +109,18 @@ const Sidebar = ({ isOpen, onClose }) => {
 
         .sidebar-nav {
           flex: 1;
-          padding: var(--spacing-lg) var(--spacing-md);
+          padding: var(--spacing-md);
           display: flex;
           flex-direction: column;
-          gap: var(--spacing-xs);
+          gap: 4px;
+          overflow-y: auto;
         }
 
         .nav-item {
           display: flex;
           align-items: center;
-          gap: var(--spacing-md);
-          padding: var(--spacing-md);
+          gap: var(--spacing-sm);
+          padding: 0.75rem var(--spacing-md);
           border-radius: var(--radius-md);
           color: rgba(255, 255, 255, 0.6);
           transition: all 0.2s;
@@ -137,7 +138,7 @@ const Sidebar = ({ isOpen, onClose }) => {
         }
 
         .sidebar-footer {
-          padding: var(--spacing-lg);
+          padding: var(--spacing-md);
           border-top: 1px solid rgba(255, 255, 255, 0.1);
           background-color: rgba(0, 0, 0, 0.2);
         }

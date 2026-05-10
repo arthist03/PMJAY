@@ -63,7 +63,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     // Main sequencer – faster on web since HTML splash already showed branding
     _mainController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: kIsWeb ? 1500 : 3000),
+      duration: Duration(milliseconds: kIsWeb ? 800 : 3000),
     );
 
     // Pulse for root icon (matches pulse.xml: 1850ms)
@@ -145,13 +145,14 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
       CurvedAnimation(parent: _mainController, curve: const Interval(0.6, 0.8, curve: Curves.easeIn)),
     );
 
-    _mainController.addStatusListener((status) {
-      if (status == AnimationStatus.completed) {
-        _navigate();
-      }
-    });
-
+    // We no longer wait for the animation to finish before starting network calls.
+    // Start animation and network operations concurrently.
     _mainController.forward();
+    
+    // Defer the network call slightly to ensure the first frame renders
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _navigate();
+    });
   }
 
   @override
@@ -196,6 +197,10 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
+      // Ensure animation has finished before we transition
+      if (_mainController.isAnimating) {
+        await _mainController.forward();
+      }
       if (mounted) {
         Navigator.of(context).pushReplacement(
           PageRouteBuilder(
@@ -212,6 +217,10 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     try {
       await authService.loadUserProfile().timeout(const Duration(seconds: 6));
     } catch (e) {
+      // Ensure animation has finished before we transition
+      if (_mainController.isAnimating) {
+        await _mainController.forward();
+      }
       if (mounted) {
         authService.signOut();
         Navigator.of(context).pushReplacement(
@@ -229,37 +238,52 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
     // 4. Check Onboarding
     if (!authService.isOnboarded) {
-      Navigator.of(context).pushReplacement(
-        PageRouteBuilder(
-          pageBuilder: (_, __, ___) => const OnboardingScreen(),
-          transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
-          transitionDuration: const Duration(milliseconds: 800),
-        ),
-      );
+      // Ensure animation has finished before we transition
+      if (_mainController.isAnimating) {
+        await _mainController.forward();
+      }
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          PageRouteBuilder(
+            pageBuilder: (_, __, ___) => const OnboardingScreen(),
+            transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+            transitionDuration: const Duration(milliseconds: 800),
+          ),
+        );
+      }
       return;
     }
 
     // 5. Check Disclaimer
     final disclaimerAccepted = prefs.getBool('disclaimer_accepted') ?? false;
+
+    // Ensure animation has finished before we transition to the next screen.
+    if (_mainController.isAnimating) {
+      await _mainController.forward();
+    }
+
     if (!disclaimerAccepted) {
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          PageRouteBuilder(
+            pageBuilder: (_, __, ___) => const DisclaimerScreen(),
+            transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
+            transitionDuration: const Duration(milliseconds: 800),
+          ),
+        );
+      }
+      return;
+    }
+
+    if (mounted) {
       Navigator.of(context).pushReplacement(
         PageRouteBuilder(
-          pageBuilder: (_, __, ___) => const DisclaimerScreen(),
+          pageBuilder: (_, __, ___) => const HomeScreen(),
           transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
           transitionDuration: const Duration(milliseconds: 800),
         ),
       );
-      return;
     }
-
-    // 6. All clear -> Home
-    Navigator.of(context).pushReplacement(
-      PageRouteBuilder(
-        pageBuilder: (_, __, ___) => const HomeScreen(),
-        transitionsBuilder: (_, animation, __, child) => FadeTransition(opacity: animation, child: child),
-        transitionDuration: const Duration(milliseconds: 800),
-      ),
-    );
   }
 
   @override

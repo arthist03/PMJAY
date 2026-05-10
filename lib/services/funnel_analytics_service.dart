@@ -1,14 +1,44 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 /// Lightweight, fire-and-forget analytics service.
 /// Writes to Firestore `app_events` collection for admin funnel analysis.
-class FunnelAnalyticsService {
+class FunnelAnalyticsService with WidgetsBindingObserver {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static final FirebaseAuth _auth = FirebaseAuth.instance;
 
   static CollectionReference get _events => _firestore.collection('app_events');
+
+  // Singleton pattern for lifecycle observer
+  static final FunnelAnalyticsService _instance = FunnelAnalyticsService._internal();
+  DateTime? _sessionStartTime;
+
+  FunnelAnalyticsService._internal() {
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  /// Initialize the observer (call once on app start)
+  static void initialize() {
+    _instance;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // App came to foreground
+      _sessionStartTime = DateTime.now();
+      _track('session_start', 'app_lifecycle');
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      // App went to background or is closing
+      if (_sessionStartTime != null) {
+        final duration = DateTime.now().difference(_sessionStartTime!).inSeconds;
+        _track('session_end', 'app_lifecycle', {'duration_seconds': duration});
+        _sessionStartTime = null;
+      }
+    }
+  }
 
   // ──────────────────────────────────────────────
   //  Core write – fire-and-forget

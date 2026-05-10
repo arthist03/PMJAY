@@ -320,7 +320,7 @@ const Feedback = () => {
                     display: flex;
                     align-items: center;
                     gap: 0.5rem;
-                    background-color: var(--white);
+                    background-color: var(--bg-surface);
                     border: 1px solid var(--border-color);
                     padding: 0.75rem 1.25rem;
                     border-radius: 50px;
@@ -346,7 +346,7 @@ const Feedback = () => {
                 }
 
                 .stat-card {
-                    background: white;
+                    background: var(--bg-surface);
                     border-radius: 20px;
                     padding: 1.5rem;
                     display: flex;
@@ -383,7 +383,7 @@ const Feedback = () => {
                     display: flex;
                     align-items: center;
                     justify-content: center;
-                    background: #F8FAFC;
+                    background: var(--bg-surface-hover);
                     font-size: 1.75rem;
                 }
 
@@ -407,7 +407,7 @@ const Feedback = () => {
 
                 /* Toolbar */
                 .toolbar-container {
-                    background: white;
+                    background: var(--bg-surface);
                     padding: 1rem;
                     border-radius: 16px;
                     box-shadow: var(--shadow-sm);
@@ -422,13 +422,13 @@ const Feedback = () => {
                     flex: 1;
                     min-width: 250px;
                     position: relative;
-                    background: #F8FAFC;
+                    background: var(--bg-surface-hover);
                     border-radius: 12px;
                     transition: all 0.2s;
                 }
 
                 .search-box-modern:focus-within {
-                    background: white;
+                    background: var(--bg-surface);
                     box-shadow: 0 0 0 2px var(--primary-blue);
                 }
 
@@ -459,16 +459,16 @@ const Feedback = () => {
                 .filter-group, .date-filter-modern {
                     display: flex;
                     align-items: center;
-                    background: #F8FAFC;
-                    border: 1px solid #E2E8F0;
+                    background: var(--bg-surface-hover);
+                    border: 1px solid var(--border-color);
                     border-radius: 10px;
                     padding: 0 0.75rem;
                     height: 48px;
                 }
 
                 .filter-group:hover, .date-filter-modern:focus-within {
-                    border-color: #CBD5E1;
-                    background: #F1F5F9;
+                    border-color: var(--primary-blue);
+                    background: var(--sidebar-hover);
                 }
 
                 .filter-icon {
@@ -506,7 +506,7 @@ const Feedback = () => {
 
                 /* Table Card */
                 .table-card {
-                    background: white;
+                    background: var(--bg-surface);
                     border-radius: 20px;
                     box-shadow: var(--shadow-sm);
                     overflow: hidden;
@@ -532,10 +532,10 @@ const Feedback = () => {
                     flex-direction: column;
                     align-items: center;
                     margin-bottom: 2rem;
-                    background: #FFFBEB;
+                    background: rgba(245, 158, 11, 0.1);
                     padding: 1.5rem;
                     border-radius: 16px;
-                    border: 1px solid #FCD34D;
+                    border: 1px solid rgba(245, 158, 11, 0.3);
                 }
 
                 .hero-stars {
@@ -557,7 +557,7 @@ const Feedback = () => {
                 }
 
                 .detail-item {
-                    background: #F8FAFC;
+                    background: var(--bg-surface-hover);
                     padding: 1rem;
                     border-radius: 12px;
                 }
@@ -601,22 +601,22 @@ const Feedback = () => {
                 }
 
                 .feedback-box.warning {
-                    background-color: #FEF2F2;
-                    border: 1px solid #FECACA;
-                    color: #991B1B;
+                    background-color: rgba(239, 68, 68, 0.1);
+                    border: 1px solid rgba(239, 68, 68, 0.3);
+                    color: #FCA5A5;
                 }
 
                 .feedback-box.info {
-                    background-color: #EFF6FF;
-                    border: 1px solid #BFDBFE;
-                    color: #1E40AF;
+                    background-color: rgba(59, 130, 246, 0.1);
+                    border: 1px solid rgba(59, 130, 246, 0.3);
+                    color: #93C5FD;
                 }
 
                 .ratings-breakdown-box {
-                    background: #F8FAFC;
+                    background: var(--bg-surface-hover);
                     padding: 1.25rem;
                     border-radius: 12px;
-                    border: 1px solid #E2E8F0;
+                    border: 1px solid var(--border-color);
                     display: flex;
                     flex-direction: column;
                     gap: 0.75rem;

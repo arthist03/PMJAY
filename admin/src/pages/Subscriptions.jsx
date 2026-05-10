@@ -337,7 +337,7 @@ const Subscriptions = () => {
       <Modal isOpen={Boolean(selectedUserId)} onClose={() => setSelectedUserId(null)} title="Subscription Details">
         {selectedUser && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', padding: '1rem' }}>
+            <div style={{ background: 'var(--bg-surface-hover)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.1rem' }}>{selectedUser.fullName || 'Unknown'}</h3>
               <p style={{ margin: '0.25rem 0 0.5rem', color: '#64748b', fontSize: '0.9rem' }}>{selectedUser.email}</p>
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -347,33 +347,33 @@ const Subscriptions = () => {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
-              <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
+              <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Plan</label>
                 <strong style={{ display: 'block', fontSize: '1rem', marginTop: '0.2rem' }}>{selectedUser.subPlan}</strong>
               </div>
-              <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
+              <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Source</label>
                 <strong style={{ display: 'block', fontSize: '1rem', marginTop: '0.2rem' }}>{selectedUser.subGrantedBy || '—'}</strong>
               </div>
-              <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
+              <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Start Date</label>
                 <strong style={{ display: 'block', fontSize: '1rem', marginTop: '0.2rem' }}>
                   {selectedUser.subStartDate ? format(selectedUser.subStartDate, 'dd MMM yyyy') : '—'}
                 </strong>
               </div>
-              <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
+              <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>End Date</label>
                 <strong style={{ display: 'block', fontSize: '1rem', marginTop: '0.2rem', color: selectedUser.subEndDate && selectedUser.subEndDate < new Date() ? '#ef4444' : 'inherit' }}>
                   {selectedUser.subEndDate ? format(selectedUser.subEndDate, 'dd MMM yyyy') : '—'}
                 </strong>
               </div>
-              <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
+              <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Token Limit</label>
                 <strong style={{ display: 'block', fontSize: '1rem', marginTop: '0.2rem' }}>
                   {selectedUser.subPlan === 'pro' || selectedUser.subPlan === 'trial' ? '50,000' : '15,000'} /day
                 </strong>
               </div>
-              <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
+              <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Razorpay ID</label>
                 <strong style={{ display: 'block', fontSize: '0.82rem', marginTop: '0.2rem', wordBreak: 'break-all' }}>
                   {selectedUser.subRazorpayId || '—'}
@@ -418,12 +418,15 @@ const Subscriptions = () => {
           padding: 0.5rem;
           border: 1px solid var(--border-color);
           border-radius: var(--radius-md);
+          background: var(--bg-surface-hover);
+          color: var(--text-main);
         }
         select {
           padding: 0.5rem;
           border: 1px solid var(--border-color);
           border-radius: var(--radius-md);
-          background: white;
+          background: var(--bg-surface-hover);
+          color: var(--text-main);
         }
       `}</style>
     </Layout>

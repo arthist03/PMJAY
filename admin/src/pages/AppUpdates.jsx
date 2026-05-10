@@ -563,7 +563,7 @@ const AppUpdates = () => {
                 }
 
                 .current-badge {
-                    background: var(--white);
+                    background: var(--bg-surface);
                     padding: 0.5rem 1rem;
                     border-radius: var(--radius-lg);
                     box-shadow: var(--shadow-sm);
@@ -592,7 +592,7 @@ const AppUpdates = () => {
                     display: flex;
                     gap: 0.5rem;
                     margin-bottom: 1.5rem;
-                    background: white;
+                    background: var(--bg-surface);
                     padding: 0.375rem;
                     border-radius: var(--radius-lg);
                     box-shadow: var(--shadow-sm);
@@ -684,16 +684,16 @@ const AppUpdates = () => {
                     border: 2px dashed var(--border-color);
                     border-radius: var(--radius-lg);
                     padding: 2rem;
-                    background: #F8FAFC;
+                    background: var(--bg-surface-hover);
                     transition: all 0.2s;
                     cursor: pointer;
                 }
                 .upload-zone:hover {
-                    background: #F1F5F9;
+                    background: var(--sidebar-hover);
                     border-color: var(--primary-blue);
                 }
                 .upload-zone.has-file {
-                    background: #EFF6FF;
+                    background: rgba(37, 99, 235, 0.1);
                     border-color: var(--primary-blue);
                     border-style: solid;
                 }
@@ -706,7 +706,7 @@ const AppUpdates = () => {
                     width: 100%;
                 }
                 .cloud-icon {
-                    background: white;
+                    background: var(--bg-surface);
                     padding: 1rem;
                     border-radius: 50%;
                     box-shadow: var(--shadow-sm);
@@ -732,7 +732,7 @@ const AppUpdates = () => {
                     padding: 1.25rem;
                     border: 1px solid var(--border-color);
                     border-radius: var(--radius-lg);
-                    background: #FAFBFC;
+                    background: var(--bg-surface-hover);
                 }
                 .targeting-section h4 {
                     display: flex;
@@ -757,12 +757,12 @@ const AppUpdates = () => {
                     border-radius: var(--radius-md);
                     cursor: pointer;
                     transition: all 0.2s;
-                    background: white;
+                    background: var(--bg-surface);
                 }
                 .target-option:hover { border-color: var(--primary-blue); }
                 .target-option.active {
                     border-color: var(--primary-blue);
-                    background: #EFF6FF;
+                    background: rgba(37, 99, 235, 0.1);
                 }
                 .target-option input { display: none; }
                 .target-content { display: flex; flex-direction: column; }
@@ -773,7 +773,7 @@ const AppUpdates = () => {
                 .user-selector {
                     border: 1px solid var(--border-color);
                     border-radius: var(--radius-md);
-                    background: white;
+                    background: var(--bg-surface);
                     overflow: hidden;
                 }
                 .selector-header {
@@ -781,7 +781,7 @@ const AppUpdates = () => {
                     justify-content: space-between;
                     align-items: center;
                     padding: 0.75rem;
-                    background: #F8FAFC;
+                    background: var(--bg-surface-hover);
                     border-bottom: 1px solid var(--border-color);
                     gap: 0.5rem;
                 }

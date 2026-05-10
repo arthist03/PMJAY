@@ -74,7 +74,7 @@ const DataTable = ({ columns, data, itemsPerPage = 25, rowClassName }) => {
 
             <style>{`
         .data-table-container {
-          background: white;
+          background: var(--bg-surface);
           border-radius: var(--radius-lg);
           box-shadow: var(--shadow-sm);
           overflow: hidden;
@@ -97,7 +97,7 @@ const DataTable = ({ columns, data, itemsPerPage = 25, rowClassName }) => {
         }
 
         .data-table th {
-            background-color: #F8FAFC;
+            background-color: var(--bg-surface-hover);
             font-weight: 600;
             color: var(--text-secondary);
             text-transform: uppercase;
@@ -106,14 +106,14 @@ const DataTable = ({ columns, data, itemsPerPage = 25, rowClassName }) => {
         }
 
         .data-table tr:hover {
-            background-color: #F1F5F9;
+            background-color: var(--sidebar-hover);
         }
 
         .data-table tr.online-row {
-            background-color: #ecfdf5; /* light green */
+            background-color: rgba(34, 197, 94, 0.1);
         }
         .data-table tr.online-row:hover {
-            background-color: #d1fae5;
+            background-color: rgba(34, 197, 94, 0.15);
         }
 
         .pagination {
@@ -142,7 +142,7 @@ const DataTable = ({ columns, data, itemsPerPage = 25, rowClassName }) => {
             padding: var(--spacing-xl);
             text-align: center;
             color: var(--text-secondary);
-            background: white;
+            background: var(--bg-surface);
             border-radius: var(--radius-lg);
         }
       `}</style>

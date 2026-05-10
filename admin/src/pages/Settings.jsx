@@ -162,7 +162,7 @@ const Settings = () => {
                             </div>
                         </div>
                     ) : (
-                        <div className="restricted-access-message" style={{ marginTop: '1.5rem', padding: '1rem', backgroundColor: '#F3F4F6', borderRadius: '8px', color: '#6B7280', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <div className="restricted-access-message" style={{ marginTop: '1.5rem', padding: '1rem', backgroundColor: 'var(--bg-surface-hover)', borderRadius: '8px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                             <Shield size={20} />
                             <span>Only Super Admins can add or remove other admins.</span>
                         </div>
@@ -263,6 +263,8 @@ const Settings = () => {
                     padding: 0.6rem 0.6rem 0.6rem 2.2rem;
                     border: 1px solid var(--border-color);
                     border-radius: var(--radius-md);
+                    background: var(--bg-surface-hover);
+                    color: var(--text-main);
                 }
 
                 .input-icon {
@@ -286,7 +288,7 @@ const Settings = () => {
                     align-items: center;
                     padding: var(--spacing-md);
                     border-bottom: 1px solid var(--border-color);
-                    background: white;
+                    background: var(--bg-surface-hover);
                 }
 
                 .admin-item:last-child {
@@ -300,7 +302,7 @@ const Settings = () => {
                 }
 
                 .badge-you {
-                    background-color: #F1F5F9;
+                    background-color: var(--sidebar-hover);
                     color: var(--text-secondary);
                     padding: 2px 6px;
                     border-radius: 4px;
@@ -321,7 +323,7 @@ const Settings = () => {
                 }
 
                 .btn-icon-danger:hover {
-                    background-color: #FEF2F2;
+                    background-color: rgba(239, 68, 68, 0.1);
                 }
             `}</style>
         </>

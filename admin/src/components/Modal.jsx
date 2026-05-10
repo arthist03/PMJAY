@@ -34,7 +34,7 @@ const Modal = ({ isOpen, onClose, title, children, size }) => {
         }
 
         .modal-content {
-          background: white;
+          background: var(--bg-surface);
           border-radius: var(--radius-lg);
           width: 95%;
           max-width: var(--modal-width, 500px);
@@ -75,7 +75,7 @@ const Modal = ({ isOpen, onClose, title, children, size }) => {
         }
 
         .close-btn:hover {
-          background-color: #F1F5F9;
+          background-color: var(--sidebar-hover);
           color: var(--text-main);
         }
 

@@ -440,12 +440,12 @@ const AIUsage = () => {
                           style={{ width: '80px', padding: '0.35rem', borderRadius: '6px', border: '1px solid var(--border-color)' }}
                         />
                         <button onClick={handleSaveLimit} className="btn btn-success btn-sm">Save</button>
-                        <button onClick={() => setIsEditingLimit(false)} className="btn btn-secondary btn-sm" style={{ background: '#f1f5f9', color: '#475569' }}>Cancel</button>
+                        <button onClick={() => setIsEditingLimit(false)} className="btn btn-secondary btn-sm" style={{ background: 'var(--bg-surface-hover)', color: 'var(--text-secondary)' }}>Cancel</button>
                       </div>
                     ) : (
                       <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginTop: '2px' }}>
-                        <strong style={{ fontSize: '1.1rem' }}>{selectedUser.aiLimit} <span style={{fontSize: '0.75rem', color: '#64748b', fontWeight: 500}}>tokens/day</span></strong>
-                        <button onClick={() => { setEditLimitVal(selectedUser.aiLimit); setIsEditingLimit(true); }} className="btn btn-secondary btn-sm" style={{ padding: '0.2rem 0.5rem', background: '#e0e7ff', color: '#4338ca', border: 'none' }}>Edit</button>
+                        <strong style={{ fontSize: '1.1rem' }}>{selectedUser.aiLimit} <span style={{fontSize: '0.75rem', color: 'var(--text-secondary)', fontWeight: 500}}>tokens/day</span></strong>
+                        <button onClick={() => { setEditLimitVal(selectedUser.aiLimit); setIsEditingLimit(true); }} className="btn btn-secondary btn-sm" style={{ padding: '0.2rem 0.5rem', background: 'rgba(37, 99, 235, 0.1)', color: 'var(--primary-blue)', border: 'none' }}>Edit</button>
                       </div>
                     )}
                   </>
@@ -498,25 +498,25 @@ const AIUsage = () => {
             </div>
 
             {currentUser?.role === 'super_admin' && (
-              <div style={{ marginTop: '1.5rem', background: '#f8fafc', padding: '1rem', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
-                <h4 style={{ margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1rem', color: '#0f172a' }}>
+              <div style={{ marginTop: '1.5rem', background: 'var(--bg-surface-hover)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-color)' }}>
+                <h4 style={{ margin: '0 0 1rem 0', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '1rem', color: 'var(--text-main)' }}>
                   🔥 Streak & Bonus Management
                 </h4>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }}>
                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Current Streak</span>
+                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Current Streak</span>
                      <strong style={{ fontSize: '1.1rem' }}>{selectedUser.streakData?.currentStreak || 0} days</strong>
                    </div>
                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Bonus Tokens</span>
-                     <strong style={{ fontSize: '1.1rem', color: '#f59e0b' }}>{selectedUser.streakData?.bonusTokens || 0}</strong>
+                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Bonus Tokens</span>
+                     <strong style={{ fontSize: '1.1rem', color: 'var(--orange)' }}>{selectedUser.streakData?.bonusTokens || 0}</strong>
                    </div>
                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Claims This Week</span>
+                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Claims This Week</span>
                      <strong style={{ fontSize: '1.1rem' }}>{selectedUser.streakData?.claimsThisWeek || 0} / 2</strong>
                    </div>
                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Last Active</span>
+                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Last Active</span>
                      <strong style={{ fontSize: '1.1rem' }}>{selectedUser.streakData?.lastActiveDate || '-'}</strong>
                    </div>
                 </div>
@@ -594,7 +594,8 @@ const AIUsage = () => {
           padding: 0.5rem;
           border: 1px solid var(--border-color);
           border-radius: var(--radius-md);
-          background: white;
+          background: var(--bg-surface);
+          color: var(--text-main);
         }
 
         .details-wrap {
@@ -604,8 +605,8 @@ const AIUsage = () => {
         }
 
         .details-identity {
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
+          background: var(--bg-surface-hover);
+          border: 1px solid var(--border-color);
           border-radius: 12px;
           padding: 0.9rem 1rem;
         }
@@ -617,7 +618,7 @@ const AIUsage = () => {
 
         .details-identity p {
           margin: 0.25rem 0 0.5rem;
-          color: #64748b;
+          color: var(--text-secondary);
           font-size: 0.92rem;
         }
 
@@ -628,8 +629,8 @@ const AIUsage = () => {
         }
 
         .tag {
-          background: #dbeafe;
-          color: #1d4ed8;
+          background: rgba(37, 99, 235, 0.1);
+          color: var(--primary-blue);
           border-radius: 999px;
           padding: 0.2rem 0.55rem;
           font-size: 0.78rem;
@@ -644,10 +645,10 @@ const AIUsage = () => {
         }
 
         .metric-card {
-          border: 1px solid #e2e8f0;
+          border: 1px solid var(--border-color);
           border-radius: 10px;
           padding: 0.65rem 0.75rem;
-          background: #ffffff;
+          background: var(--bg-surface);
           display: flex;
           flex-direction: column;
           gap: 0.3rem;
@@ -656,14 +657,14 @@ const AIUsage = () => {
         .metric-card label {
           font-size: 0.75rem;
           font-weight: 700;
-          color: #64748b;
+          color: var(--text-secondary);
           text-transform: uppercase;
           letter-spacing: 0.03em;
         }
 
         .metric-card strong {
           font-size: 1rem;
-          color: #0f172a;
+          color: var(--text-main);
           line-height: 1.25;
           word-break: break-word;
         }

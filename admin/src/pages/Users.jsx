@@ -176,6 +176,17 @@ const Users = () => {
         await exportToExcel(exportData, `MediPackages_Users_${format(new Date(), 'yyyy-MM-dd')}`);
     };
 
+    const handleCopyEmails = () => {
+        const emails = filteredUsers.map(u => u.email).filter(Boolean).join(', ');
+        if (!emails) {
+            toast.error("No emails found to copy.");
+            return;
+        }
+        navigator.clipboard.writeText(emails)
+            .then(() => toast.success(`${filteredUsers.length} emails copied to clipboard!`))
+            .catch(() => toast.error("Failed to copy emails."));
+    };
+
     const handleEditSave = async (e) => {
         e.preventDefault();
         try {
@@ -353,38 +364,42 @@ const Users = () => {
                 </div>
             )
         },
-        { header: 'Department', accessor: 'department' },
         {
-            header: 'Position / Exp.',
-            accessor: 'position',
+            header: 'Dept / Position',
+            accessor: 'department',
             render: (row) => (
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <span className="font-medium">{row.position || 'N/A'}</span>
-                    <span style={{ color: '#64748b', fontSize: '0.80rem', marginTop: '2px' }}>
-                        {(row.yearsOfExperience || row.experience) ? `${row.yearsOfExperience || row.experience} Years` : '-'}
+                    <span className="font-medium">{row.department || 'N/A'}</span>
+                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.80rem', marginTop: '2px' }}>
+                        {row.position ? `${row.position}` : 'N/A'}
+                        {(row.yearsOfExperience || row.experience) ? ` • ${row.yearsOfExperience || row.experience} Yrs` : ''}
                     </span>
                 </div>
             )
         },
         { header: 'Last Login', accessor: 'lastLogin', render: (row) => (row.lastLogin && typeof row.lastLogin.toDate === 'function') ? format(row.lastLogin.toDate(), "dd MMM, h:mm a") : '-' },
         {
-            header: 'Status', accessor: 'isActive', render: (row) => (
-                <Badge
-                    type={row.isActive !== false ? 'success' : 'error'}
-                    text={row.isActive !== false ? 'Active' : 'Deactivated'}
-                />
-            )
-        },
-        {
-            header: 'Plan',
-            width: '90px',
+            header: 'Status & Plan',
+            width: '120px',
             render: (row) => {
                 const sub = row.subscription || {};
                 const plan = sub.plan || 'free';
                 const grantedBy = sub.grantedBy;
-                if (plan === 'pro') return <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><Badge type="info" text="Pro" />{grantedBy === 'admin' && <span style={{ fontSize: '0.6rem', color: '#f59e0b' }}>🛡️</span>}</div>;
-                if (plan === 'trial') return <Badge type="warning" text="Trial" />;
-                return <Badge type="default" text="Free" />;
+                
+                let planBadge;
+                if (plan === 'pro') planBadge = <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><Badge type="info" text="Pro" />{grantedBy === 'admin' && <span style={{ fontSize: '0.6rem', color: '#f59e0b' }}>🛡️</span>}</div>;
+                else if (plan === 'trial') planBadge = <Badge type="warning" text="Trial" />;
+                else planBadge = <Badge type="default" text="Free" />;
+
+                return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-start' }}>
+                        <Badge
+                            type={row.isActive !== false ? 'success' : 'error'}
+                            text={row.isActive !== false ? 'Active' : 'Deactivated'}
+                        />
+                        {planBadge}
+                    </div>
+                );
             }
         },
         ...(isSuperAdmin ? [
@@ -459,6 +474,9 @@ const Users = () => {
                             </button>
                         </>
                     )}
+                    <button className="btn btn-primary" onClick={handleCopyEmails} style={{ marginRight: '10px' }}>
+                        <Mail size={15} /> <span>Copy Emails</span>
+                    </button>
                     <button className="btn btn-success btn-export" onClick={handleExport}>
                         <Download size={15} /> <span>Export</span>
                     </button>
@@ -569,10 +587,10 @@ const Users = () => {
                         <div style={{
                             padding: '2.5rem',
                             textAlign: 'center',
-                            background: '#f8fafc',
+                            background: 'var(--bg-surface-hover)',
                             borderRadius: '16px',
-                            border: '1.5px dashed #cbd5e1',
-                            color: '#64748b',
+                            border: '1.5px dashed var(--border-color)',
+                            color: 'var(--text-secondary)',
                             fontSize: '0.9rem',
                             fontWeight: '600'
                         }}>
@@ -858,7 +876,7 @@ const Users = () => {
         .section-label {
             font-size: 0.8rem;
             font-weight: 700;
-            color: #64748b;
+            color: var(--text-secondary);
             text-transform: uppercase;
             letter-spacing: 0.05em;
             margin-bottom: 0.75rem;
@@ -878,8 +896,8 @@ const Users = () => {
             align-items: center;
             gap: 1rem;
             padding: 1rem;
-            background: #ffffff;
-            border: 1.5px solid #e2e8f0;
+            background: var(--bg-surface-hover);
+            border: 1.5px solid var(--border-color);
             border-radius: 12px;
             cursor: pointer;
             transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
@@ -893,8 +911,8 @@ const Users = () => {
         }
 
         .audience-card.active {
-            border-color: #3b82f6;
-            background: #eff6ff;
+            border-color: var(--primary-blue);
+            background: rgba(59, 130, 246, 0.1);
             box-shadow: 0 4px 20px rgba(59, 130, 246, 0.12);
         }
 
@@ -915,8 +933,8 @@ const Users = () => {
         .audience-card.active .card-icon-wrap.all { background: #2563eb; color: #ffffff; }
         .audience-card.active .card-icon-wrap.selected { background: #d97706; color: #ffffff; }
 
-        .card-title { font-weight: 700; font-size: 0.95rem; color: #1e293b; }
-        .card-subtitle { font-size: 0.75rem; color: #64748b; margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+        .card-title { font-weight: 700; font-size: 0.95rem; color: var(--text-main); }
+        .card-subtitle { font-size: 0.75rem; color: var(--text-secondary); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
 
         .badge-pulse {
             width: 6px;
@@ -956,9 +974,9 @@ const Users = () => {
         }
 
         .modern-user-selector {
-            border: 1.5px solid #e2e8f0;
+            border: 1.5px solid var(--border-color);
             border-radius: 12px;
-            background: white;
+            background: var(--bg-surface);
             overflow: hidden;
             margin-bottom: 1.25rem;
             animation: slideDown 0.3s ease-out;
@@ -971,8 +989,8 @@ const Users = () => {
 
         .selector-header {
             padding: 0.75rem 1rem;
-            background: #f8fafc;
-            border-bottom: 1.5px solid #e2e8f0;
+            background: var(--bg-surface-hover);
+            border-bottom: 1.5px solid var(--border-color);
             display: flex;
             align-items: center;
             gap: 10px;
@@ -984,7 +1002,7 @@ const Users = () => {
             flex: 1;
             font-size: 0.9rem;
             outline: none;
-            color: #1e293b;
+            color: var(--text-main);
         }
 
         .selection-count {
@@ -1006,25 +1024,25 @@ const Users = () => {
             display: flex;
             align-items: center;
             padding: 0.75rem 1rem;
-            border-bottom: 1px solid #f1f5f9;
+            border-bottom: 1px solid var(--border-color);
             cursor: pointer;
             transition: background 0.2s;
         }
 
         .user-item-row:last-child { border-bottom: none; }
-        .user-item-row:hover { background: #f8fafc; }
-        .user-item-row.selected { background: #eff6ff; }
+        .user-item-row:hover { background: var(--bg-surface-hover); }
+        .user-item-row.selected { background: rgba(59, 130, 246, 0.1); }
 
         .checkbox-wrap { margin-right: 12px; }
         .checkbox-wrap input { width: 16px; height: 16px; border-radius: 4px; pointer-events: none; }
 
         .user-info { display: flex; flex-direction: column; flex: 1; }
-        .user-name { font-size: 0.85rem; font-weight: 600; color: #1e293b; }
-        .user-email { font-size: 0.75rem; color: #64748b; }
+        .user-name { font-size: 0.85rem; font-weight: 600; color: var(--text-main); }
+        .user-email { font-size: 0.75rem; color: var(--text-secondary); }
 
         .row-disabled {
             opacity: 0.5;
-            background: #f8fafc;
+            background: var(--bg-surface-hover);
             cursor: not-allowed;
             filter: grayscale(1);
         }
@@ -1048,21 +1066,21 @@ const Users = () => {
             display: flex;
             align-items: center;
             gap: 12px;
-            background: #f0f9ff;
-            border: 1px solid #bae6fd;
+            background: rgba(14, 165, 233, 0.1);
+            border: 1px solid rgba(14, 165, 233, 0.3);
             padding: 12px 16px;
             border-radius: 12px;
             margin-bottom: 1.25rem;
         }
 
-        .alert-icon-wrap { color: #0ea5e9; flex-shrink: 0; }
-        .alert-text { font-size: 0.85rem; color: #0369a1; line-height: 1.4; }
-        .tag-code { background: #ffffff; border: 1px solid #bae6fd; padding: 2px 6px; border-radius: 6px; font-weight: 700; color: #0284c7; font-family: ui-monospace, monospace; }
+        .alert-icon-wrap { color: #38bdf8; flex-shrink: 0; }
+        .alert-text { font-size: 0.85rem; color: var(--text-main); line-height: 1.4; }
+        .tag-code { background: var(--bg-surface); border: 1px solid rgba(14, 165, 233, 0.3); padding: 2px 6px; border-radius: 6px; font-weight: 700; color: #38bdf8; font-family: ui-monospace, monospace; }
 
         .form-group-modern label {
             font-size: 0.85rem;
             font-weight: 700;
-            color: #1e293b;
+            color: var(--text-main);
             margin-bottom: 0.5rem;
             display: block;
         }
@@ -1070,22 +1088,22 @@ const Users = () => {
         .premium-input {
             width: 100%;
             padding: 0.85rem 1rem;
-            background: #f8fafc;
-            border: 1.5px solid #e2e8f0;
+            background: var(--bg-surface-hover);
+            border: 1.5px solid var(--border-color);
             border-radius: 10px;
             font-size: 0.95rem;
             transition: all 0.2s;
-            color: #1e293b;
+            color: var(--text-main);
         }
 
         .premium-input:focus {
-            background: #ffffff;
-            border-color: #3b82f6;
+            background: var(--bg-surface);
+            border-color: var(--primary-blue);
             box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.1);
             outline: none;
         }
 
-        .premium-input::placeholder { color: #94a3b8; }
+        .premium-input::placeholder { color: var(--text-secondary); }
         .premium-input.textarea { resize: none; min-height: 100px; }
 
         .premium-modal-actions {
@@ -1099,15 +1117,16 @@ const Users = () => {
         .btn-cancel {
             flex: 1;
             padding: 0.85rem;
-            background: white;
-            border: 1.5px solid #e2e8f0;
+            background: var(--bg-surface);
+            border: 1.5px solid var(--border-color);
             border-radius: 10px;
             font-weight: 600;
-            color: #64748b;
+            color: var(--text-secondary);
             transition: all 0.2s;
+            cursor: pointer;
         }
 
-        .btn-cancel:hover { background: #f8fafc; color: #1e293b; }
+        .btn-cancel:hover { background: var(--bg-surface-hover); color: var(--text-main); }
 
         .btn-send-premium {
             flex: 2;
@@ -1177,7 +1196,7 @@ const Users = () => {
         }
 
         .toolbar {
-           background: white;
+           background: var(--bg-surface);
            padding: var(--spacing-md);
            border-radius: var(--radius-lg);
            box-shadow: var(--shadow-sm);
@@ -1208,6 +1227,8 @@ const Users = () => {
            border: 1px solid var(--border-color);
            border-radius: var(--radius-md);
            font-size: 0.875rem;
+           background: var(--bg-surface-hover);
+           color: var(--text-main);
         }
 
         .filters {
@@ -1220,7 +1241,7 @@ const Users = () => {
            padding: 0.5rem;
            border: 1px solid var(--border-color);
            border-radius: var(--radius-md);
-           background: white;
+           background: var(--bg-surface-hover);
            font-size: 0.875rem;
            color: var(--text-main);
         }
@@ -1409,7 +1430,7 @@ const Users = () => {
         .ai-requests-title h2 {
             font-size: 1.15rem;
             font-weight: 800;
-            color: #0f172a;
+            color: var(--text-main);
             margin: 0;
         }
 
@@ -1456,8 +1477,8 @@ const Users = () => {
         }
 
         .ai-request-card {
-            background: linear-gradient(135deg, #ffffff 0%, #f8faff 100%);
-            border: 1.5px solid #e0e7ff;
+            background: var(--bg-surface-hover);
+            border: 1.5px solid var(--border-color);
             border-radius: 16px;
             padding: 1.15rem;
             transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -1521,7 +1542,7 @@ const Users = () => {
         .ai-req-info strong {
             font-size: 0.92rem;
             font-weight: 700;
-            color: #0f172a;
+            color: var(--text-main);
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;

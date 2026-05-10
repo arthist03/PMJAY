@@ -21,6 +21,7 @@ import 'providers/theme_provider.dart';
 import 'services/notification_service.dart';
 import 'security/security_manager.dart'; // [SECURITY] Import SecurityManager
 import 'utils/responsive_utils.dart';
+import 'services/funnel_analytics_service.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -101,13 +102,23 @@ void main() async {
     };
   }
   
-  // [SECURITY] Initialize Security Components (Talsec, AppCheck, ScreenProtector)
-  await SecurityManager.initialize();
+  // [SECURITY] and [NOTIFICATIONS] initialization
+  // Run these tasks in parallel to speed up app startup
+  final initTasks = <Future<void>>[];
+  initTasks.add(SecurityManager.initialize());
+  
+  // Initialize analytics session tracking
+  FunnelAnalyticsService.initialize();
 
   // Background messaging & local notifications — native only
   if (!kIsWeb) {
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-    await NotificationService().initialize();
+    initTasks.add(NotificationService().initialize());
+  }
+
+  await Future.wait(initTasks);
+
+  if (!kIsWeb) {
 
     // iOS: Show notification banners natively even when app is in the foreground
     await FirebaseMessaging.instance.setForegroundNotificationPresentationOptions(

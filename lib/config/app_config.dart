@@ -7,7 +7,7 @@ class AppConfig {
 
   /// Feature Flags / Limits
   static const bool enableAiUsageTracking = true;
-  static const int defaultAiLimit = 100000;
+  static const int defaultAiLimit = 15000;
 
   /// Private constructor to prevent instantiation
   AppConfig._();

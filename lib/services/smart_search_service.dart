@@ -37,6 +37,11 @@ class ParsedPackageReference {
 class SmartSearchService extends ChangeNotifier {
   // Server URL for AI-powered search
   static const String _defaultBaseUrl = AppConfig.baseUrl;
+
+  /// Static flag for session conflict — set by AuthService when another device is active.
+  /// When true, Smart Search is completely blocked.
+  static bool isSessionBlocked = false;
+
   static const Set<String> _genericMedicalTerms = {
     'surgery',
     'surgeries',
@@ -319,6 +324,13 @@ class SmartSearchService extends ChangeNotifier {
   Future<SmartSearchResult?> _searchWithAI(String query) async {
     try {
       final limitStatus = await AiUsageTrackerService.getLimitStatus();
+
+      // ── Session Conflict Block ──
+      if (isSessionBlocked) {
+        _error = 'Smart Search is locked because another device is using this account.';
+        return null;
+      }
+
       if (!limitStatus.allowed) {
         _error = 'Today\'s AI limit reached (${limitStatus.usedToday}/${limitStatus.limit}). Please contact Super Admin.';
         return null;

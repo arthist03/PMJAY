@@ -32,16 +32,16 @@ const Dashboard = () => {
         }).length;
 
         const deactivatedUsers = users.filter(u => u.isActive === false).length;
+        const proUsers = users.filter(u => u.subscription?.plan === 'pro' || u.subscription?.plan === 'trial').length;
         const totalFeedback = feedback.length;
         const aiSummaries = users.map(getAiUsageSummary);
         const totalAiRequestsToday = aiSummaries.reduce((acc, item) => acc + item.todayUsed, 0);
-        const usersAtAiLimit = aiSummaries.filter((item) => item.remaining === 0).length;
 
         const avgRating = totalFeedback > 0
             ? (feedback.reduce((acc, curr) => acc + (Number(curr.rating) || 0), 0) / totalFeedback).toFixed(1)
             : 0;
 
-        return { totalUsers, activeUsers, deactivatedUsers, totalFeedback, avgRating, totalAiRequestsToday, usersAtAiLimit };
+        return { totalUsers, activeUsers, proUsers, totalFeedback, avgRating, totalAiRequestsToday };
     }, [users, feedback, usersLoading, feedbackLoading]);
 
     // Prepare Chart Data
@@ -49,10 +49,21 @@ const Dashboard = () => {
         if (usersLoading) return [];
         const deptCounts = {};
         users.forEach(user => {
-            const dept = user.department || 'Unknown';
+            let dept = user.department || 'Unknown';
+            if (dept.length > 18) dept = dept.substring(0, 16) + '..'; // Shorten extremely long names
             deptCounts[dept] = (deptCounts[dept] || 0) + 1;
         });
-        return Object.entries(deptCounts).map(([name, count]) => ({ name, count }));
+
+        const sorted = Object.entries(deptCounts)
+            .map(([name, count]) => ({ name, count }))
+            .sort((a, b) => b.count - a.count);
+
+        if (sorted.length > 6) {
+            const top5 = sorted.slice(0, 5);
+            const othersCount = sorted.slice(5).reduce((acc, curr) => acc + curr.count, 0);
+            return [...top5, { name: 'Others', count: othersCount }];
+        }
+        return sorted;
     }, [users, usersLoading]);
 
     const ratingData = useMemo(() => {
@@ -108,13 +119,12 @@ const Dashboard = () => {
                     </div>
                 ) : (
                     <div className="stats-grid">
-                        <StatCard icon={Users} title="Total Users" value={stats.totalUsers} color="#0080FF" delay={0} />
-                        <StatCard icon={UserCheck} title="Active Today" value={stats.activeUsers} color="#009C46" delay={100} />
-                        <StatCard icon={UserX} title="Deactivated" value={stats.deactivatedUsers} color="#D90000" delay={200} />
-                        <StatCard icon={Star} title="Avg Rating" value={stats.avgRating} color="#FFA600" delay={300} />
-                        <StatCard icon={MessageSquare} title="Total Feedback" value={stats.totalFeedback} color="#0080FF" delay={400} />
-                        <StatCard icon={Bot} title="AI Requests Today" value={stats.totalAiRequestsToday} color="#2563EB" delay={500} />
-                        <StatCard icon={Gauge} title="Users At AI Limit" value={stats.usersAtAiLimit} color="#9333EA" delay={600} />
+                        <StatCard index={0} icon={Users} title="Total Users" value={stats.totalUsers} color="#0080FF" delay={0} />
+                        <StatCard index={1} icon={UserCheck} title="Active Today" value={stats.activeUsers} color="#009C46" delay={100} />
+                        <StatCard index={2} icon={Star} title="Pro Users" value={stats.proUsers} color="#f59e0b" delay={200} />
+                        <StatCard index={3} icon={Star} title="Avg Rating" value={stats.avgRating} color="#FFA600" delay={300} />
+                        <StatCard index={4} icon={MessageSquare} title="Total Feedback" value={stats.totalFeedback} color="#0080FF" delay={400} />
+                        <StatCard index={5} icon={Bot} title="AI Requests" value={stats.totalAiRequestsToday} color="#2563EB" delay={500} />
                     </div>
                 )}
 
@@ -124,26 +134,12 @@ const Dashboard = () => {
                         <div style={{ height: '300px', marginTop: '1rem' }}>
                             {isLoading ? <SkeletonLoader height="300px" /> : (
                                 <ResponsiveContainer width="100%" height="100%">
-                                    <BarChart data={departmentData}>
-                                        <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                                        <XAxis
-                                            dataKey="name"
-                                            interval={0}
-                                            angle={-45}
-                                            textAnchor="end"
-                                            height={80}
-                                            tick={{ fontSize: 11, fill: '#64748b' }}
-                                            axisLine={false}
-                                            tickLine={false}
-                                        />
-                                        <YAxis
-                                            allowDecimals={false}
-                                            tick={{ fontSize: 12, fill: '#64748b' }}
-                                            axisLine={false}
-                                            tickLine={false}
-                                        />
-                                        <Tooltip cursor={{ fill: '#F1F5F9' }} contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)' }} />
-                                        <Bar dataKey="count" fill="#0080FF" radius={[4, 4, 0, 0]} barSize={40} />
+                                    <BarChart data={departmentData} layout="vertical" margin={{ top: 10, right: 30, left: 20, bottom: 0 }}>
+                                        <CartesianGrid strokeDasharray="3 3" horizontal={true} vertical={false} stroke="var(--border-color)" />
+                                        <XAxis type="number" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: 'var(--text-secondary)' }} allowDecimals={false} />
+                                        <YAxis type="category" dataKey="name" axisLine={false} tickLine={false} width={110} tick={{ fontSize: 12, fill: 'var(--text-main)', fontWeight: 500 }} />
+                                        <Tooltip cursor={{ fill: 'var(--bg-surface-hover)' }} contentStyle={{ backgroundColor: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-color)', color: 'var(--text-main)' }} itemStyle={{ color: 'var(--text-main)' }} />
+                                        <Bar dataKey="count" fill="var(--primary-blue)" radius={[0, 6, 6, 0]} barSize={28} />
                                     </BarChart>
                                 </ResponsiveContainer>
                             )}
@@ -169,8 +165,8 @@ const Dashboard = () => {
                                                 <Cell key={`cell-\${index}`} fill={entry.color} />
                                             ))}
                                         </Pie>
-                                        <Tooltip />
-                                        <Legend verticalAlign="bottom" height={36} />
+                                        <Tooltip contentStyle={{ backgroundColor: 'var(--bg-surface)', borderRadius: '8px', border: '1px solid var(--border-color)', color: 'var(--text-main)' }} itemStyle={{ color: 'var(--text-main)' }} />
+                                        <Legend verticalAlign="bottom" height={36} wrapperStyle={{ color: 'var(--text-secondary)' }} />
                                     </PieChart>
                                 </ResponsiveContainer>
                             )}
@@ -259,10 +255,24 @@ const Dashboard = () => {
 
             <style>{`
                 .stats-grid {
-                    display: grid;
-                    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-                    gap: var(--spacing-lg);
+                    display: flex;
+                    flex-direction: row;
+                    flex-wrap: nowrap;
+                    justify-content: center;
+                    align-items: center;
                     margin-bottom: var(--spacing-xl);
+                    padding: 1rem 0 2rem;
+                    overflow-x: auto;
+                    overflow-y: visible;
+                }
+
+                /* Mobile padding for horizontal scrolling */
+                @media (max-width: 768px) {
+                    .stats-grid {
+                        justify-content: flex-start;
+                        padding-left: 1rem;
+                        padding-right: 1rem;
+                    }
                 }
 
                 .charts-grid {

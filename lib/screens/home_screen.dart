@@ -134,6 +134,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       final auth = context.read<AuthService>();
       final feedbackService = FeedbackService();
 
+      // ── Wire up 30-second session conflict warning callback ──
+      auth.onSessionWarningTick = () {
+        if (mounted) _showSessionConflictWarning();
+      };
+
       // Load data in the background — home screen is already visible
       // Run update check and data loading in parallel for speed
       final results = await Future.wait([
@@ -179,7 +184,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     });
 
     _checkInternetStatus();
-    _internetTimer = Timer.periodic(const Duration(seconds: 6), (_) {
+    // Reduced from 6s to 30s to save battery and reduce CPU usage
+    _internetTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       _checkInternetStatus();
     });
 
@@ -235,6 +241,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     _pulseController?.dispose();
     _searchController.dispose();
     _scrollController.dispose();
+    // Clean up session warning callback
+    try {
+      final auth = context.read<AuthService>();
+      auth.onSessionWarningTick = null;
+    } catch (_) {}
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -619,6 +630,162 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     }
   }
 
+  /// Shows a dialog warning the user that another device is using their account.
+  /// Called both from the initial gate-check and the 30-second timer.
+  void _showSessionConflictWarning() {
+    if (!mounted) return;
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+
+    showDialog(
+      context: context,
+      barrierDismissible: true,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 60),
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? [const Color(0xFF2D1B1B), const Color(0xFF1A0F0F)]
+                  : [const Color(0xFFFFF5F5), const Color(0xFFFFEBEB)],
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.red.withOpacity(isDark ? 0.35 : 0.18),
+                blurRadius: 40,
+                offset: const Offset(0, 16),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Icon
+              Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFDC2626), Color(0xFFEF4444)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.red.withOpacity(0.4),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.devices_other_rounded, color: Colors.white, size: 34),
+              ),
+              const SizedBox(height: 22),
+
+              // Title
+              Text(
+                'Account In Use',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: isDark ? Colors.white : const Color(0xFF7F1D1D),
+                  letterSpacing: -0.5,
+                ),
+              ),
+              const SizedBox(height: 12),
+
+              // Body
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withOpacity(0.055)
+                      : Colors.red.withOpacity(0.06),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: Colors.red.withOpacity(isDark ? 0.25 : 0.18),
+                  ),
+                ),
+                child: Text(
+                  'Another device is currently using this account.\n\nSmart Search and AI features are disabled on this device to protect your subscription.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: isDark ? Colors.white70 : const Color(0xFF991B1B),
+                    height: 1.55,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Close button
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFFDC2626),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 15),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14)),
+                  ),
+                  child: const Text(
+                    'Understood',
+                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Builds a persistent red warning banner for session conflicts.
+  Widget _buildSessionConflictBanner(ThemeData theme, bool isDark) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFDC2626), Color(0xFFB91C1C)],
+        ),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.red.withOpacity(0.3),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              '⚠️ Another device is using this account. Smart Search is disabled.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: 12,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _executeSearch() async {
     final query = _searchController.text.trim();
     final ds = context.read<DataService>();
@@ -683,6 +850,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             builder: (_) => const _NoInternetSmartSearchScreen(),
           ),
         );
+        return;
+      }
+
+      // ━━ Session Conflict Gate ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+      final authForSession = context.read<AuthService>();
+      if (authForSession.isSessionConflict) {
+        if (!mounted) return;
+        _showSessionConflictWarning();
         return;
       }
 
@@ -953,6 +1128,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                    SliverToBoxAdapter(
                      child: _buildUpdateBanner(theme),
                    ),
+                // ── Session Conflict Warning Banner ──
+                if (authProvider.isSessionConflict)
+                  SliverToBoxAdapter(
+                    child: _buildSessionConflictBanner(theme, isDark),
+                  ),
                 SliverToBoxAdapter(
                   child: _buildAiUsageWarningBanner(context, theme, isDark),
                 ),
