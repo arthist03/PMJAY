@@ -59,11 +59,11 @@ const Layout = ({ children }) => {
                         display: flex;
                         align-items: center;
                         padding: var(--spacing-sm) var(--spacing-md);
-                        background: var(--white);
+                        background: var(--bg-surface);
                         border-bottom: 1px solid var(--border-color);
                         position: sticky;
                         top: 0;
-                        z-index: 900;
+                        z-index: 1000;
                         height: 60px;
                         box-shadow: var(--shadow-sm);
                     }

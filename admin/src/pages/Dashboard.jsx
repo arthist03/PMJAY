@@ -33,6 +33,7 @@ const Dashboard = () => {
 
         const deactivatedUsers = users.filter(u => u.isActive === false).length;
         const proUsers = users.filter(u => u.subscription?.plan === 'pro' || u.subscription?.plan === 'trial').length;
+        const conversionRate = totalUsers > 0 ? Math.round((proUsers / totalUsers) * 100) : 0;
         const totalFeedback = feedback.length;
         const aiSummaries = users.map(getAiUsageSummary);
         const totalAiRequestsToday = aiSummaries.reduce((acc, item) => acc + item.todayUsed, 0);
@@ -41,7 +42,7 @@ const Dashboard = () => {
             ? (feedback.reduce((acc, curr) => acc + (Number(curr.rating) || 0), 0) / totalFeedback).toFixed(1)
             : 0;
 
-        return { totalUsers, activeUsers, proUsers, totalFeedback, avgRating, totalAiRequestsToday };
+        return { totalUsers, activeUsers, proUsers, deactivatedUsers, conversionRate, totalFeedback, avgRating, totalAiRequestsToday };
     }, [users, feedback, usersLoading, feedbackLoading]);
 
     // Prepare Chart Data
@@ -122,9 +123,11 @@ const Dashboard = () => {
                         <StatCard index={0} icon={Users} title="Total Users" value={stats.totalUsers} color="#0080FF" delay={0} />
                         <StatCard index={1} icon={UserCheck} title="Active Today" value={stats.activeUsers} color="#009C46" delay={100} />
                         <StatCard index={2} icon={Star} title="Pro Users" value={stats.proUsers} color="#f59e0b" delay={200} />
-                        <StatCard index={3} icon={Star} title="Avg Rating" value={stats.avgRating} color="#FFA600" delay={300} />
-                        <StatCard index={4} icon={MessageSquare} title="Total Feedback" value={stats.totalFeedback} color="#0080FF" delay={400} />
-                        <StatCard index={5} icon={Bot} title="AI Requests" value={stats.totalAiRequestsToday} color="#2563EB" delay={500} />
+                        <StatCard index={3} icon={UserX} title="Deactivated" value={stats.deactivatedUsers} color="#D90000" delay={300} />
+                        <StatCard index={4} icon={Gauge} title="Pro Conversion" value={stats.conversionRate + '%'} color="#A3E635" delay={400} />
+                        <StatCard index={5} icon={Star} title="Avg Rating" value={stats.avgRating} color="#FFA600" delay={500} />
+                        <StatCard index={6} icon={MessageSquare} title="Total Feedback" value={stats.totalFeedback} color="#0080FF" delay={600} />
+                        <StatCard index={7} icon={Bot} title="AI Requests" value={stats.totalAiRequestsToday} color="#2563EB" delay={700} />
                     </div>
                 )}
 

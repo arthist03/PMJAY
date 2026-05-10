@@ -1,7 +1,7 @@
 {
   "name": "medipackages_admin",
   "private": true,
-  "version": "0.0.1",
+  "version": "1.0.0",
   "type": "module",
   "homepage": "https://arthist03.github.io/PMJAY",
   "scripts": {

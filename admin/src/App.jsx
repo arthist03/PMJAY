@@ -29,7 +29,7 @@ const RouteLoader = () => (
 function App() {
   return (
     <AuthProvider>
-      <Router>
+      <Router future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <Suspense fallback={<RouteLoader />}>
           <Routes>
             <Route path="/login" element={<Login />} />

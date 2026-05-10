@@ -142,6 +142,16 @@ _SURGICAL_RE = re.compile(
 # Pre-normalized medical management set
 _MEDICAL_SET = {kw.lower() for kw in MEDICAL_MANAGEMENT_KEYWORDS}
 
+STOP_WORDS = {
+    "a", "an", "and", "are", "as", "at", "be", "but", "by", "for", "if", "in", 
+    "into", "is", "it", "no", "not", "of", "on", "or", "such", "that", "the", 
+    "their", "then", "there", "these", "they", "this", "to", "was", "will", "with",
+    "patient", "year", "old", "male", "female", "she", "he", "brought", "er", "with",
+    "severe", "acute", "presents", "history", "diagnosed", "from", "has", "have", "had", "been",
+    "done", "reports", "notes", "copy", "number", "detailed", "summary", "treatment", "procedure",
+    "all", "any", "other", "part", "showing", "investigations"
+}
+
 # Ultra-fast normalization helper
 def _normalize(text: str) -> str:
     if not text:
@@ -158,11 +168,11 @@ def _load_all_packages() -> tuple[list[dict], list[dict]]:
     maa_packages = []
     robotic_packages = []
     if PACKAGES_JSON.exists():
-        with open(PACKAGES_JSON, encoding="utf-8") as f:
+        with open(PACKAGES_JSON, encoding="utf-8-sig") as f:
             maa_packages = json.load(f)
         logger.info(f"Loaded {len(maa_packages)} MAA packages")
     if ROBOTIC_JSON.exists():
-        with open(ROBOTIC_JSON, encoding="utf-8") as f:
+        with open(ROBOTIC_JSON, encoding="utf-8-sig") as f:
             robotic_packages = json.load(f)
         logger.info(f"Loaded {len(robotic_packages)} robotic surgery packages")
 
@@ -170,11 +180,30 @@ def _load_all_packages() -> tuple[list[dict], list[dict]]:
     for pkg in maa_packages:
         pkg["_norm_name"] = _normalize(pkg.get("PACKAGE NAME", ""))
         pkg["_norm_speciality"] = _normalize(pkg.get("SPECIALITY", ""))
-        pkg["_words"] = set(pkg["_norm_name"].split())
+        
+        searchable_text = " ".join([
+            pkg.get("PACKAGE NAME", ""),
+            pkg.get("SPECIALITY", ""),
+            pkg.get("PRE AUTH DOCUMENT", ""),
+            pkg.get("CLAIM DOCUMENT", ""),
+            pkg.get("PACKAGE CATEGORY", ""),
+            pkg.get("Procedure Sub Category", ""),
+        ])
+        pkg["_words"] = set(_normalize(searchable_text).split())
+
     for pkg in robotic_packages:
         pkg["_norm_name"] = _normalize(pkg.get("Package Name", ""))
         pkg["_norm_speciality"] = _normalize(pkg.get("Speciality", ""))
-        pkg["_words"] = set(pkg["_norm_name"].split())
+        
+        searchable_text = " ".join([
+            pkg.get("Package Name", ""),
+            pkg.get("Speciality", ""),
+            pkg.get("PACKAGE TYPE", ""),
+            pkg.get("Procedure Type", ""),
+            pkg.get("Mandatory Documents", ""),
+            pkg.get("Mandatory Documents - Claim Processing", ""),
+        ])
+        pkg["_words"] = set(_normalize(searchable_text).split())
 
     return maa_packages, robotic_packages
 
@@ -328,14 +357,21 @@ def _score_package_intelligent(
     for term in context["search_terms"]:
         if not term or len(term) <= 2:
             continue
-        term_set = set(term.split())
+        term_set = set(term.split()) - STOP_WORDS
+        if not term_set:
+            continue
+            
         if term == norm_name:
             score += 150
             reasons.append(f"Exact package name match: {term}")
-        elif term_set & pkg_words:
-            score += 80
-            reasons.append(f"Exact word match: {term}")
-        elif term in norm_name:
+        else:
+            overlap = term_set & pkg_words
+            if overlap:
+                match_ratio = len(overlap) / len(term_set)
+                score += 80 * match_ratio
+                reasons.append(f"Keyword match: {', '.join(overlap)}")
+
+        if term in norm_name:
             score += 35
             reasons.append(f"Term match: {term}")
 
@@ -364,6 +400,52 @@ def _score_package_intelligent(
     if dept_n and dept_n in norm_speciality:
         score += 35
         reasons.append(f"Department match: {dept_n}")
+
+    # ── UNIVERSAL DYNAMIC SMART SCORING ──
+
+    # 3. Generalized Dynamic Phrase Matching (N-Grams)
+    # This dynamically scales to ANY input, boosting exact multi-word clinical phrases 
+    # (e.g. "limb loss", "conservative management", "extended los", "fibula graft")
+    input_words = []
+    for val in [context.get("diagnosis"), context.get("surgery_name"), context.get("procedure_name"), context.get("department")] + context.get("search_terms", []) + context.get("secondary_diagnoses", []):
+        if val:
+            input_words.extend(_normalize(str(val)).split())
+            
+    # Clean stop words but preserve important qualifiers like 'with', 'without', 'for'
+    input_words = [w for w in input_words if len(w) > 1 and w not in {"the", "and", "is", "of", "to", "in", "a", "an"}]
+    
+    # N-gram overlap (boosts contiguous word matches exponentially)
+    for n in range(5, 1, -1): # Check 5-grams down to 2-grams
+        for i in range(len(input_words) - n + 1):
+            ngram = " ".join(input_words[i:i+n])
+            if len(ngram) > 6 and ngram in norm_name:
+                boost = (100 * n) + (len(ngram) * 10)
+                score += boost
+                reasons.append(f"{n}-word phrase match: '{ngram}'")
+                
+    # 4. Generalized Numeric / Range Constraint Matching
+    # (Crucial for TBSA percentages, sizes, ages, etc.)
+    import re
+    input_numbers = set(re.findall(r'\b\d+\b', " ".join(input_words)))
+    pkg_numbers = set(re.findall(r'\b\d+\b', norm_name))
+    
+    if pkg_numbers:
+        intersect = input_numbers.intersection(pkg_numbers)
+        if intersect:
+            score += 800 * len(intersect)
+            reasons.append(f"Numeric exact match: {intersect}")
+        elif input_numbers:
+            # If the package specifies a number (like 40% TBSA) but the input has a DIFFERENT number (like 65%),
+            # penalize it to prevent wrong numeric categorizations.
+            score -= 300
+            
+    # 5. Modifier Penalty System
+    # If the package specifically says "without", but the user didn't mention it (or mentioned "with")
+    if "without" in norm_name and "without" not in " ".join(input_words):
+        score -= 200
+    if "stand alone" in norm_name and "stand alone" not in " ".join(input_words) and "conservative" not in " ".join(input_words):
+        score -= 150
+
 
     # Surgical bonus
     if context["is_surgical"] and pkg_type == "regular" and rate > 0:
@@ -419,38 +501,41 @@ def _find_implant_packages(
 # ══════════════════════════════════════════════════════════════════════════════
 PACKAGE_SELECTION_PROMPT = """\
 You are an expert Ayushman Mitra and Medical Superintendent/MSSO for a MAA YOJANA (Ayushman Bharat) empaneled hospital.
-You must think clinically like a doctor diagnosing the patient, and act like an expert Ayushman Mitra selecting the exact matching packages for pre-authorization.
+You must think clinically like a doctor diagnosing the patient, and act like an expert Ayushman Mitra selecting the EXACT matching packages for pre-authorization.
 PATIENT CASE:
 {case_summary}
 CANDIDATE PACKAGES (top scored):
 {package_list}
-MAA YOJANA BOOKING RULES (MUST FOLLOW):
-1. Surgical + medical management packages CANNOT be booked together
-   - If a surgical package (rate > 0) is selected, medical management packages (rate = 0) are EXCLUDED
-2. Stand-alone packages CANNOT be booked with any other package
-   - If a standalone package is selected, ONLY that package + its linked implants allowed
-3. Add-on packages can ONLY be booked alongside a regular package
-   - If no regular package, add-ons are invalid
-4. Implant packages automatically appear with their parent procedure
-   - Already handled by system
-5. Extended LOS packages can ONLY be booked with a surgery package
-   - If no surgical package, extended LOS is invalid
+
+CRITICAL PACKAGE SELECTION RULES (MUST FOLLOW):
+1. Surgical vs Medical Management:
+   - If the patient is undergoing a purely medical treatment (e.g. Chemotherapy, tablets), you MUST NOT select a surgical package (like "Wide Excision").
+   - If a surgical package (rate > 0) is selected, medical management packages (rate = 0) are EXCLUDED.
+2. Robotic Surgeries:
+   - ONLY select a "Robotic" package if the case summary explicitly mentions "Robotic", "Robotic-Assisted", or a "Committee letter of recommendation for robotic surgery".
+3. Exact Anatomical & Procedure Matching:
+   - Do not generalize. If the procedure is "Fibula graft in maxillary defect", select the exact matching package name. Do not pick a generic "Wide Excision".
+4. Stand-alone packages CANNOT be booked with any other package.
+5. Add-on packages can ONLY be booked alongside a regular package.
+6. Extended LOS packages can ONLY be booked with a surgery package.
+
 YOUR TASK:
-1. Analyze the patient case carefully and think clinically like a senior doctor.
-2. Anticipate the complete clinical pathway: If a specific surgery or procedure is performed, what specific supportive care, implants, or add-on packages are medically necessary and commonly required alongside it?
-3. Select the MOST APPROPRIATE primary packages AND any clinically logically required add-on/supportive packages following the exact MAA YOJANA rules.
-4. Order the recommendation strictly: The MAIN primary procedure MUST come first, followed immediately by its logical supportive care and add-on packages.
+1. Analyze the patient case carefully. Look for specific procedure types (Robotic vs Laparoscopic vs Open), treatment types (Chemotherapy vs Excision), and exact anatomical sites.
+2. Select the SINGLE MOST APPROPRIATE primary package that EXACTLY matches the clinical history. Do not guess generic packages if a highly specific one exists.
+3. Select any clinically logically required add-on/supportive packages following the exact MAA YOJANA rules.
+4. If a selected package is an implant, it must be linked to a procedure.
+
 RESPOND IN JSON:
 {{
   "selected_packages": [
-    {{"code": "PACKAGE_CODE", "reason": "Why this package fits the case"}}
+    {{"code": "PACKAGE_CODE", "reason": "Specific medical justification why this exact package fits (mentioning robotic/chemo/anatomy if applicable)"}}
   ],
   "excluded_packages": [
-    {{"code": "PACKAGE_CODE", "rule_violated": "Which rule was violated"}}
+    {{"code": "PACKAGE_CODE", "rule_violated": "Why this was rejected (e.g., 'Case is medical oncology, but this is surgical', or 'Not robotic')"}}
   ],
   "case_type": "surgical" or "medical_management",
   "primary_diagnosis_package": "The main package code for primary diagnosis",
-  "reasoning": "Your overall reasoning for the selection as a doctor & MSSO"
+  "reasoning": "Your overall reasoning for the exact keyword matches and rule enforcements"
 }}
 """
 
