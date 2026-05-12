@@ -58,6 +58,14 @@ class SmartSearchService extends ChangeNotifier {
     'treatments',
   };
 
+  static const Set<String> _clinicalStopWords = {
+    'patient', 'has', 'a', 'history', 'of', 'with', 'is', 'suffering', 'from',
+    'the', 'and', 'in', 'on', 'at', 'to', 'for', 'who', 'presented',
+    'complaining', 'complaints', 'old', 'year', 'male', 'female', 'boy', 'girl',
+    'came', 'was', 'admitted', 'diagnosed', 'known', 'case', 'having',
+    'severe', 'mild', 'moderate', 'acute', 'chronic', 'suggested', 'advised'
+  };
+
   bool _isSearching = false;
   SmartSearchResult? _result;
   SearchMode _searchMode = SearchMode.normal;
@@ -500,8 +508,18 @@ class SmartSearchService extends ChangeNotifier {
   }
 
   Map<String, Object> _parseIntentQuery(String queryLower) {
-    final segments = queryLower.split(RegExp(r'[,;|]+')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
-    final primaryPhrase = segments.isNotEmpty ? segments.first : queryLower;
+    String filteredQuery = queryLower;
+    // If it's a long sentence without explicit delimiters, strip stop words to help local fuzzy search
+    if (!queryLower.contains(',') && !queryLower.contains(';') && queryLower.split(' ').length > 4) {
+      final words = queryLower.split(RegExp(r'\s+'));
+      filteredQuery = words.where((w) => !_clinicalStopWords.contains(w.replaceAll(RegExp(r'[^a-z0-9]'), ''))).join(' ');
+      if (filteredQuery.trim().isEmpty) {
+        filteredQuery = queryLower;
+      }
+    }
+
+    final segments = filteredQuery.split(RegExp(r'[,;|]+')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+    final primaryPhrase = segments.isNotEmpty ? segments.first : filteredQuery;
     final secondaryPhrase = segments.length > 1 ? segments.skip(1).join(' ') : '';
     final primaryTerms = _preferSpecificTerms(_expandQueryTerms(primaryPhrase));
     final secondaryTerms = _preferSpecificTerms(_expandQueryTerms(secondaryPhrase));

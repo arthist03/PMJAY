@@ -36,6 +36,93 @@ class NotificationService {
     return _holidays2026.any((h) => h.year == date.year && h.month == date.month && h.day == date.day);
   }
 
+  // ═══════════════════════════════════════════════════════════════════
+  // SMART NOTIFICATION MESSAGE POOLS
+  // Each entry: { 'title': ..., 'body': ... }
+  // Use {name} placeholder — replaced at schedule time with fullName
+  // ═══════════════════════════════════════════════════════════════════
+
+  static const List<Map<String, String>> _weekdayMessages = [
+    // Professional / Package Reference
+    {'title': 'Good Morning, {name}!', 'body': 'Start your day by checking the latest package codes and rates.'},
+    {'title': 'Package Alert 📋', 'body': '{name}, verify today\'s pre-auth documents with the correct MAA Yojana codes.'},
+    {'title': 'Stay Accurate ✅', 'body': 'Hi {name}, double-check package categories before submitting claims today.'},
+    {'title': 'Smart Search Tip 🔍', 'body': '{name}, use AI-powered search to find the exact PMJAY package in seconds.'},
+    {'title': 'Claim Readiness', 'body': 'Good morning {name}. Ensure all required documents are mapped to correct packages.'},
+    {'title': 'Package Insight', 'body': '{name}, did you know? Add-on packages can only be combined with regular procedures.'},
+    {'title': 'Rule Reminder', 'body': 'Hi {name}. Remember: Stand-alone packages cannot be booked with any other package.'},
+    {'title': 'Pre-Auth Check', 'body': '{name}, review your pending pre-authorizations and verify package codes today.'},
+    {'title': 'Accuracy Matters', 'body': 'Good morning {name}! Matching the right package code saves time during audits.'},
+    {'title': 'Daily Reference', 'body': '{name}, use MediPackages as your go-to reference for PMJAY package details.'},
+    // Motivational / Productivity
+    {'title': 'You\'re Making a Difference 💙', 'body': '{name}, every accurate package selection helps a patient get the care they deserve.'},
+    {'title': 'Efficiency Boost', 'body': 'Hi {name}. A well-prepared claim today means faster approvals tomorrow.'},
+    {'title': 'Keep Going Strong 💪', 'body': '{name}, your dedication to accuracy ensures smooth hospital operations.'},
+    {'title': 'One Step Ahead', 'body': 'Good morning {name}. Stay updated with the latest scheme changes and package revisions.'},
+    {'title': 'Pro Tip 🎯', 'body': '{name}, bookmark your most-used packages for quick access anytime.'},
+    // Feature Discovery
+    {'title': 'Did You Know? 💡', 'body': '{name}, you can search packages by procedure name, disease, or even symptoms.'},
+    {'title': 'Interactive Search', 'body': 'Hi {name}! Try the step-by-step interactive search for complex multi-package cases.'},
+    {'title': 'Cart Feature 🛒', 'body': '{name}, add multiple packages to your cart and review combinations before submitting.'},
+    {'title': 'Quick Lookup', 'body': 'Good morning {name}. Search by package code for instant results — try it today!'},
+    {'title': 'AI Assistant Ready', 'body': '{name}, let MediPackages AI suggest the best package combinations for any case.'},
+    // Clinical Context
+    {'title': 'Clinical Tip', 'body': '{name}, surgical packages (rate > ₹0) and medical management (rate = ₹0) cannot be combined.'},
+    {'title': 'Implant Packages', 'body': 'Hi {name}. Implant packages auto-appear with procedures that require them — Rule 4.'},
+    {'title': 'Extended LOS', 'body': '{name}, Extended Length of Stay add-ons can only be booked alongside a surgery package.'},
+    {'title': 'Specialty Match', 'body': 'Good morning {name}. Always verify the package specialty matches the treating department.'},
+    {'title': 'Combination Check', 'body': '{name}, use the AI validator to check if your package combination follows MAA Yojana rules.'},
+  ];
+
+  static const List<Map<String, String>> _weekendMessages = [
+    {'title': 'Weekend Mode 🌤️', 'body': 'Hi {name}! Take it easy but stay sharp — your reference catalog is always available.'},
+    {'title': 'Quick Catch-Up', 'body': '{name}, a quick weekend review of package updates can save time on Monday.'},
+    {'title': 'Ready When You Are', 'body': 'Good morning {name}. MediPackages is here whenever you need a quick reference.'},
+    {'title': 'Recharge & Review', 'body': 'Hi {name}! Use today to familiarize yourself with any new package categories.'},
+    {'title': 'Weekend Prep ☕', 'body': '{name}, organize your frequently used packages for a smoother workflow next week.'},
+    {'title': 'Stay Connected', 'body': 'Good morning {name}. Even on weekends, accurate package data is just a tap away.'},
+    {'title': 'Weekend Insight', 'body': '{name}, explore robotic surgery packages and their unique codes this weekend.'},
+    {'title': 'Knowledge Boost', 'body': 'Hi {name}! Brush up on package stratification rules — it pays off during claims.'},
+    {'title': 'Ahead of the Curve', 'body': '{name}, hospitals that double-check codes on weekends have fewer audit flags.'},
+    {'title': 'Relax & Learn', 'body': 'Good morning {name}. Review add-on package rules while you enjoy your weekend.'},
+  ];
+
+  static const List<Map<String, String>> _holidayMessages = [
+    {'title': 'Happy Holiday, {name}! 🎉', 'body': 'Enjoy the day! Your package reference is ready whenever you need it.'},
+    {'title': 'Festival Greetings! 🪔', 'body': 'Wishing you a wonderful holiday, {name}. Take a break — MediPackages will be here.'},
+    {'title': 'Holiday Vibes 🎊', 'body': 'Hi {name}! Celebrate today and come back refreshed for better claim accuracy.'},
+    {'title': 'Warm Wishes, {name}! 🌟', 'body': 'Enjoy this holiday. A quick package review later can keep you ahead.'},
+    {'title': 'Celebrate & Rest 🎆', 'body': '{name}, take the day off! Your saved packages and carts are safe and sound.'},
+    {'title': 'Happy Holidays! 🎁', 'body': 'Hi {name}! Wishing you joy today. MediPackages is always ready when you return.'},
+    {'title': 'Festive Break 🌺', 'body': '{name}, enjoy the celebration! Accurate package selections await you tomorrow.'},
+    {'title': 'Holiday Tip ✨', 'body': 'Happy holiday, {name}! Did you know the app works offline for basic references?'},
+  ];
+
+  /// Deterministic message selector — ensures different message per user per day
+  Map<String, String> _selectMessage(String fullName, DateTime date) {
+    // Day of year (1-366) ensures daily rotation
+    final dayOfYear = date.difference(DateTime(date.year, 1, 1)).inDays + 1;
+    // Combine with user's name hash for per-user variation
+    final seed = (dayOfYear + fullName.hashCode).abs();
+
+    List<Map<String, String>> pool;
+    if (_isHoliday(date)) {
+      pool = _holidayMessages;
+    } else if (date.weekday == DateTime.saturday) {
+      pool = _weekendMessages;
+    } else {
+      pool = _weekdayMessages;
+    }
+
+    final index = seed % pool.length;
+    final template = pool[index];
+
+    return {
+      'title': template['title']!.replaceAll('{name}', fullName),
+      'body': template['body']!.replaceAll('{name}', fullName),
+    };
+  }
+
   Future<void> initialize() async {
     // Web: skip local notification setup (FCM works differently on web)
     if (kIsWeb) return;
@@ -98,7 +185,7 @@ class NotificationService {
   }
 
   Future<void> scheduleDailyMotivation(String fullName) async {
-    // We schedule notifications for the next 7 days in advance
+    // Schedule notifications for the next 7 days in advance
     final location = tz.getLocation('Asia/Kolkata');
     final now = tz.TZDateTime.now(location);
 
@@ -110,48 +197,13 @@ class NotificationService {
         // Skip Sundays
         if (scheduleTime.weekday == DateTime.sunday) continue;
 
-        String title = '';
-        String body = '';
-
-        switch (scheduleTime.weekday) {
-            case DateTime.monday:
-                title = 'Weekly Kickoff';
-                body = 'Good morning $fullName. Start your week with clear and accurate package information.';
-                break;
-            case DateTime.tuesday:
-                title = 'Stay Updated';
-                body = 'Hello $fullName. Review the latest scheme packages and reference data today.';
-                break;
-            case DateTime.wednesday:
-                title = 'Mid-week Check-in';
-                body = 'Hi $fullName. Ensure your package searches are accurate and up to date.';
-                break;
-            case DateTime.thursday:
-                title = 'Smart Search Ready';
-                body = 'Good morning $fullName. Make the most of AI-powered package discovery today.';
-                break;
-            case DateTime.friday:
-                title = 'Weekend Prep';
-                body = 'Hello $fullName. Wrap up your package requirements smoothly before the weekend.';
-                break;
-            case DateTime.saturday:
-                title = 'Quick Review';
-                body = 'Hi $fullName. Access critical package info quickly, even on the weekend.';
-                break;
-            default:
-                title = 'MediPackages';
-                body = 'Good morning $fullName. MediPackages is ready for your reference lookups today.';
-        }
-
-        if (_isHoliday(scheduleTime)) {
-            title = 'Happy Holidays, $fullName! 🎉';
-            body = 'Take some time to review your package reference goals today while you relax.';
-        }
+        // Smart message selection — different per user, per day
+        final message = _selectMessage(fullName, scheduleTime);
 
         await _localNotifications.zonedSchedule(
-            id: scheduleTime.weekday, // Use weekday as ID so it overwrites correctly
-            title: title,
-            body: body,
+            id: scheduleTime.weekday + (i * 10), // Unique ID per scheduled day
+            title: message['title']!,
+            body: message['body']!,
             scheduledDate: scheduleTime,
             notificationDetails: const NotificationDetails(
                 android: AndroidNotificationDetails(
