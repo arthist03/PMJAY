@@ -640,6 +640,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     final isDark = theme.brightness == Brightness.dark;
 
     _isSessionWarningShowing = true;
+    try {
     showDialog(
       context: context,
       barrierDismissible: true,
@@ -753,6 +754,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         _isSessionWarningShowing = false;
       }
     });
+    } catch (e) {
+      _isSessionWarningShowing = false;
+      debugPrint('⚠️ Session conflict dialog error: $e');
+    }
   }
 
   /// Builds a persistent red warning banner for session conflicts.

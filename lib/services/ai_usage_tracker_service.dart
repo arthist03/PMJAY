@@ -142,8 +142,28 @@ class AiUsageTrackerService {
         ? data['subscription'] as Map<String, dynamic>
         : const <String, dynamic>{};
     final plan = (sub['plan'] ?? 'free').toString();
-    final planDefault = (plan == 'pro' || plan == 'trial') ? _proDailyLimit : _defaultDailyLimit;
-    int baseLimit = _asInt(data['aiLimit']) ?? _asInt(data['baseLimit']) ?? planDefault;
+
+    // Check if trial is expired — if so, treat user as free-tier
+    bool isTrialActive = false;
+    if (plan == 'trial') {
+      final rawTrialEnd = sub['trialEndDate'];
+      if (rawTrialEnd is Timestamp) {
+        isTrialActive = DateTime.now().isBefore(rawTrialEnd.toDate());
+      }
+      final rawEnd = sub['endDate'];
+      if (!isTrialActive && rawEnd is Timestamp) {
+        isTrialActive = DateTime.now().isBefore(rawEnd.toDate());
+      }
+    }
+    final effectivePlan = (plan == 'trial' && !isTrialActive) ? 'free' : plan;
+    final planDefault = (effectivePlan == 'pro' || effectivePlan == 'trial') ? _proDailyLimit : _defaultDailyLimit;
+
+    // If trial has expired, ignore the stale aiLimit=50000 that was written at trial start
+    int? adminOverride = _asInt(data['aiLimit']) ?? _asInt(data['baseLimit']);
+    if (plan == 'trial' && !isTrialActive && adminOverride == _proDailyLimit) {
+      adminOverride = null; // Discard the stale trial limit
+    }
+    int baseLimit = adminOverride ?? planDefault;
     // Only use the plan default if the admin has not set a valid limit (i.e. field is null/absent). 
     // Do NOT override an explicitly set limit, even if it is low.
     if (baseLimit <= 0) baseLimit = planDefault;

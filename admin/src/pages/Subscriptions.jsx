@@ -44,15 +44,30 @@ const Subscriptions = () => {
           trialEndDate = sub.trialEndDate.toDate();
         }
 
+        // Auto-detect expired trials/subscriptions
+        const now = new Date();
+        let effectivePlan = plan;
+        let effectiveStatus = status;
+        if (plan === 'trial' && trialEndDate && trialEndDate < now) {
+          effectivePlan = 'free';
+          effectiveStatus = 'expired';
+        } else if (endDate && endDate < now && (status === 'active' || status === 'trialing')) {
+          effectivePlan = 'free';
+          effectiveStatus = 'expired';
+        }
+
         return {
           ...u,
-          subPlan: plan,
-          subStatus: status,
+          subPlan: effectivePlan,
+          subStatus: effectiveStatus,
           subGrantedBy: grantedBy,
           subEndDate: endDate,
           subStartDate: startDate,
           subTrialEndDate: trialEndDate,
           subRazorpayId: sub.razorpaySubscriptionId || null,
+          // Keep raw values for admin reference
+          _rawPlan: plan,
+          _rawStatus: status,
         };
       });
   }, [users]);
@@ -370,7 +385,7 @@ const Subscriptions = () => {
               <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Token Limit</label>
                 <strong style={{ display: 'block', fontSize: '1rem', marginTop: '0.2rem' }}>
-                  {selectedUser.subPlan === 'pro' || selectedUser.subPlan === 'trial' ? '50,000' : '15,000'} /day
+                  {selectedUser.subPlan === 'pro' ? '50,000' : '15,000'} /day
                 </strong>
               </div>
               <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>

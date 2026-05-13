@@ -126,10 +126,19 @@ class StreakService {
       final claimsThisWeek = ((streak['claimsThisWeek'] ?? 0) as num).toInt();
       final bonusTokens = ((streak['bonusTokens'] ?? 0) as num).toInt();
 
-      // Check subscription plan — only Pro/Trial users earn bonus tokens
+      // Check subscription plan — only Pro/Trial (active) users earn bonus tokens
       final sub = _safeMap(data['subscription']);
       final plan = (sub['plan'] ?? 'free').toString();
-      final isPro = plan == 'pro' || plan == 'trial';
+      
+      // Check if trial is actually still active
+      bool isTrialActive = false;
+      if (plan == 'trial') {
+        final rawTrialEnd = sub['trialEndDate'];
+        if (rawTrialEnd is Timestamp) {
+          isTrialActive = DateTime.now().isBefore(rawTrialEnd.toDate());
+        }
+      }
+      final isPro = plan == 'pro' || (plan == 'trial' && isTrialActive);
 
       if (currentStreak >= _streakRequired && claimsThisWeek < _maxClaimsPerWeek) {
         if (isPro) {
