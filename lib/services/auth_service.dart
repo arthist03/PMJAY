@@ -182,6 +182,46 @@ class AuthService extends ChangeNotifier {
       final data = snapshot.data();
       if (data == null) return;
 
+      // ── Real-time Subscription Updates ──
+      // When admin grants/revokes Pro from the admin panel, this fires immediately
+      final sub = data['subscription'];
+      if (sub is Map<String, dynamic>) {
+        final plan = (sub['plan'] ?? 'free').toString();
+        final status = (sub['status'] ?? 'none').toString();
+        final grantedBy = sub['grantedBy']?.toString();
+        DateTime? endDate;
+        DateTime? trialEndDate;
+        if (sub['endDate'] is Timestamp) {
+          endDate = (sub['endDate'] as Timestamp).toDate();
+        }
+        if (sub['trialEndDate'] is Timestamp) {
+          trialEndDate = (sub['trialEndDate'] as Timestamp).toDate();
+        }
+        
+        // Auto-expire check
+        bool isExpired = false;
+        if (plan == 'trial' && trialEndDate != null && DateTime.now().isAfter(trialEndDate)) {
+          isExpired = true;
+        } else if (endDate != null && DateTime.now().isAfter(endDate) && (status == 'active' || status == 'trialing')) {
+          isExpired = true;
+        }
+
+        _subscriptionStatus = isExpired
+            ? const SubscriptionStatus(plan: 'free', status: 'expired')
+            : SubscriptionStatus(
+                plan: plan,
+                status: status,
+                endDate: endDate,
+                trialEndDate: trialEndDate,
+                grantedBy: grantedBy,
+              );
+        debugPrint('📦 Subscription updated in real-time: plan=$plan, status=$status, isPro=${_subscriptionStatus.isPro}, isExpired=$isExpired');
+      } else {
+        _subscriptionStatus = SubscriptionStatus.free;
+        debugPrint('📦 Subscription updated in real-time: FREE (no subscription data)');
+      }
+
+      // ── Session Conflict Detection ──
       final activeSession = data['activeSession'];
       if (activeSession is Map<String, dynamic>) {
         final remoteSessionId = activeSession['sessionId'] ?? '';
@@ -204,8 +244,8 @@ class AuthService extends ChangeNotifier {
             _stopSessionWarningTimer();
           }
         }
-        notifyListeners();
       }
+      notifyListeners();
     }, onError: (e) {
       debugPrint('⚠️ Session listener error: $e');
     });

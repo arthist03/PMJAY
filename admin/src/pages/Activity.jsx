@@ -539,7 +539,7 @@ const Activity = () => {
         .act-event-badge.success { background: rgba(16, 185, 129, 0.15); color: #34D399; }
         .act-feed-screen { font-size: 0.75rem; color: var(--text-secondary); font-weight: 600; text-transform: capitalize; }
         .act-feed-meta {
-          font-size: 0.74rem; color: #64748b; font-style: italic;
+          font-size: 0.74rem; color: #94A3B8; font-style: italic;
           max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
         .act-feed-time { margin-left: auto; font-size: 0.7rem; color: var(--text-secondary); white-space: nowrap; }

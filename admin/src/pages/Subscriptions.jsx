@@ -212,14 +212,14 @@ const Subscriptions = () => {
   };
 
   const columns = [
-    { header: '#', width: '40px', render: (_, i) => <span style={{ color: '#64748b', fontSize: '0.85rem' }}>{i + 1}</span> },
+    { header: '#', width: '40px', render: (_, i) => <span style={{ color: '#94A3B8', fontSize: '0.85rem' }}>{i + 1}</span> },
     {
       header: 'User',
       accessor: 'fullName',
       render: (row) => (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
           <strong style={{ fontSize: '0.92rem' }}>{row.fullName || '-'}</strong>
-          <span style={{ fontSize: '0.78rem', color: '#64748b' }}>{row.email || '-'}</span>
+          <span style={{ fontSize: '0.78rem', color: '#94A3B8' }}>{row.email || '-'}</span>
         </div>
       ),
     },
@@ -244,7 +244,7 @@ const Subscriptions = () => {
         if (!row.subEndDate) return <span style={{ color: '#94a3b8' }}>—</span>;
         const isExpired = row.subEndDate < new Date();
         return (
-          <span style={{ fontSize: '0.85rem', color: isExpired ? '#ef4444' : '#64748b', fontWeight: isExpired ? 600 : 400 }}>
+          <span style={{ fontSize: '0.85rem', color: isExpired ? '#ef4444' : '#94A3B8', fontWeight: isExpired ? 600 : 400 }}>
             {format(row.subEndDate, 'dd MMM yyyy')}
           </span>
         );
@@ -300,29 +300,29 @@ const Subscriptions = () => {
         <div className="card mini-stat">
           <UsersIcon size={20} color="#6366f1" />
           <div>
-            <p style={{ color: '#64748b', fontSize: '0.82rem', margin: 0 }}>Total Users</p>
-            <h3 style={{ margin: '0.1rem 0 0', fontSize: '1.3rem' }}>{stats.total}</h3>
+            <p>Total Users</p>
+            <h3>{stats.total}</h3>
           </div>
         </div>
         <div className="card mini-stat">
           <Crown size={20} color="#f59e0b" />
           <div>
-            <p style={{ color: '#64748b', fontSize: '0.82rem', margin: 0 }}>Pro Users</p>
-            <h3 style={{ margin: '0.1rem 0 0', fontSize: '1.3rem', color: '#f59e0b' }}>{stats.pro}</h3>
+            <p>Pro Users</p>
+            <h3 style={{ color: '#f59e0b' }}>{stats.pro}</h3>
           </div>
         </div>
         <div className="card mini-stat">
           <Gift size={20} color="#8b5cf6" />
           <div>
-            <p style={{ color: '#64748b', fontSize: '0.82rem', margin: 0 }}>Trial</p>
-            <h3 style={{ margin: '0.1rem 0 0', fontSize: '1.3rem' }}>{stats.trial}</h3>
+            <p>Trial</p>
+            <h3>{stats.trial}</h3>
           </div>
         </div>
         <div className="card mini-stat">
           <IndianRupee size={20} color="#10b981" />
           <div>
-            <p style={{ color: '#64748b', fontSize: '0.82rem', margin: 0 }}>Est. Monthly</p>
-            <h3 style={{ margin: '0.1rem 0 0', fontSize: '1.3rem', color: '#10b981' }}>₹{stats.monthlyRevenue}</h3>
+            <p>Est. Monthly</p>
+            <h3 style={{ color: '#10b981' }}>₹{stats.monthlyRevenue}</h3>
           </div>
         </div>
       </div>
@@ -354,7 +354,7 @@ const Subscriptions = () => {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div style={{ background: 'var(--bg-surface-hover)', border: '1px solid var(--border-color)', borderRadius: '12px', padding: '1rem' }}>
               <h3 style={{ margin: 0, fontSize: '1.1rem' }}>{selectedUser.fullName || 'Unknown'}</h3>
-              <p style={{ margin: '0.25rem 0 0.5rem', color: '#64748b', fontSize: '0.9rem' }}>{selectedUser.email}</p>
+              <p style={{ margin: '0.25rem 0 0.5rem', color: '#94A3B8', fontSize: '0.9rem' }}>{selectedUser.email}</p>
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <PlanBadge plan={selectedUser.subPlan} grantedBy={selectedUser.subGrantedBy} />
                 <Badge type={selectedUser.subStatus === 'active' ? 'success' : 'default'} text={selectedUser.subStatus || 'none'} />
@@ -363,33 +363,33 @@ const Subscriptions = () => {
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
               <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Plan</label>
+                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>Plan</label>
                 <strong style={{ display: 'block', fontSize: '1rem', marginTop: '0.2rem' }}>{selectedUser.subPlan}</strong>
               </div>
               <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Source</label>
+                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>Source</label>
                 <strong style={{ display: 'block', fontSize: '1rem', marginTop: '0.2rem' }}>{selectedUser.subGrantedBy || '—'}</strong>
               </div>
               <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Start Date</label>
+                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>Start Date</label>
                 <strong style={{ display: 'block', fontSize: '1rem', marginTop: '0.2rem' }}>
                   {selectedUser.subStartDate ? format(selectedUser.subStartDate, 'dd MMM yyyy') : '—'}
                 </strong>
               </div>
               <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>End Date</label>
+                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>End Date</label>
                 <strong style={{ display: 'block', fontSize: '1rem', marginTop: '0.2rem', color: selectedUser.subEndDate && selectedUser.subEndDate < new Date() ? '#ef4444' : 'inherit' }}>
                   {selectedUser.subEndDate ? format(selectedUser.subEndDate, 'dd MMM yyyy') : '—'}
                 </strong>
               </div>
               <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Token Limit</label>
+                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>Token Limit</label>
                 <strong style={{ display: 'block', fontSize: '1rem', marginTop: '0.2rem' }}>
                   {selectedUser.subPlan === 'pro' ? '50,000' : '15,000'} /day
                 </strong>
               </div>
               <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase' }}>Razorpay ID</label>
+                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>Razorpay ID</label>
                 <strong style={{ display: 'block', fontSize: '0.82rem', marginTop: '0.2rem', wordBreak: 'break-all' }}>
                   {selectedUser.subRazorpayId || '—'}
                 </strong>

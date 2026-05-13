@@ -358,7 +358,7 @@ const Users = () => {
                         )}
                         {row.fullName || 'N/A'}
                     </div>
-                    <span style={{ color: '#64748b', fontSize: '0.80rem', marginTop: '2px', marginLeft: isActuallyOnline(row) ? '16px' : '0' }}>
+                    <span style={{ color: '#94A3B8', fontSize: '0.80rem', marginTop: '2px', marginLeft: isActuallyOnline(row) ? '16px' : '0' }}>
                         {row.email || 'N/A'}
                     </span>
                 </div>
@@ -730,7 +730,7 @@ const Users = () => {
                                         className="form-input-modern"
                                         placeholder="e.g. 100000"
                                     />
-                                    <span style={{ fontSize: '0.72rem', color: '#64748b' }}>Min 1,000 tokens. Default is 100,000.</span>
+                                    <span style={{ fontSize: '0.72rem', color: '#94A3B8' }}>Min 1,000 tokens. Default is 100,000.</span>
                                 </div>
                             )}
                         </div>
@@ -1466,7 +1466,7 @@ const Users = () => {
 
         .ai-requests-subtitle {
             font-size: 0.82rem;
-            color: #64748b;
+            color: #94A3B8;
             margin: 4px 0 0 42px;
         }
 
@@ -1550,7 +1550,7 @@ const Users = () => {
 
         .ai-req-email {
             font-size: 0.78rem;
-            color: #64748b;
+            color: #94A3B8;
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;

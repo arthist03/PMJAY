@@ -320,7 +320,7 @@ const Login = () => {
         }
 
         .form-header p {
-          color: #64748b;
+          color: #94A3B8;
           font-size: 0.95rem;
           margin: 0;
         }

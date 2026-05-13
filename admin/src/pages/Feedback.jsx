@@ -472,7 +472,7 @@ const Feedback = () => {
                 }
 
                 .filter-icon {
-                    color: #64748B;
+                    color: #94A3B8;
                     margin-right: 0.5rem;
                 }
 
@@ -570,7 +570,7 @@ const Feedback = () => {
                     display: block;
                     font-size: 0.75rem;
                     text-transform: uppercase;
-                    color: #64748B;
+                    color: #94A3B8;
                     font-weight: 700;
                     margin-bottom: 0.25rem;
                 }

@@ -20,7 +20,7 @@ class ErrorBoundary extends React.Component {
         <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '1.5rem' }}>
           <div style={{ maxWidth: 560, textAlign: 'center' }}>
             <h1 style={{ marginBottom: 8 }}>Something went wrong</h1>
-            <p style={{ color: '#64748b' }}>
+            <p style={{ color: '#94A3B8' }}>
               The admin panel hit an unexpected error. Refresh the page once. If the issue continues,
               check browser console logs and verify Firebase config values.
             </p>
