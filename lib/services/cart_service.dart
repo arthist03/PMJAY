@@ -163,38 +163,52 @@ class CartService extends ChangeNotifier {
     final candidateFlags = _PackageFlags.fromPackage(candidate);
     final existingFlags = existing.map(_PackageFlags.fromPackage).toList();
 
+    String cleanName(String name) => name.replaceAll('\n', ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+    final cName = cleanName(candidate.packageName);
+
     final hasStandaloneExisting = existingFlags.any((f) => f.isStandalone);
     if (candidateFlags.isStandalone && existing.isNotEmpty) {
-      return 'Stand-alone packages cannot be booked with any other package';
+      return 'Stand-alone packages cannot be booked with any other package.\n\nTrying to add:\n$cName (Stand-alone)\n\nConflict:\nYou already have other packages in the list.';
     }
     if (hasStandaloneExisting) {
-      return 'Cannot add this package because a stand-alone package is already in the list';
+      final standalonePkg = existing.firstWhere((p) => _PackageFlags.fromPackage(p).isStandalone);
+      final eName = cleanName(standalonePkg.packageName);
+      return 'Cannot add this package because a stand-alone package is already in the list.\n\nTrying to add:\n$cName\n\nConflicting with:\n$eName (Stand-alone)';
     }
 
     final hasMedicalManagementExisting = existingFlags.any((f) => f.isMedicalManagement);
     final hasSurgicalExisting = existingFlags.any((f) => f.isSurgical);
     if ((candidateFlags.isMedicalManagement && hasSurgicalExisting) ||
         (candidateFlags.isSurgical && hasMedicalManagementExisting)) {
-      return 'Surgical packages and Medical Management packages cannot be booked together';
+      final conflictPkg = existing.firstWhere((p) {
+        final f = _PackageFlags.fromPackage(p);
+        return candidateFlags.isMedicalManagement ? f.isSurgical : f.isMedicalManagement;
+      });
+      final eName = cleanName(conflictPkg.packageName);
+      final candidateType = candidateFlags.isMedicalManagement ? 'Medical Management' : 'Surgical Procedure';
+      final conflictType = candidateFlags.isMedicalManagement ? 'Surgical Procedure' : 'Medical Management';
+      return 'Surgical packages and Medical Management packages cannot be booked together.\n\nTrying to add:\n$cName ($candidateType)\n\nConflicting with:\n$eName ($conflictType)';
     }
 
     final hasRegularExisting = existingFlags.any((f) => f.isRegular);
     
     // New Rule: Two regular packages cannot be added together
     if (candidateFlags.isRegular && hasRegularExisting) {
-      return 'Two or more regular packages cannot be added together';
+      final regularPkg = existing.firstWhere((p) => _PackageFlags.fromPackage(p).isRegular);
+      final eName = cleanName(regularPkg.packageName);
+      return 'Two or more regular packages cannot be added together.\n\nTrying to add:\n$cName (Regular)\n\nConflicting with:\n$eName (Regular)';
     }
 
     if (candidateFlags.isAddon && !hasRegularExisting) {
-      return 'Add-on package can only be booked along with a regular/surgery package';
+      return 'Add-on package can only be booked along with a regular/surgery package.\n\nTrying to add:\n$cName (Add-on)\n\nMissing:\nA regular or surgical procedure is required first.';
     }
 
     if (candidateFlags.isImplant && !hasSurgicalExisting && !hasRegularExisting) {
-      return 'Implant package can only be booked with a compatible procedure package';
+      return 'Implant package can only be booked with a compatible procedure package.\n\nTrying to add:\n$cName (Implant)\n\nMissing:\nA compatible regular or surgical procedure is required first.';
     }
 
     if (candidateFlags.isExtendedLos && !hasSurgicalExisting) {
-      return 'Extended LOS can only be booked along with a surgery package';
+      return 'Extended LOS can only be booked along with a surgery package.\n\nTrying to add:\n$cName (Extended LOS)\n\nMissing:\nA surgical procedure is required first.';
     }
 
     return null;
@@ -348,7 +362,6 @@ class _PackageFlags {
     final categoryUpper = pkg.packageCategory.toUpperCase();
     final nameUpper = pkg.packageName.toUpperCase();
     
-    // STRICT standalone check matching exact 'Stand Alone' category or explicit tags in name
     final isStandalone = categoryUpper == 'STAND ALONE' || 
                          categoryUpper.contains('STAND ALONE') ||
                          nameUpper.contains('[STAND ALONE]') || 
@@ -356,7 +369,13 @@ class _PackageFlags {
                          nameUpper.contains('[STAND- ALONE]');
 
     final isMedicalManagement = containsAny(['medical management', 'conservative', 'non surgical', 'non-surgical']);
-    final isAddon = containsAny(['add on', 'addon', 'add-on']);
+    
+    final isAddon = categoryUpper.contains('ADD ON') ||
+                    categoryUpper.contains('ADD-ON') ||
+                    nameUpper.contains('[ADD ON') ||
+                    nameUpper.contains('[ADD-ON') ||
+                    nameUpper.contains('[ADD - ON') ||
+                    containsAny(['add on', 'addon']);
     final implantField = pkg.implant.toUpperCase();
     final isImplant = implantField.contains('IMPLANT') && !implantField.contains('NO IMPLANT');
     final isExtendedLos =

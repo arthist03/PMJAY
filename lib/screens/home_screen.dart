@@ -630,13 +630,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     }
   }
 
+  bool _isSessionWarningShowing = false;
+
   /// Shows a dialog warning the user that another device is using their account.
   /// Called both from the initial gate-check and the 30-second timer.
   void _showSessionConflictWarning() {
-    if (!mounted) return;
+    if (!mounted || _isSessionWarningShowing) return;
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
+    _isSessionWarningShowing = true;
     showDialog(
       context: context,
       barrierDismissible: true,
@@ -745,7 +748,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           ),
         ),
       ),
-    );
+    ).then((_) {
+      if (mounted) {
+        _isSessionWarningShowing = false;
+      }
+    });
   }
 
   /// Builds a persistent red warning banner for session conflicts.
