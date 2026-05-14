@@ -8,6 +8,7 @@ import '../config/app_config.dart';
 import 'ai_usage_tracker_service.dart';
 import '../utils/dev_http_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../utils/app_logger.dart';
 
 /// Represents a parsed implant or stratification reference from the package data
 class ParsedPackageReference {
@@ -178,7 +179,7 @@ class SmartSearchService extends ChangeNotifier {
       _roboticPackages = List<Map<String, dynamic>>.from(jsonDecode(roboticJson));
 
       _isLoaded = true;
-      debugPrint('Loaded ${_maaPackages.length} MAA + ${_roboticPackages.length} robotic packages');
+      AppLogger.log('Loaded ${_maaPackages.length} MAA + ${_roboticPackages.length} robotic packages');
       _buildVocabulary();
     } catch (e) {
       _error = 'Failed to load packages';
@@ -318,7 +319,7 @@ class SmartSearchService extends ChangeNotifier {
         _result = _mergeSmartAndLocalResults(aiResult, localResult, query);
       }
     } catch (e) {
-      debugPrint('Search error: $e');
+      AppLogger.log('Search error: $e');
       _error = 'Search failed: $e';
       _result = null;
     }
@@ -384,7 +385,7 @@ class SmartSearchService extends ChangeNotifier {
         return null;
       }
     } catch (e) {
-      debugPrint('AI search error: $e');
+      AppLogger.log('AI search error: $e');
       _error = 'AI server unavailable. Try Normal mode for offline search.';
       return null;
     }

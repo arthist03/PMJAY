@@ -10,6 +10,7 @@ import 'package:universal_io/io.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:fuzzy_bolt/fuzzy_bolt.dart';
+import '../utils/app_logger.dart';
 
 // Helper class to pass multiple arguments to compute
 class ParseArgs {
@@ -38,7 +39,7 @@ List<MedicalPackage> parsePackages(ParseArgs args) {
     final List<dynamic> parsed = jsonDecode(jsonString);
     return parsed.map<MedicalPackage>((json) => MedicalPackage.fromJson(json, packageList: args.packageList)).toList();
   } catch (e) {
-    debugPrint("JSON Parse Error: $e");
+    AppLogger.log("JSON Parse Error: $e");
     return [];
   }
 }
@@ -202,7 +203,7 @@ class DataService extends ChangeNotifier {
         final Map<String, dynamic> decoded = jsonDecode(encoded);
         _viewCounts = decoded.map((key, value) => MapEntry(key, value as int));
       } catch (e) {
-        debugPrint('Error loading view counts: $e');
+        AppLogger.log('Error loading view counts: $e');
       }
     }
   }
@@ -348,7 +349,7 @@ class DataService extends ChangeNotifier {
                 packageList: 'Uploaded',
                ));
             } catch (e) {
-              debugPrint('Error parsing row $rowIndex: $e');
+              AppLogger.log('Error parsing row $rowIndex: $e');
             }
             rowIndex++;
           }
@@ -364,7 +365,7 @@ class DataService extends ChangeNotifier {
     } catch (e) {
       _isLoading = false;
       notifyListeners();
-      debugPrint('Error picking/parsing file: $e');
+      AppLogger.log('Error picking/parsing file: $e');
       rethrow; 
     }
   }
@@ -410,27 +411,27 @@ class DataService extends ChangeNotifier {
          try {
            final String standardJson = await rootBundle.loadString('assets/maa_packages.json');
            standardList = await compute(parsePackages, ParseArgs(standardJson, 'Standard'));
-           debugPrint('✅ Loaded ${standardList.length} Standard packages');
+           AppLogger.log('✅ Loaded ${standardList.length} Standard packages');
          } catch (e) {
-           debugPrint('❌ Error loading Standard packages: $e');
+           AppLogger.log('❌ Error loading Standard packages: $e');
          }
 
          try {
            final String roboticJson = await rootBundle.loadString('assets/maa_robotic_surgeries.json');
            roboticList = await compute(parsePackages, ParseArgs(roboticJson, 'Robotic'));
-           debugPrint('✅ Loaded ${roboticList.length} Robotic packages');
+           AppLogger.log('✅ Loaded ${roboticList.length} Robotic packages');
          } catch (e) {
-           debugPrint('❌ Error loading Robotic packages: $e');
+           AppLogger.log('❌ Error loading Robotic packages: $e');
          }
 
          _allData = [...standardList, ...roboticList];
          _cachedVocabulary = null;
-         debugPrint('📦 Total packages loaded: ${_allData.length}');
+         AppLogger.log('📦 Total packages loaded: ${_allData.length}');
       }
       
       await _processData();
     } catch (e) {
-      debugPrint('Error loading dataset: $e');
+      AppLogger.log('Error loading dataset: $e');
       if (_allData.isEmpty) _allData = []; // Fallback
     }
 

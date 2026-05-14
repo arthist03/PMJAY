@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../utils/ocr_theme.dart';
 import 'package:provider/provider.dart';
 import '../providers/ocr_provider.dart';
+import '../../../utils/app_logger.dart';
 
 class OcrErrorBoundary extends StatefulWidget {
   final Widget child;
@@ -21,7 +22,7 @@ class _OcrErrorBoundaryState extends State<OcrErrorBoundary> {
     super.initState();
     // Catch errors during build or layout
     FlutterError.onError = (FlutterErrorDetails details) {
-      debugPrint('OCR Caught FlutterError: ${details.exception}\n${details.stack}');
+      AppLogger.log('OCR Caught FlutterError: ${details.exception}\n${details.stack}');
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           setState(() {

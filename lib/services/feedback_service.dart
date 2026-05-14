@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'auth_service.dart';
 import '../screens/feedback_screen.dart';
+import '../utils/app_logger.dart';
 
 class FeedbackService {
   static const String _dateKey = 'feedback_last_date';
@@ -78,7 +79,7 @@ class FeedbackService {
         'appVersion': packageInfo.version,
       });
     } catch (e) {
-      debugPrint('Error submitting feedback: $e');
+      AppLogger.log('Error submitting feedback: $e');
       rethrow;
     }
   }

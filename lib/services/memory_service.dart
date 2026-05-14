@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import '../utils/app_logger.dart';
 
 /// Lightweight service to record anonymous smart search cases
 class MemoryService {
@@ -23,7 +24,7 @@ class MemoryService {
     };
 
     _memory.add(doc).catchError((e) {
-      debugPrint('⚡ MemoryService write failed: $e');
+      AppLogger.log('⚡ MemoryService write failed: $e');
     });
   }
 }

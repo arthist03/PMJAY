@@ -10,6 +10,7 @@ import '../utils/ocr_theme.dart';
 import '../utils/ocr_animations.dart';
 import '../widgets/image_source_bottom_sheet.dart';
 import 'ocr_processing_screen.dart';
+import '../../../utils/app_logger.dart';
 
 class OcrHomeScreen extends StatelessWidget {
   const OcrHomeScreen({Key? key}) : super(key: key);
@@ -44,7 +45,7 @@ class OcrHomeScreen extends StatelessWidget {
         }
       }
     } catch (e) {
-      debugPrint("Error picking file: $e");
+      AppLogger.log("Error picking file: $e");
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

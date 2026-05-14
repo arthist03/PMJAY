@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/ocr_result.dart';
 import '../services/ocr_service.dart';
 import '../services/pdf_service.dart';
+import '../../../utils/app_logger.dart';
 
 enum OcrState { idle, converting, scanning, complete, error }
 
@@ -72,7 +73,7 @@ class OcrProvider extends ChangeNotifier {
         }
       }
     } catch (e) {
-      debugPrint('OCR addImages error: $e');
+      AppLogger.log('OCR addImages error: $e');
     } finally {
       notifyListeners();
     }
@@ -119,7 +120,7 @@ class OcrProvider extends ChangeNotifier {
       _images.addAll(images);
       _state = OcrState.idle;
     } catch (e, stackTrace) {
-      debugPrint('OCR addPdf Error: $e\n$stackTrace');
+      AppLogger.log('OCR addPdf Error: $e\n$stackTrace');
       _state = OcrState.error;
       _error = e.toString();
     } finally {
@@ -154,7 +155,7 @@ class OcrProvider extends ChangeNotifier {
       _results.addAll(results);
       _state = OcrState.complete;
     } catch (e, stackTrace) {
-      debugPrint('OCR processAll Error: $e\n$stackTrace');
+      AppLogger.log('OCR processAll Error: $e\n$stackTrace');
       _state = OcrState.error;
       _error = e.toString();
     } finally {
@@ -178,7 +179,7 @@ class OcrProvider extends ChangeNotifier {
     try {
       _ocrService.dispose();
     } catch (e) {
-      debugPrint('OCR dispose error (safe to ignore): $e');
+      AppLogger.log('OCR dispose error (safe to ignore): $e');
     }
     super.dispose();
   }

@@ -12,6 +12,7 @@ import 'home_screen.dart';
 import 'auth/onboarding_screen.dart';
 import 'disclaimer_screen.dart';
 import 'auth/login_screen.dart';
+import '../utils/app_logger.dart';
 // animated_medical_magnifier import removed — unused in this file
 
 class SplashScreen extends StatefulWidget {
@@ -185,7 +186,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
         );
       }
     } catch (e) {
-      debugPrint('Splash Update Check Error: $e');
+      AppLogger.log('Splash Update Check Error: $e');
     }
 
     if (!mounted) return;

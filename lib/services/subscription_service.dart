@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import '../utils/app_logger.dart';
 
 /// Subscription status data class — immutable snapshot of user's plan.
 class SubscriptionStatus {
@@ -34,7 +35,7 @@ class SubscriptionStatus {
   bool get isExpired => status == 'expired' || (endDate != null && DateTime.now().isAfter(endDate!));
 
   /// Daily token limit based on plan
-  int get dailyTokenLimit => isPro ? 50000 : 15000;
+  int get dailyTokenLimit => isPro ? 50000 : 10000;
 
   /// Can use OCR Scanner (Pro-only)
   bool get canUseOcr => isPro;
@@ -83,7 +84,7 @@ class SubscriptionService {
           return _parseSubscription(data);
         })
         .handleError((error) {
-          debugPrint('❌ SubscriptionService.watchSubscription error: $error');
+          AppLogger.log('❌ SubscriptionService.watchSubscription error: $error');
         });
   }
 
@@ -98,7 +99,7 @@ class SubscriptionService {
       if (data == null) return SubscriptionStatus.free;
       return _parseSubscription(data);
     } catch (e) {
-      debugPrint('❌ SubscriptionService.getSubscriptionStatus error: $e');
+      AppLogger.log('❌ SubscriptionService.getSubscriptionStatus error: $e');
       return SubscriptionStatus.free;
     }
   }
@@ -125,7 +126,7 @@ class SubscriptionService {
 
       return true;
     } catch (e) {
-      debugPrint('❌ SubscriptionService.isTrialAvailable error: $e');
+      AppLogger.log('❌ SubscriptionService.isTrialAvailable error: $e');
       return false;
     }
   }
@@ -155,10 +156,10 @@ class SubscriptionService {
         'aiLimit': 50000,
       });
 
-      debugPrint('✅ 2-day trial started. Expires: $trialEnd');
+      AppLogger.log('✅ 2-day trial started. Expires: $trialEnd');
       return true;
     } catch (e) {
-      debugPrint('❌ SubscriptionService.startTrial error: $e');
+      AppLogger.log('❌ SubscriptionService.startTrial error: $e');
       return false;
     }
   }

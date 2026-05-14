@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
-import 'package:animate_do/animate_do.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// A "What's New" feature tour overlay shown once per version.
+/// A card-grid walkthrough overlay shown once per version.
+/// Each card highlights a specific feature area of the app.
 class FeatureTourDialog {
-  static const String _shownKey = 'feature_tour_v2_cart';
+  static const String _shownKey = 'feature_tour_v4_grid';
 
   /// Call this from your home screen's initState.
   static Future<void> showIfNeeded(BuildContext context) async {
     final prefs = await SharedPreferences.getInstance();
     if (prefs.getBool(_shownKey) == true) return;
 
-    // Small delay so home screen finishes building
     await Future.delayed(const Duration(milliseconds: 800));
     if (!context.mounted) return;
 
@@ -20,271 +19,309 @@ class FeatureTourDialog {
       barrierDismissible: false,
       barrierLabel: 'feature_tour',
       barrierColor: Colors.black54,
-      transitionDuration: const Duration(milliseconds: 500),
+      transitionDuration: const Duration(milliseconds: 400),
       transitionBuilder: (ctx, a1, a2, child) {
         return FadeTransition(
           opacity: a1,
-          child: ScaleTransition(
-            scale: CurvedAnimation(parent: a1, curve: Curves.easeOutBack),
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.08),
+              end: Offset.zero,
+            ).animate(CurvedAnimation(parent: a1, curve: Curves.easeOutCubic)),
             child: child,
           ),
         );
       },
-      pageBuilder: (ctx, a1, a2) => _FeatureTourContent(),
+      pageBuilder: (ctx, a1, a2) => const _FeatureTourGrid(),
     );
 
     await prefs.setBool(_shownKey, true);
   }
 }
 
-class _FeatureTourContent extends StatefulWidget {
-  @override
-  State<_FeatureTourContent> createState() => _FeatureTourContentState();
-}
+class _FeatureTourGrid extends StatelessWidget {
+  const _FeatureTourGrid();
 
-class _FeatureTourContentState extends State<_FeatureTourContent> {
-  final PageController _pageController = PageController();
-  int _currentPage = 0;
-
-  final List<_TourStep> _steps = [
-    _TourStep(
-      emoji: '🎉',
-      title: "What's New!",
-      subtitle: 'Package Lists & Checklist',
-      description:
-          'Now you can add packages to your list, see total values, and generate checklists to track Pre-Auth & Claim documents!',
-      icon: Icons.new_releases_outlined,
-      gradient: [Color(0xFF667eea), Color(0xFF764ba2)],
+  static const _features = <_FeatureItem>[
+    _FeatureItem(
+      icon: Icons.search_rounded,
+      title: 'Search Packages',
+      description: 'Search 1900+ PMJAY packages by name, code, or speciality.',
+      color: Color(0xFF3B82F6),
     ),
-    _TourStep(
-      emoji: '📋',
-      title: 'Step 1',
-      subtitle: 'Use the MP Menu',
-      description:
-          'Tap the MP button with the ▼ arrow at the top-right. Select "Package Lists" to see your list with total package value and details.',
-      icon: Icons.touch_app,
-      gradient: [Color(0xFF0080FF), Color(0xFF00C6FF)],
+    _FeatureItem(
+      icon: Icons.auto_awesome,
+      title: 'Smart Search',
+      description: 'Toggle Smart mode — describe a case in plain language, AI finds packages.',
+      color: Color(0xFF8B5CF6),
+      badge: 'AI',
     ),
-    _TourStep(
-      emoji: '🛒',
-      title: 'Step 2',
-      subtitle: 'Add Packages',
-      description:
-          'Open any package detail → tap "Add to List". A package list is auto-created for you! You can see each package\'s name, code, and price.',
-      icon: Icons.add_shopping_cart,
-      gradient: [Color(0xFF11998e), Color(0xFF38ef7d)],
+    _FeatureItem(
+      icon: Icons.chat_outlined,
+      title: 'Interactive Search',
+      description: 'Step-by-step guided flow to select the perfect package combination.',
+      color: Color(0xFFF59E0B),
+      badge: 'AI',
     ),
-    _TourStep(
-      emoji: '✅',
-      title: 'Step 3',
-      subtitle: 'Generate Checklist',
-      description:
-          'Once you\'ve added packages, tap "Generate Checklist" to see all required Pre-Auth & Claim documents. Tick them off as you go!',
-      icon: Icons.checklist,
-      gradient: [Color(0xFFf093fb), Color(0xFFf5576c)],
+    _FeatureItem(
+      icon: Icons.description_outlined,
+      title: 'Package Lists',
+      description: 'Save packages to lists and generate pre-auth & claim checklists.',
+      color: Color(0xFF10B981),
     ),
-    _TourStep(
-      emoji: '🎊',
-      title: 'All Done!',
-      subtitle: 'Mark as Complete',
-      description:
-          'When all documents are verified, tap "Mark as Done". Your checklist becomes read-only and you can always review it later.',
-      icon: Icons.verified,
-      gradient: [Color(0xFFffecd2), Color(0xFFfcb69f)],
+    _FeatureItem(
+      icon: Icons.document_scanner_outlined,
+      title: 'OCR Scanner',
+      description: 'Scan printed documents or PDFs to extract package codes instantly.',
+      color: Color(0xFFEF4444),
+      badge: 'PRO',
+    ),
+    _FeatureItem(
+      icon: Icons.settings,
+      title: 'Settings & Plan',
+      description: 'View your AI tokens, subscription plan, and manage your account.',
+      color: Color(0xFF6B7280),
     ),
   ];
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final screenW = MediaQuery.of(context).size.width;
+    final isWide = screenW > 500;
 
     return Center(
       child: Material(
         color: Colors.transparent,
         child: Container(
-          width: MediaQuery.of(context).size.width * 0.88,
-          constraints: const BoxConstraints(maxHeight: 460, maxWidth: 400),
+          width: screenW * 0.92,
+          constraints: const BoxConstraints(maxWidth: 440),
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1E293B) : Colors.white,
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(24),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.3),
+                color: Colors.black.withOpacity(0.35),
                 blurRadius: 40,
-                spreadRadius: 5,
+                spreadRadius: 2,
               ),
             ],
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Page View
-              SizedBox(
-                height: 340,
-                child: PageView.builder(
-                  controller: _pageController,
-                  onPageChanged: (i) => setState(() => _currentPage = i),
-                  itemCount: _steps.length,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Header
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF4F46E5), Color(0xFF7C3AED)],
+                    ),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: const Icon(Icons.explore_rounded, color: Colors.white, size: 32),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Welcome to MediPackages',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: theme.colorScheme.onSurface,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Here\'s everything you can do',
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: theme.colorScheme.onSurface.withOpacity(0.5),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(height: 20),
+
+                // Feature Grid
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: isWide ? 3 : 2,
+                    crossAxisSpacing: 10,
+                    mainAxisSpacing: 10,
+                    childAspectRatio: isWide ? 0.85 : 0.82,
+                  ),
+                  itemCount: _features.length,
                   itemBuilder: (context, index) {
-                    final step = _steps[index];
-                    return Padding(
-                      padding: const EdgeInsets.fromLTRB(28, 24, 28, 0),
-                      child: Column(
-                        children: [
-                          // Gradient icon circle
-                          FadeInDown(
-                            duration: const Duration(milliseconds: 400),
-                            child: Container(
-                              width: 80,
-                              height: 80,
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: step.gradient,
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: step.gradient[0].withOpacity(0.4),
-                                    blurRadius: 20,
-                                    offset: const Offset(0, 8),
-                                  ),
-                                ],
-                              ),
-                              child: Center(
-                                child: Text(step.emoji, style: const TextStyle(fontSize: 36)),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          // Title
-                          FadeInUp(
-                            delay: const Duration(milliseconds: 100),
-                            duration: const Duration(milliseconds: 400),
-                            child: Text(
-                              step.title,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 1.2,
-                                color: step.gradient[0],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          FadeInUp(
-                            delay: const Duration(milliseconds: 150),
-                            duration: const Duration(milliseconds: 400),
-                            child: Text(
-                              step.subtitle,
-                              style: TextStyle(
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                color: theme.colorScheme.onSurface,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          FadeInUp(
-                            delay: const Duration(milliseconds: 200),
-                            duration: const Duration(milliseconds: 400),
-                            child: Text(
-                              step.description,
-                              style: TextStyle(
-                                fontSize: 14,
-                                height: 1.5,
-                                color: theme.colorScheme.onSurface.withOpacity(0.65),
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ],
-                      ),
+                    return _FeatureCard(
+                      feature: _features[index],
+                      isDark: isDark,
+                      delay: index * 80,
                     );
                   },
                 ),
-              ),
 
-              // Dots + Buttons
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Skip
-                    TextButton(
-                      onPressed: () => Navigator.pop(context),
+                const SizedBox(height: 18),
+
+                // Got it button
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => Navigator.pop(context),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF4F46E5),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    child: const Text(
+                      'Got It, Let\'s Go! 🚀',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FeatureCard extends StatefulWidget {
+  final _FeatureItem feature;
+  final bool isDark;
+  final int delay;
+
+  const _FeatureCard({
+    required this.feature,
+    required this.isDark,
+    required this.delay,
+  });
+
+  @override
+  State<_FeatureCard> createState() => _FeatureCardState();
+}
+
+class _FeatureCardState extends State<_FeatureCard>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _fadeAnim;
+  late Animation<Offset> _slideAnim;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 450),
+    );
+    _fadeAnim = Tween<double>(begin: 0, end: 1).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeOut),
+    );
+    _slideAnim = Tween<Offset>(
+      begin: const Offset(0, 0.15),
+      end: Offset.zero,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+
+    Future.delayed(Duration(milliseconds: widget.delay), () {
+      if (mounted) _controller.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = widget.feature;
+    return FadeTransition(
+      opacity: _fadeAnim,
+      child: SlideTransition(
+        position: _slideAnim,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: widget.isDark
+                ? f.color.withOpacity(0.08)
+                : f.color.withOpacity(0.06),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: f.color.withOpacity(widget.isDark ? 0.2 : 0.15),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: f.color.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(f.icon, size: 18, color: f.color),
+                  ),
+                  if (f.badge != null) ...[
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: f.color.withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
                       child: Text(
-                        'Skip',
+                        f.badge!,
                         style: TextStyle(
-                          color: theme.colorScheme.onSurface.withOpacity(0.4),
-                          fontWeight: FontWeight.w600,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                          color: f.color,
+                          letterSpacing: 0.5,
                         ),
                       ),
                     ),
-
-                    // Dots
-                    Row(
-                      children: List.generate(_steps.length, (i) {
-                        final isActive = i == _currentPage;
-                        return AnimatedContainer(
-                          duration: const Duration(milliseconds: 300),
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          width: isActive ? 24 : 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(4),
-                            color: isActive
-                                ? _steps[_currentPage].gradient[0]
-                                : theme.colorScheme.onSurface.withOpacity(0.15),
-                          ),
-                        );
-                      }),
-                    ),
-
-                    // Next / Got It
-                    _currentPage == _steps.length - 1
-                        ? ElevatedButton(
-                            onPressed: () => Navigator.pop(context),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: _steps[_currentPage].gradient[0],
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                            ),
-                            child: const Text('Got It! 🚀', style: TextStyle(fontWeight: FontWeight.w700)),
-                          )
-                        : TextButton(
-                            onPressed: () {
-                              _pageController.nextPage(
-                                duration: const Duration(milliseconds: 400),
-                                curve: Curves.easeInOut,
-                              );
-                            },
-                            child: Row(
-                              children: [
-                                Text(
-                                  'Next',
-                                  style: TextStyle(
-                                    color: _steps[_currentPage].gradient[0],
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Icon(Icons.arrow_forward_ios, size: 14, color: _steps[_currentPage].gradient[0]),
-                              ],
-                            ),
-                          ),
                   ],
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                f.title,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: Theme.of(context).colorScheme.onSurface,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 4),
+              Expanded(
+                child: Text(
+                  f.description,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.35,
+                    color: Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withOpacity(0.55),
+                    fontWeight: FontWeight.w500,
+                  ),
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
@@ -295,20 +332,18 @@ class _FeatureTourContentState extends State<_FeatureTourContent> {
   }
 }
 
-class _TourStep {
-  final String emoji;
-  final String title;
-  final String subtitle;
-  final String description;
+class _FeatureItem {
   final IconData icon;
-  final List<Color> gradient;
+  final String title;
+  final String description;
+  final Color color;
+  final String? badge;
 
-  const _TourStep({
-    required this.emoji,
-    required this.title,
-    required this.subtitle,
-    required this.description,
+  const _FeatureItem({
     required this.icon,
-    required this.gradient,
+    required this.title,
+    required this.description,
+    required this.color,
+    this.badge,
   });
 }

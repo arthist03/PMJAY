@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import '../utils/app_logger.dart';
 
 /// Manages the daily streak gamification system.
 ///
@@ -63,7 +64,7 @@ class StreakService {
       final alreadyTrackedToday = dailyActive.containsKey(todayStr);
 
       if (alreadyTrackedToday && !needsWeeklyReset) {
-        debugPrint('🔥 Streak: Already tracked today ($todayStr)');
+        AppLogger.log('🔥 Streak: Already tracked today ($todayStr)');
         return;
       }
 
@@ -83,7 +84,7 @@ class StreakService {
           updates['streak.currentStreak'] = 1;
         }
         updates['streak.lastActiveDate'] = todayStr;
-        debugPrint('🔥 Streak: Weekly reset. New week: $weekStart');
+        AppLogger.log('🔥 Streak: Weekly reset. New week: $weekStart');
       } else if (!alreadyTrackedToday) {
         // Same week, new day
         updates['streak.dailyActiveMinutes.$todayStr'] = 1;
@@ -102,13 +103,13 @@ class StreakService {
         
         // Use update for dot-notation paths
         await userRef.update(updates);
-        debugPrint('🔥 Streak: Tracked active day $todayStr');
+        AppLogger.log('🔥 Streak: Tracked active day $todayStr');
       }
 
       // Check if streak reward should be claimed
       await _checkAndClaimStreak(currentUser.uid);
     } catch (e) {
-      debugPrint('❌ Streak tracking error: $e');
+      AppLogger.log('❌ Streak tracking error: $e');
     }
   }
 
@@ -149,18 +150,18 @@ class StreakService {
             'streak.currentStreak': 0, // Reset streak after claim
             'streak.lastClaimDate': todayKey(),
           });
-          debugPrint('🎉 Streak reward claimed! +$_bonusPerStreak bonus tokens (claim ${claimsThisWeek + 1}/$_maxClaimsPerWeek)');
+          AppLogger.log('🎉 Streak reward claimed! +$_bonusPerStreak bonus tokens (claim ${claimsThisWeek + 1}/$_maxClaimsPerWeek)');
         } else {
           // Free user — reset streak but do NOT award tokens
           await userRef.update({
             'streak.currentStreak': 0,
             'streak.lastClaimDate': todayKey(),
           });
-          debugPrint('🔒 Streak reached but user is on Free plan — no bonus tokens awarded');
+          AppLogger.log('🔒 Streak reached but user is on Free plan — no bonus tokens awarded');
         }
       }
     } catch (e) {
-      debugPrint('❌ Streak claim check error: $e');
+      AppLogger.log('❌ Streak claim check error: $e');
     }
   }
 
@@ -203,7 +204,7 @@ class StreakService {
         weekExpired: weekExpired,
       );
     } catch (e) {
-      debugPrint('❌ getStreakStatus error: $e');
+      AppLogger.log('❌ getStreakStatus error: $e');
       return const StreakStatus(
         currentStreak: 0,
         claimsThisWeek: 0,
@@ -253,7 +254,7 @@ class StreakService {
           );
         })
         .handleError((error) {
-          debugPrint('❌ watchStreakStatus error: $error');
+          AppLogger.log('❌ watchStreakStatus error: $error');
         });
   }
 

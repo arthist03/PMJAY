@@ -5,6 +5,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
+import '../utils/app_logger.dart';
 
 class NotificationService {
   static final NotificationService _instance = NotificationService._internal();
@@ -124,8 +125,11 @@ class NotificationService {
   }
 
   Future<void> initialize() async {
-    // Web: skip local notification setup (FCM works differently on web)
-    if (kIsWeb) return;
+    if (kIsWeb) {
+      // Web: Use FCM for push notifications + browser Notification API
+      await _initializeWeb();
+      return;
+    }
     tz.initializeTimeZones();
 
     // Initialize local notifications
@@ -158,6 +162,40 @@ class NotificationService {
 
     // Configure foreground FCM message handler
     FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
+  }
+
+  /// Web-specific initialization for FCM and browser notifications
+  Future<void> _initializeWeb() async {
+    try {
+      // Request FCM permission (triggers browser notification permission dialog)
+      final settings = await _firebaseMessaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      AppLogger.log('Web notification permission: ${settings.authorizationStatus}');
+
+      if (settings.authorizationStatus == AuthorizationStatus.authorized ||
+          settings.authorizationStatus == AuthorizationStatus.provisional) {
+        // Listen for foreground messages on web
+        FirebaseMessaging.onMessage.listen(_handleWebForegroundMessage);
+      }
+    } catch (e) {
+      AppLogger.log('Web notification init error: $e');
+    }
+  }
+
+  /// Handle foreground FCM messages on web.
+  /// Note: FCM SDK on web automatically displays browser notifications 
+  /// for messages with a notification payload. This handler is for
+  /// any additional custom logic (e.g. updating UI badges).
+  void _handleWebForegroundMessage(RemoteMessage message) {
+    if (!kIsWeb) return;
+    final notification = message.notification;
+    if (notification == null) return;
+    AppLogger.log('Web foreground notification: ${notification.title}');
+    // FCM handles the browser notification display automatically.
+    // Add any in-app UI updates here if needed.
   }
 
   void _handleForegroundMessage(RemoteMessage message) {
@@ -228,9 +266,16 @@ class NotificationService {
 
   Future<String?> getFcmToken() async {
     try {
+      if (kIsWeb) {
+        // Web requires VAPID key for FCM token
+        // Replace with your actual VAPID key from Firebase Console
+        return await _firebaseMessaging.getToken(
+          vapidKey: 'BE1XA6F3l6XExOgiG5TUC58vdhlks5ChcDL926tWix-2PxPmhzjh58GXiV4hDJ1daZvgOiZKuPeJG3r8aoFxriU',
+        );
+      }
       return await _firebaseMessaging.getToken();
     } catch (e) {
-      debugPrint('Error getting FCM token: $e');
+      AppLogger.log('Error getting FCM token: $e');
       return null;
     }
   }

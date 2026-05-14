@@ -1234,8 +1234,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return null;
     }
 
-    int baseLimit = readInt([userData['aiLimit'], userData['baseLimit'], 15000]);
-    if (baseLimit < 1000) baseLimit = 15000;
+    int baseLimit = readInt([userData['aiLimit'], userData['baseLimit'], 10000]);
+    if (baseLimit < 1000) baseLimit = 10000;
     final resetCount = readInt([usage['resetCount'], userData['aiResetCount']]);
 
     final dailyMap = safeMap(usage['daily']);

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/cart_item_model.dart';
 import '../models/medical_package.dart';
+import '../utils/app_logger.dart';
 
 class CartService extends ChangeNotifier {
   static const String _storageKey = 'medi_carts';
@@ -44,7 +45,7 @@ class CartService extends ChangeNotifier {
         final List decoded = jsonDecode(raw);
         _carts = decoded.map((e) => CartModel.fromJson(e)).toList();
       } catch (e) {
-        debugPrint('CartService: error loading carts: $e');
+        AppLogger.log('CartService: error loading carts: $e');
         _carts = [];
       }
     }
@@ -192,11 +193,26 @@ class CartService extends ChangeNotifier {
 
     final hasRegularExisting = existingFlags.any((f) => f.isRegular);
     
-    // New Rule: Two regular packages cannot be added together
+    // Rule: Two regular packages cannot be added together
+    // Exception: Stratification packages (rate=0 base + tier) and implant packages are exempt
     if (candidateFlags.isRegular && hasRegularExisting) {
-      final regularPkg = existing.firstWhere((p) => _PackageFlags.fromPackage(p).isRegular);
-      final eName = cleanName(regularPkg.packageName);
-      return 'Two or more regular packages cannot be added together.\n\nTrying to add:\n$cName (Regular)\n\nConflicting with:\n$eName (Regular)';
+      // Allow if the candidate is an implant package
+      if (candidateFlags.isImplant) {
+        // Implants can be added alongside a regular procedure
+      }
+      // Allow if either side is a stratification package (rate == 0 means it's a base that needs a tier)
+      else if (candidate.rate == 0 || existing.any((p) => p.rate == 0 && _PackageFlags.fromPackage(p).isRegular)) {
+        // Stratification pair: base (rate=0) + tier — allowed
+      }
+      // Allow if the candidate is an implant-related package (has implant data)
+      else if (candidate.implant.isNotEmpty && candidate.implant.toUpperCase() != 'NO IMPLANT' && candidate.implant.toUpperCase() != 'NA') {
+        // Implant companion package — allowed
+      }
+      else {
+        final regularPkg = existing.firstWhere((p) => _PackageFlags.fromPackage(p).isRegular);
+        final eName = cleanName(regularPkg.packageName);
+        return 'Two or more regular packages cannot be added together.\n\nTrying to add:\n$cName (Regular)\n\nConflicting with:\n$eName (Regular)';
+      }
     }
 
     if (candidateFlags.isAddon && !hasRegularExisting) {
@@ -342,7 +358,7 @@ class _PackageFlags {
     required this.isSurgical,
   });
 
-  bool get isRegular => !isMedicalManagement && !isStandalone && !isAddon && !isExtendedLos;
+  bool get isRegular => !isMedicalManagement && !isStandalone && !isAddon && !isExtendedLos && !isImplant;
 
   factory _PackageFlags.fromPackage(MedicalPackage pkg) {
     final text = '${pkg.packageCategory} ${pkg.packageName} ${pkg.packageStratification}'

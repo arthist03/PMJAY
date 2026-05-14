@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import '../utils/app_logger.dart';
 
 /// Lightweight, fire-and-forget analytics service.
 /// Writes to Firestore `app_events` collection for admin funnel analysis.
@@ -57,7 +58,7 @@ class FunnelAnalyticsService with WidgetsBindingObserver {
     };
 
     _events.add(doc).catchError((e) {
-      debugPrint('⚡ Funnel event write failed: $e');
+      AppLogger.log('⚡ Funnel event write failed: $e');
     });
   }
 

@@ -18,6 +18,7 @@ import '../services/smart_search_service.dart';
 import '../widgets/implant_stratification_selector.dart';
 import '../widgets/lottie_loader.dart';
 import 'cart_screen.dart';
+import '../utils/app_logger.dart';
 
 class _Debouncer {
   final Duration duration;
@@ -1337,7 +1338,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         });
       }
     } catch (e) {
-      debugPrint('Error loading manual search pool: $e');
+      AppLogger.log('Error loading manual search pool: $e');
     }
   }
 

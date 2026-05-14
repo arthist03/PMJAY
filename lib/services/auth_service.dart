@@ -5,9 +5,11 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'notification_service.dart';
 import 'subscription_service.dart';
 import 'smart_search_service.dart';
+import '../utils/app_logger.dart';
 
 class AuthService extends ChangeNotifier {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -92,6 +94,16 @@ class AuthService extends ChangeNotifier {
   /// Callback for the 30-second warning popup (set by the UI)
   VoidCallback? onSessionWarningTick;
 
+  // ── Callbacks for Notifications ──
+  VoidCallback? onProUpgradeDetected;
+  void Function(int daysLeft)? onSubscriptionExpiryWarning;
+  VoidCallback? onSubscriptionExpired;
+  VoidCallback? onAiEnabled;
+  
+  String? _previousPlan;
+  bool _expiryWarningShown = false;
+  bool? _previousAiEnabled;
+
   /// Generates a unique session ID using random hex
   static String _generateSessionId() {
     final rng = Random.secure();
@@ -144,6 +156,9 @@ class AuthService extends ChangeNotifier {
     _subscriptionStatus = SubscriptionStatus.free;
     _isSessionConflict = false;
     _sessionId = '';
+    _previousPlan = null;
+    _expiryWarningShown = false;
+    _previousAiEnabled = null;
   }
 
   // ── Session Security Methods ──
@@ -162,9 +177,9 @@ class AuthService extends ChangeNotifier {
           'startedAt': FieldValue.serverTimestamp(),
         },
       });
-      debugPrint('🔐 Session registered: $_sessionId');
+      AppLogger.log('🔐 Session registered: $_sessionId');
     } catch (e) {
-      debugPrint('⚠️ Failed to register session: $e');
+      AppLogger.log('⚠️ Failed to register session: $e');
     }
     // Start listening for session changes in real-time
     _startSessionListener(uid);
@@ -215,10 +230,45 @@ class AuthService extends ChangeNotifier {
                 trialEndDate: trialEndDate,
                 grantedBy: grantedBy,
               );
-        debugPrint('📦 Subscription updated in real-time: plan=$plan, status=$status, isPro=${_subscriptionStatus.isPro}, isExpired=$isExpired');
+              
+        // -- Pro Upgrade Detection --
+        if (_previousPlan != null) {
+          if ((plan == 'pro' || plan == 'trial') && !isExpired && _previousPlan == 'free') {
+            AppLogger.log('🎉 Pro upgrade detected from free to $plan');
+            // Auto enable AI
+            _firestore.collection('users').doc(uid).update({'aiEnabled': true}).catchError((e) => AppLogger.log('Error auto-enabling AI: $e'));
+            onProUpgradeDetected?.call();
+          }
+          
+          if (plan == 'free' && (_previousPlan == 'pro' || _previousPlan == 'trial') || (isExpired && _previousPlan != 'free')) {
+            AppLogger.log('😢 Subscription expired or cancelled');
+            onSubscriptionExpired?.call();
+          }
+        }
+        
+        // -- Expiry Warning Detection --
+        if (!isExpired && (plan == 'pro' || plan == 'trial') && !_expiryWarningShown) {
+          final targetEnd = plan == 'trial' ? trialEndDate : endDate;
+          if (targetEnd != null) {
+            final daysLeft = targetEnd.difference(DateTime.now()).inDays;
+            if (daysLeft >= 0 && daysLeft <= 2) {
+              _expiryWarningShown = true;
+              onSubscriptionExpiryWarning?.call(daysLeft);
+            }
+          }
+        }
+        
+        // Track previous plan logic considering expiration
+        _previousPlan = isExpired ? 'free' : plan;
+        
+        AppLogger.log('📦 Subscription updated in real-time: plan=$plan, status=$status, isPro=${_subscriptionStatus.isPro}, isExpired=$isExpired');
       } else {
+        if (_previousPlan != null && _previousPlan != 'free') {
+           onSubscriptionExpired?.call();
+        }
+        _previousPlan = 'free';
         _subscriptionStatus = SubscriptionStatus.free;
-        debugPrint('📦 Subscription updated in real-time: FREE (no subscription data)');
+        AppLogger.log('📦 Subscription updated in real-time: FREE (no subscription data)');
       }
 
       // ── Session Conflict Detection ──
@@ -232,7 +282,7 @@ class AuthService extends ChangeNotifier {
           _isSessionConflict = true;
           SmartSearchService.isSessionBlocked = true;
           if (!wasConflict) {
-            debugPrint('🚨 Session conflict detected! Remote: $remoteSessionId, Local: $_sessionId');
+            AppLogger.log('🚨 Session conflict detected! Remote: $remoteSessionId, Local: $_sessionId');
             _startSessionWarningTimer();
           }
         } else {
@@ -240,14 +290,23 @@ class AuthService extends ChangeNotifier {
           _isSessionConflict = false;
           SmartSearchService.isSessionBlocked = false;
           if (wasConflict) {
-            debugPrint('✅ Session conflict resolved');
+            AppLogger.log('✅ Session conflict resolved');
             _stopSessionWarningTimer();
           }
         }
       }
       notifyListeners();
+
+      // ── Real-time aiEnabled Detection ──
+      final rawAiEnabled = data['aiEnabled'];
+      final currentAiEnabled = rawAiEnabled == true;
+      if (_previousAiEnabled != null && currentAiEnabled && _previousAiEnabled == false) {
+        AppLogger.log('🤖 AI just enabled for this user in real-time!');
+        onAiEnabled?.call();
+      }
+      _previousAiEnabled = currentAiEnabled;
     }, onError: (e) {
-      debugPrint('⚠️ Session listener error: $e');
+      AppLogger.log('⚠️ Session listener error: $e');
     });
   }
 
@@ -256,7 +315,7 @@ class AuthService extends ChangeNotifier {
     _sessionWarningTimer?.cancel();
     _sessionWarningTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (_isSessionConflict) {
-        debugPrint('⏰ Session warning tick — another user is using this account');
+        AppLogger.log('⏰ Session warning tick — another user is using this account');
         onSessionWarningTick?.call();
       }
     });
@@ -536,7 +595,7 @@ class AuthService extends ChangeNotifier {
       });
     } catch (e) {
       // Non-critical, just log
-      debugPrint('Error updating login stats');
+      AppLogger.log('Error updating login stats');
     }
   }
 
@@ -549,7 +608,7 @@ class AuthService extends ChangeNotifier {
         'lastActiveAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
-      debugPrint('Error updating online status: $e');
+      AppLogger.log('Error updating online status: $e');
     }
   }
 
@@ -618,24 +677,45 @@ class AuthService extends ChangeNotifier {
         }
       }
       // Handle Notification Scheduling & FCM Token capture
-      if (!kIsWeb && _userName != null) {
+      if (_userName != null) {
           // Fire and forget to not block login/profile loading
           Future(() async {
             try {
-                final token = await NotificationService().getFcmToken();
-                if (token != null) {
+                if (kIsWeb) {
+                  // Web: get FCM token directly (avoid NotificationService which uses flutter_local_notifications)
+                  try {
+                    final settings = await FirebaseMessaging.instance.requestPermission(
+                      alert: true, badge: true, sound: true,
+                    );
+                    if (settings.authorizationStatus == AuthorizationStatus.authorized ||
+                        settings.authorizationStatus == AuthorizationStatus.provisional) {
+                      final token = await FirebaseMessaging.instance.getToken(
+                        vapidKey: 'BE1XA6F3l6XExOgiG5TUC58vdhlks5ChcDL926tWix-2PxPmhzjh58GXiV4hDJ1daZvgOiZKuPeJG3r8aoFxriU',
+                      );
+                      if (token != null) {
+                        await _firestore.collection('users').doc(_auth.currentUser!.uid).update({'fcmToken': token});
+                      }
+                    }
+                  } catch (e) {
+                    AppLogger.log('Web FCM setup error: $e');
+                  }
+                } else {
+                  // Native: use NotificationService for local notifications + FCM
+                  final token = await NotificationService().getFcmToken();
+                  if (token != null) {
                     await _firestore.collection('users').doc(_auth.currentUser!.uid).update({'fcmToken': token});
+                  }
+                  await NotificationService().scheduleDailyMotivation(_userName!);
                 }
-                await NotificationService().scheduleDailyMotivation(_userName!);
             } catch(e) {
-                debugPrint('Notification setup error: $e');
+                AppLogger.log('Notification setup error: $e');
             }
           });
       }
 
       notifyListeners();
     } catch (e) {
-      debugPrint('Error loading profile');
+      AppLogger.log('Error loading profile');
     }
   }
 

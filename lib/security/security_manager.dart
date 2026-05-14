@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:freerasp/freerasp.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../utils/app_logger.dart';
 
 class SecurityManager {
   static final ValueNotifier<String?> threatCauseNotifier = ValueNotifier<String?>(null);
@@ -25,18 +26,18 @@ class SecurityManager {
   static Future<bool> _isInstalledFromPlayStore() async {
     try {
       final installerPackage = await platform.invokeMethod<String>('getInstallerPackage');
-      debugPrint('📦 Installer Package: $installerPackage');
+      AppLogger.log('📦 Installer Package: $installerPackage');
 
       if (installerPackage == null || installerPackage == 'unknown') {
         // Can't determine installer — default to SAFE to prevent
         // false positives on devices where the API doesn't work
-        debugPrint('⚠️ Could not determine installer — defaulting to safe');
+        AppLogger.log('⚠️ Could not determine installer — defaulting to safe');
         return true;
       }
 
       return _trustedInstallers.contains(installerPackage);
     } catch (e) {
-      debugPrint('⚠️ Could not verify installer: $e');
+      AppLogger.log('⚠️ Could not verify installer: $e');
       return true; // Default to safe if can't verify
     }
   }
@@ -47,14 +48,14 @@ class SecurityManager {
   static Future<void> initialize() async {
     // Web: skip all native security — freeRASP, MethodChannel, Play Integrity don't exist
     if (kIsWeb) {
-      debugPrint('🌐 Web platform — skipping native security initialization.');
+      AppLogger.log('🌐 Web platform — skipping native security initialization.');
       return;
     }
 
     // 1. Check if app is from Play Store (Android only)
     if (!kDebugMode) {
       _isPlayStoreInstall = await _isInstalledFromPlayStore();
-      debugPrint('🏪 Play Store install: $_isPlayStoreInstall');
+      AppLogger.log('🏪 Play Store install: $_isPlayStoreInstall');
       // Block if Android and not installed from trusted store
       if (defaultTargetPlatform == TargetPlatform.android && !_isPlayStoreInstall) {
         _handleThreat('Unofficial store / Sideloaded APK');
@@ -67,9 +68,9 @@ class SecurityManager {
         androidProvider: kDebugMode ? AndroidProvider.debug : AndroidProvider.playIntegrity,
         appleProvider: kDebugMode ? AppleProvider.debug : AppleProvider.appAttest,
       );
-      debugPrint('✅ AppCheck activated.');
+      AppLogger.log('✅ AppCheck activated.');
     } catch (e) {
-      debugPrint('AppCheck initialization failed: $e');
+      AppLogger.log('AppCheck initialization failed: $e');
     }
 
     // 3. FreeRASP — all secrets loaded from .env (never hardcoded)
@@ -84,7 +85,7 @@ class SecurityManager {
     ];
 
     if (signingHashes.isEmpty || watcherEmail.isEmpty) {
-      debugPrint('⚠️ Talsec keys missing in .env — skipping Talsec init.');
+      AppLogger.log('⚠️ Talsec keys missing in .env — skipping Talsec init.');
       return;
     }
 
@@ -135,15 +136,15 @@ class SecurityManager {
     Talsec.instance.attachListener(callback);
     try {
       await Talsec.instance.start(config);
-      debugPrint('✅ Talsec initialized.');
+      AppLogger.log('✅ Talsec initialized.');
     } catch (e) {
-      debugPrint('Talsec initialization error: $e');
+      AppLogger.log('Talsec initialization error: $e');
     }
   }
 
   /// Blocks the user — sets threatCause which triggers the red security screen.
   static void _handleThreat(String issue) {
-    debugPrint('🚨 SECURITY THREAT DETECTED (BLOCKING): $issue');
+    AppLogger.log('🚨 SECURITY THREAT DETECTED (BLOCKING): $issue');
     if (threatCauseNotifier.value == null) {
       threatCauseNotifier.value = issue;
     }
@@ -151,6 +152,6 @@ class SecurityManager {
 
   /// Logs the threat for telemetry but does NOT block the user.
   static void _logThreat(String issue) {
-    debugPrint('⚠️ SECURITY WARNING (non-blocking): $issue');
+    AppLogger.log('⚠️ SECURITY WARNING (non-blocking): $issue');
   }
 }

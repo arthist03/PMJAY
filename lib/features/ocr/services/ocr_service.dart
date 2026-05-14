@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import '../models/ocr_result.dart';
 import '../../../services/ai_usage_tracker_service.dart';
 import '../../../config/app_config.dart';
+import '../../../utils/app_logger.dart';
 
 class OcrService {
   // Use 10.0.2.2 for Android Emulator → your PC
@@ -41,7 +42,7 @@ class OcrService {
       
       if (streamedResponse.statusCode != 200) {
         final resp = await http.Response.fromStream(streamedResponse);
-        debugPrint("Server error: ${resp.body}");
+        AppLogger.log("Server error: ${resp.body}");
         return OcrPageResult.error(pageIndex, imageFile.path, "Server returned status code: ${resp.statusCode}");
       }
       
@@ -99,7 +100,7 @@ class OcrService {
           extracted = result['result'] ?? result['preview'] ?? result['data'] ?? {};
         }
 
-        debugPrint("🎉 OCR Result! Phase: $status, Session: $sessionId");
+        AppLogger.log("🎉 OCR Result! Phase: $status, Session: $sessionId");
 
         final usage = _extractUsageFromResponse(result);
         final fileSizeBytes = imageFile.existsSync() ? imageFile.lengthSync() : 0;
@@ -125,8 +126,8 @@ class OcrService {
         return OcrPageResult.error(pageIndex, imageFile.path, result['error'] ?? "Unknown server error");
       }
     } catch (e) {
-      debugPrint("Network/Connection error: $e");
-      debugPrint("Make sure server is running and use 10.0.2.2 for emulator");
+      AppLogger.log("Network/Connection error: $e");
+      AppLogger.log("Make sure server is running and use 10.0.2.2 for emulator");
       return OcrPageResult.error(pageIndex, imageFile.path, 'Network or processing error: $e');
     }
   }
@@ -340,7 +341,7 @@ class OcrService {
           results.add(OcrPageResult.error(i + 1, images[i].path, 'Failed to scan this page: $e'));
         }
       } else {
-        debugPrint("Skipping page ${i + 1} - file not found");
+        AppLogger.log("Skipping page ${i + 1} - file not found");
         results.add(OcrPageResult.error(i + 1, images[i].path, 'File not found'));
       }
       onProgress(i + 1, images.length);

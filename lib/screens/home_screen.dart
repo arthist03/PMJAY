@@ -37,6 +37,9 @@ import 'package:flutter/services.dart';
 import '../utils/responsive_utils.dart';
 import '../widgets/lottie_loader.dart';
 import '../widgets/pro_locked_overlay.dart';
+import '../widgets/feature_tour_dialog.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../utils/app_logger.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -139,6 +142,23 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         if (mounted) _showSessionConflictWarning();
       };
 
+      // ── Wire up Subscription Callbacks ──
+      auth.onProUpgradeDetected = () {
+        if (mounted) _showProUpgradeDialog();
+      };
+
+      auth.onSubscriptionExpiryWarning = (daysLeft) {
+        if (mounted) _showSubscriptionExpiryDialog(daysLeft);
+      };
+      
+      auth.onSubscriptionExpired = () {
+        if (mounted) _showSubscriptionExpiredDialog();
+      };
+
+      auth.onAiEnabled = () {
+        if (mounted) _showAiEnabledDialog();
+      };
+
       // Load data in the background — home screen is already visible
       // Run update check and data loading in parallel for speed
       final results = await Future.wait([
@@ -176,7 +196,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
         if (mounted) {
            setState(() { _isCheckingSecurity = false; });
+           if (auth.loginCount <= 1) {
+             _showWelcomeNotification(auth.userName ?? 'User');
+           }
            feedbackService.checkAndShowFeedback(context);
+           FeatureTourDialog.showIfNeeded(context);
         }
       } else {
         if (mounted) setState(() { _isCheckingSecurity = false; });
@@ -245,6 +269,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     try {
       final auth = context.read<AuthService>();
       auth.onSessionWarningTick = null;
+      auth.onProUpgradeDetected = null;
+      auth.onSubscriptionExpiryWarning = null;
+      auth.onSubscriptionExpired = null;
+      auth.onAiEnabled = null;
     } catch (_) {}
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -275,10 +303,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
     Duration delay;
     switch (_hintPhase) {
-      case 0:  delay = const Duration(milliseconds: 65); break; // typing
+      case 0:  delay = const Duration(milliseconds: 80); break; // typing (was 65ms)
       case 1:  delay = const Duration(seconds: 2);       break; // pause
-      case 2:  delay = const Duration(milliseconds: 30); break; // erasing
-      default: delay = const Duration(milliseconds: 65);
+      case 2:  delay = const Duration(milliseconds: 45); break; // erasing (was 30ms)
+      default: delay = const Duration(milliseconds: 80);
     }
 
     _hintTimer = Timer(delay, () {
@@ -756,7 +784,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     });
     } catch (e) {
       _isSessionWarningShowing = false;
-      debugPrint('⚠️ Session conflict dialog error: $e');
+      AppLogger.log('⚠️ Session conflict dialog error: $e');
     }
   }
 
@@ -1362,7 +1390,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             smartMode: _searchMode == SearchMode.smart,
                             smartRank: _searchMode == SearchMode.smart ? pkgIndex + 1 : null,
                           );
-                          if (pkgIndex < 6) {
+                          if (pkgIndex < 4) {
                             return FadeInUp(
                               duration: const Duration(milliseconds: 400),
                               delay: Duration(milliseconds: pkgIndex * 50),
@@ -3842,6 +3870,210 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       child: Text(
         label.toUpperCase(),
         style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: color),
+      ),
+    );
+  }
+
+  // ── Notification Dialogs ──
+
+  void _showProUpgradeDialog() {
+    final theme = Theme.of(context);
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.amber.withOpacity(0.2),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.workspace_premium_rounded, color: Colors.amber, size: 48),
+            ),
+            const SizedBox(height: 16),
+            const Text('Welcome to Pro! 🎉', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: const Text(
+          'Your Pro subscription is now active.\n\nYou now have full access to Smart AI Search, Unlimited Interactive Queries, and more!',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 15),
+        ),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: theme.colorScheme.primary,
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Start Exploring', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSubscriptionExpiryDialog(int daysLeft) {
+    final theme = Theme.of(context);
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Icon(Icons.info_outline_rounded, color: Colors.orange, size: 28),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('Subscription Expiring Soon', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+          ],
+        ),
+        content: Text(
+          'Your Pro subscription will expire in $daysLeft day${daysLeft == 1 ? '' : 's'}.\n\nRenew now to avoid losing access to AI features.',
+          style: const TextStyle(fontSize: 15),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Later'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange.shade600,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+               Navigator.pop(context);
+               Navigator.pushNamed(context, '/settings');
+            },
+            child: const Text('Renew Now'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showSubscriptionExpiredDialog() {
+    final theme = Theme.of(context);
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            const Icon(Icons.error_outline_rounded, color: Colors.red, size: 28),
+            const SizedBox(width: 10),
+            const Expanded(child: Text('Subscription Expired', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold))),
+          ],
+        ),
+        content: const Text(
+          'Your Pro subscription has ended.\n\nYou have been switched to the Free plan. Some premium features are no longer available.',
+          style: TextStyle(fontSize: 15),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Okay'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: theme.colorScheme.primary,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+               Navigator.pop(context);
+               Navigator.pushNamed(context, '/settings');
+            },
+            child: const Text('Upgrade Again'),
+          ),
+        ],
+      ),
+    );
+  }
+  void _showAiEnabledDialog() {
+    final theme = Theme.of(context);
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF4F46E5).withOpacity(0.15),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.auto_awesome_rounded, color: Color(0xFF4F46E5), size: 48),
+            ),
+            const SizedBox(height: 16),
+            const Text('AI Unlocked! 🤖', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.bold)),
+          ],
+        ),
+        content: const Text(
+          'Smart Search is now active on your account!\n\nYou can now use AI-powered package search and Interactive Smart Selection.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 15),
+        ),
+        actions: [
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4F46E5),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Awesome!', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showWelcomeNotification(String name) async {
+    final prefs = await SharedPreferences.getInstance();
+    final hasShown = prefs.getBool('welcome_shown_v1') ?? false;
+    if (hasShown) return;
+    
+    if (!mounted) return;
+    prefs.setBool('welcome_shown_v1', true);
+    
+    final theme = Theme.of(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.waving_hand_rounded, color: Colors.amber, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('Welcome, $name!', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: Colors.white)),
+                  const Text('We are glad to have you here.', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: theme.colorScheme.primary.withOpacity(0.9),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 80),
+        duration: const Duration(seconds: 4),
       ),
     );
   }

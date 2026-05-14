@@ -22,6 +22,7 @@ import 'services/notification_service.dart';
 import 'security/security_manager.dart'; // [SECURITY] Import SecurityManager
 import 'utils/responsive_utils.dart';
 import 'services/funnel_analytics_service.dart';
+import 'utils/app_logger.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -84,7 +85,7 @@ void main() async {
     try {
       await dotenv.load(fileName: "env.txt");
     } catch (e) {
-      debugPrint('⚠️ env.txt file not found — using defaults: $e');
+      AppLogger.log('⚠️ env.txt file not found — using defaults: $e');
     }
   }
 
@@ -111,6 +112,7 @@ void main() async {
   FunnelAnalyticsService.initialize();
 
   // Background messaging & local notifications — native only
+  // FlutterLocalNotificationsPlugin instantiation crashes on web
   if (!kIsWeb) {
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
     initTasks.add(NotificationService().initialize());

@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../utils/app_logger.dart';
 
 class UpdateService {
   
@@ -66,7 +67,7 @@ class UpdateService {
 
       // 5. Compare versions
       if (_isNewerVersion(currentVersion, latestVersion)) {
-        debugPrint('Update available: $currentVersion -> $latestVersion (${isIOS ? "iOS" : "Android"})');
+        AppLogger.log('Update available: $currentVersion -> $latestVersion (${isIOS ? "iOS" : "Android"})');
         return {
           'latestVersion': latestVersion,
           'forceUpdate': forceUpdate,
@@ -76,7 +77,7 @@ class UpdateService {
         };
       }
     } catch (e, stack) {
-      debugPrint('Error checking for update: $e\n$stack');
+      AppLogger.log('Error checking for update: $e\n$stack');
       rethrow; // Allow UI to handle/show error
     }
     return null;
@@ -108,10 +109,10 @@ class UpdateService {
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
       } else {
-        debugPrint('Could not launch $url');
+        AppLogger.log('Could not launch $url');
       }
     } catch (e) {
-      debugPrint('Error launching URL: $e');
+      AppLogger.log('Error launching URL: $e');
     }
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdfx/pdfx.dart';
+import '../../../utils/app_logger.dart';
 
 class PdfService {
   static Future<List<File>> pdfToImages(
@@ -32,7 +33,7 @@ class PdfService {
           await page.close();
         } catch (e) {
           // Skip the failed page but don't crash the whole PDF
-          print('Warning: Failed to extract page $i from PDF: $e');
+          AppLogger.log('Warning: Failed to extract page $i from PDF: $e');
         } finally {
           onProgress(i, pageCount);
         }

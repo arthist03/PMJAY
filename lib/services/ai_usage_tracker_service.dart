@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
 import 'streak_service.dart';
+import '../utils/app_logger.dart';
 
 class AiLimitStatus {
   final bool allowed;
@@ -35,7 +36,7 @@ class AiLimitStatus {
 class AiUsageTrackerService {
   static final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   static final FirebaseAuth _auth = FirebaseAuth.instance;
-  static const int _defaultDailyLimit = 15000;
+  static const int _defaultDailyLimit = 10000;
   static const int _proDailyLimit = 50000;
   static const Duration _istOffset = Duration(hours: 5, minutes: 30);
 
@@ -78,7 +79,7 @@ class AiUsageTrackerService {
       final data = doc.data() ?? const <String, dynamic>{};
       return _statusFromUserData(data);
     } catch (e) {
-      debugPrint('Failed to read AI limit status: $e');
+      AppLogger.log('Failed to read AI limit status: $e');
       return const AiLimitStatus(
         allowed: false,
         aiEnabled: false,
@@ -120,7 +121,7 @@ class AiUsageTrackerService {
           return _statusFromUserData(data);
         })
         .handleError((error, stack) {
-          debugPrint('Failed to watch AI limit status: $error');
+          AppLogger.log('Failed to watch AI limit status: $error');
         });
   }
 
@@ -238,7 +239,7 @@ class AiUsageTrackerService {
       // Must be explicitly true — absent or false means blocked
       return raw == true;
     } catch (e) {
-      debugPrint('checkAiAccess error: $e');
+      AppLogger.log('checkAiAccess error: $e');
       return false; // fail closed — network errors block AI access
     }
   }
@@ -269,9 +270,9 @@ class AiUsageTrackerService {
         'status': 'pending',
         'requestedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
-      debugPrint('AI access request logged for ${currentUser.uid}');
+      AppLogger.log('AI access request logged for ${currentUser.uid}');
     } catch (e) {
-      debugPrint('Failed to log AI access request: $e');
+      AppLogger.log('Failed to log AI access request: $e');
     }
   }
 
@@ -308,7 +309,7 @@ class AiUsageTrackerService {
     try {
       final currentUser = _auth.currentUser;
       if (currentUser == null) {
-        debugPrint('AI usage tracking skipped: no authenticated user');
+        AppLogger.log('AI usage tracking skipped: no authenticated user');
         return;
       }
 
@@ -343,9 +344,9 @@ class AiUsageTrackerService {
 
       try {
         await userRef.update(updatePayload);
-        debugPrint('✅ AI usage recorded for $dayKey: $totalTokens tokens');
+        AppLogger.log('✅ AI usage recorded for $dayKey: $totalTokens tokens');
       } catch (e) {
-        debugPrint('⚠️ AI usage update failed (retrying with set): $e');
+        AppLogger.log('⚠️ AI usage update failed (retrying with set): $e');
         // If update fails, the field probably doesn't exist as a Map. Force create it.
         await userRef.set({
           'aiUsage': {
@@ -354,10 +355,10 @@ class AiUsageTrackerService {
           }
         }, SetOptions(merge: true));
         await userRef.update(updatePayload);
-        debugPrint('✅ AI usage recorded on retry for $dayKey');
+        AppLogger.log('✅ AI usage recorded on retry for $dayKey');
       }
     } catch (e) {
-      debugPrint('❌ AI usage tracking fatal error: $e');
+      AppLogger.log('❌ AI usage tracking fatal error: $e');
     }
   }
 }
