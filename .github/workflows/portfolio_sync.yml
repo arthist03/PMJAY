@@ -28,11 +28,12 @@ jobs:
         run: flutter build web --release --base-href /app/
 
       - name: Checkout Portfolio Repo
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: arthist03/MediPackages_Portfolio
           token: ${{ secrets.PORTFOLIO_TOKEN }}
           path: portfolio
+          persist-credentials: true
 
       - name: Copy Build and Push
         run: |
