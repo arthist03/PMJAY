@@ -710,6 +710,7 @@ class AuthService extends ChangeNotifier {
                         badge: AppleNotificationSetting.notSupported,
                         carPlay: AppleNotificationSetting.notSupported,
                         criticalAlert: AppleNotificationSetting.notSupported,
+                        lockScreen: AppleNotificationSetting.notSupported,
                         sound: AppleNotificationSetting.notSupported,
                         timeSensitive: AppleNotificationSetting.notSupported,
                       );

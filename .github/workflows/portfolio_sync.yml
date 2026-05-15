@@ -30,22 +30,6 @@ jobs:
       - name: Build Web App
         run: flutter build web --release --base-href /app/
 
-      - name: Debug - Verify build output
-        run: |
-          echo "=== Checking build output ==="
-          ls -la build/web/ || echo "❌ build/web/ does not exist!"
-
-      - name: Debug - Verify token exists
-        run: |
-          if [ -z "${{ secrets.PORTFOLIO_TOKEN }}" ]; then
-            echo "❌ PORTFOLIO_TOKEN is EMPTY or NOT SET!"
-            exit 1
-          else
-            echo "✅ PORTFOLIO_TOKEN is set (length: ${#PORTFOLIO_TOKEN})"
-          fi
-        env:
-          PORTFOLIO_TOKEN: ${{ secrets.PORTFOLIO_TOKEN }}
-
       - name: Checkout Portfolio Repo
         uses: actions/checkout@v4
         with:
