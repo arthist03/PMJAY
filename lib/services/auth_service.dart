@@ -711,8 +711,11 @@ class AuthService extends ChangeNotifier {
                         carPlay: AppleNotificationSetting.notSupported,
                         criticalAlert: AppleNotificationSetting.notSupported,
                         lockScreen: AppleNotificationSetting.notSupported,
+                        notificationCenter: AppleNotificationSetting.notSupported,
+                        showPreviews: AppleShowPreviewSetting.notSupported,
                         sound: AppleNotificationSetting.notSupported,
                         timeSensitive: AppleNotificationSetting.notSupported,
+                        providesAppNotificationSettings: AppleNotificationSetting.notSupported,
                       );
                     });
 
