@@ -169,15 +169,29 @@ class AuthService extends ChangeNotifier {
     if (_sessionId.isEmpty) {
       _sessionId = _generateSessionId();
     }
+    
+    // Determine explicit platform string for admin dashboard
+    String platformStr = 'unknown';
+    if (kIsWeb) {
+      platformStr = 'web';
+    } else if (defaultTargetPlatform == TargetPlatform.android) {
+      platformStr = 'android';
+    } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+      platformStr = 'ios';
+    } else {
+      platformStr = defaultTargetPlatform.name.toLowerCase();
+    }
+
     try {
       await _firestore.collection('users').doc(uid).update({
+        'platform': platformStr, // Save explicit platform at root for easy admin access
         'activeSession': {
           'sessionId': _sessionId,
-          'platform': kIsWeb ? 'web' : 'mobile',
+          'platform': platformStr,
           'startedAt': FieldValue.serverTimestamp(),
         },
       });
-      AppLogger.log('🔐 Session registered: $_sessionId');
+      AppLogger.log('🔐 Session registered: $_sessionId on $platformStr');
     } catch (e) {
       AppLogger.log('⚠️ Failed to register session: $e');
     }
@@ -684,17 +698,40 @@ class AuthService extends ChangeNotifier {
                 if (kIsWeb) {
                   // Web: get FCM token directly (avoid NotificationService which uses flutter_local_notifications)
                   try {
+                    // Browsers may block auto-prompting for notifications on load
                     final settings = await FirebaseMessaging.instance.requestPermission(
                       alert: true, badge: true, sound: true,
-                    );
+                    ).catchError((e) {
+                      AppLogger.log('Web FCM request permission error (likely blocked by browser): $e');
+                      return const NotificationSettings(
+                        authorizationStatus: AuthorizationStatus.denied,
+                        alert: AppleNotificationSetting.notSupported,
+                        announcement: AppleNotificationSetting.notSupported,
+                        badge: AppleNotificationSetting.notSupported,
+                        carPlay: AppleNotificationSetting.notSupported,
+                        criticalAlert: AppleNotificationSetting.notSupported,
+                        sound: AppleNotificationSetting.notSupported,
+                        timeSensitive: AppleNotificationSetting.notSupported,
+                      );
+                    });
+
                     if (settings.authorizationStatus == AuthorizationStatus.authorized ||
                         settings.authorizationStatus == AuthorizationStatus.provisional) {
                       final token = await FirebaseMessaging.instance.getToken(
                         vapidKey: 'BE1XA6F3l6XExOgiG5TUC58vdhlks5ChcDL926tWix-2PxPmhzjh58GXiV4hDJ1daZvgOiZKuPeJG3r8aoFxriU',
-                      );
+                      ).catchError((e) {
+                         AppLogger.log('Web FCM getToken error: $e');
+                         return null;
+                      });
+                      
                       if (token != null) {
                         await _firestore.collection('users').doc(_auth.currentUser!.uid).update({'fcmToken': token});
+                        AppLogger.log('Web FCM token saved successfully.');
+                      } else {
+                        AppLogger.log('Web FCM token was null.');
                       }
+                    } else {
+                        AppLogger.log('Web Notification permission not granted. Status: ${settings.authorizationStatus}');
                     }
                   } catch (e) {
                     AppLogger.log('Web FCM setup error: $e');

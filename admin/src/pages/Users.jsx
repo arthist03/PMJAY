@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Search, Download, Edit2, Eye, UserX, UserCheck, Filter, Send, Users as UsersIcon, Target, Sparkles, Mail, CheckCircle, XCircle, Clock, Zap } from 'lucide-react';
+import { Search, Download, Edit2, Eye, UserX, UserCheck, Filter, Send, Users as UsersIcon, Target, Sparkles, Mail, CheckCircle, XCircle, Clock, Zap, Smartphone, Monitor } from 'lucide-react';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import Sidebar from '../components/Sidebar';
@@ -350,19 +350,31 @@ const Users = () => {
         {
             header: 'User / Email',
             accessor: 'fullName',
-            render: (row) => (
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                    <div className="font-medium" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                        {isActuallyOnline(row) && (
-                            <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10B981', boxShadow: '0 0 6px #10B981', flexShrink: 0 }} title="Online"></div>
-                        )}
-                        {row.fullName || 'N/A'}
+            render: (row) => {
+                const isOnline = isActuallyOnline(row);
+                const platform = row.platform || row.activeSession?.platform || 'unknown';
+                
+                let PlatformIcon = null;
+                if (platform === 'ios') PlatformIcon = () => <Smartphone size={14} style={{ marginLeft: '6px', color: '#94A3B8' }} title="iOS" />;
+                else if (platform === 'android') PlatformIcon = () => <Smartphone size={14} style={{ marginLeft: '6px', color: '#10B981' }} title="Android" />;
+                else if (platform === 'web') PlatformIcon = () => <Monitor size={14} style={{ marginLeft: '6px', color: '#3B82F6' }} title="Web" />;
+                else PlatformIcon = () => <Smartphone size={14} style={{ marginLeft: '6px', color: '#64748B', opacity: 0.5 }} title="Unknown Platform" />;
+                
+                return (
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        <div className="font-medium" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            {isOnline && (
+                                <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#10B981', boxShadow: '0 0 6px #10B981', flexShrink: 0 }} title="Online"></div>
+                            )}
+                            {row.fullName || 'N/A'}
+                            {PlatformIcon && <PlatformIcon />}
+                        </div>
+                        <span style={{ color: '#94A3B8', fontSize: '0.80rem', marginTop: '2px', marginLeft: isOnline ? '16px' : '0' }}>
+                            {row.email || 'N/A'}
+                        </span>
                     </div>
-                    <span style={{ color: '#94A3B8', fontSize: '0.80rem', marginTop: '2px', marginLeft: isActuallyOnline(row) ? '16px' : '0' }}>
-                        {row.email || 'N/A'}
-                    </span>
-                </div>
-            )
+                );
+            }
         },
         {
             header: 'Dept / Position',
@@ -710,9 +722,9 @@ const Users = () => {
                                         <option value="admin">Admin</option>
                                     </select>
                                 ) : (
-                                    <div className="form-input-modern readonly" style={{ backgroundColor: '#f3f4f6', color: '#6b7280' }}>
+                                    <div className="form-input-modern readonly">
                                         {editUser.role === 'admin' ? 'Admin' : 'User'}
-                                        <span style={{ marginLeft: '8px', fontSize: '0.75rem', color: '#ef4444' }}>(Only Super Admin can change roles)</span>
+                                        <span style={{ marginLeft: '8px', fontSize: '0.7rem', color: 'var(--text-secondary)' }}>(Super Admin only)</span>
                                     </div>
                                 )}
                             </div>
@@ -797,23 +809,39 @@ const Users = () => {
                                         </div>
                                     </div>
                                     <div className="user-list-scroller">
-                                        {filteredPushUsers.map(user => (
-                                            <label key={user.id} className={`user-item-row ${pushTargetIds.includes(user.id) ? 'selected' : ''} ${!user.fcmToken ? 'row-disabled' : ''}`}>
-                                                <div className="checkbox-wrap">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={pushTargetIds.includes(user.id)}
-                                                        onChange={() => togglePushUser(user.id)}
-                                                        disabled={!user.fcmToken}
-                                                    />
+                                        {filteredPushUsers.map(user => {
+                                            const platform = user.platform || user.activeSession?.platform || 'unknown';
+                                            let PlatformIcon = null;
+                                            if (platform === 'ios') PlatformIcon = () => <Smartphone size={14} style={{ marginLeft: '6px', color: '#94A3B8' }} title="iOS" />;
+                                            else if (platform === 'android') PlatformIcon = () => <Smartphone size={14} style={{ marginLeft: '6px', color: '#10B981' }} title="Android" />;
+                                            else if (platform === 'web') PlatformIcon = () => <Monitor size={14} style={{ marginLeft: '6px', color: '#3B82F6' }} title="Web" />;
+                                            else PlatformIcon = () => <Smartphone size={14} style={{ marginLeft: '6px', color: '#64748B', opacity: 0.5 }} title="Unknown Platform" />;
+
+                                            return (
+                                                <div 
+                                                    key={user.id} 
+                                                    className={`user-list-item ${pushTargetIds.includes(user.id) ? 'selected' : ''} ${!user.fcmToken ? 'disabled' : ''}`}
+                                                    onClick={() => togglePushUser(user.id)}
+                                                >
+                                                    <div style={{ width: '32px', height: '32px', borderRadius: '8px', background: 'var(--bg-surface-hover)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                                        <PlatformIcon />
+                                                    </div>
+                                                    <div className="user-item-info">
+                                                        <div className="user-item-name">
+                                                            {user.fullName}
+                                                        </div>
+                                                        <div className="user-item-email">{user.email}</div>
+                                                    </div>
+                                                    {!user.fcmToken ? (
+                                                        <span className="no-token-badge">No Device</span>
+                                                    ) : (
+                                                        <div className={`checkbox-circle ${pushTargetIds.includes(user.id) ? 'checked' : ''}`}>
+                                                            {pushTargetIds.includes(user.id) && <CheckCircle size={14} />}
+                                                        </div>
+                                                    )}
                                                 </div>
-                                                <div className="user-info">
-                                                    <span className="user-name">{user.fullName} {user.department && `• ${user.department}`}</span>
-                                                    <span className="user-email">{user.email}</span>
-                                                </div>
-                                                {!user.fcmToken && <span className="no-device-tag">No Device</span>}
-                                            </label>
-                                        ))}
+                                            );
+                                        })}
                                     </div>
                                 </div>
                             )}
@@ -1018,6 +1046,58 @@ const Users = () => {
         .user-list-scroller {
             max-height: 200px;
             overflow-y: auto;
+        }
+
+        .user-list-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 0.6rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+        .user-list-item:last-child { border-bottom: none; }
+        .user-list-item:hover { background: var(--bg-surface-hover); }
+        .user-list-item.selected { background: rgba(59, 130, 246, 0.1); }
+        .user-list-item.disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            filter: grayscale(0.6);
+        }
+
+        .user-item-info { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+        .user-item-name { font-size: 0.88rem; font-weight: 600; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .user-item-email { font-size: 0.72rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .no-token-badge {
+            font-size: 0.62rem;
+            font-weight: 700;
+            color: #ef4444;
+            background: rgba(239, 68, 68, 0.12);
+            padding: 3px 8px;
+            border-radius: 6px;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .checkbox-circle {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 2px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            transition: all 0.2s;
+        }
+        .checkbox-circle.checked {
+            border-color: #3b82f6;
+            background: #3b82f6;
+            color: white;
         }
 
         .user-item-row {
@@ -1314,13 +1394,13 @@ const Users = () => {
         .form-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            gap: 1rem;
+            gap: 1.25rem;
         }
 
         .form-group {
             display: flex;
             flex-direction: column;
-            gap: 0.5rem;
+            gap: 0.4rem;
         }
 
         .full-width {
@@ -1328,24 +1408,36 @@ const Users = () => {
         }
 
         .form-group label {
-             font-size: 0.875rem;
+             font-size: 0.78rem;
              font-weight: 600;
-             color: var(--text-main);
+             color: var(--text-secondary);
+             text-transform: uppercase;
+             letter-spacing: 0.03em;
         }
 
         .form-input-modern {
-            padding: 0.75rem;
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-md);
-            font-size: 0.95rem;
+            padding: 0.7rem 0.85rem;
+            border: 1.5px solid var(--border-color);
+            border-radius: 10px;
+            font-size: 0.92rem;
             transition: all 0.2s;
             width: 100%;
+            background: var(--bg-surface-hover);
+            color: var(--text-main);
         }
 
         .form-input-modern:focus {
             border-color: var(--primary-blue);
             outline: none;
-            box-shadow: 0 0 0 2px rgba(0, 128, 255, 0.1);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+            background: var(--bg-surface);
+        }
+
+        .form-input-modern.readonly {
+            background: var(--bg-surface-hover) !important;
+            color: var(--text-secondary) !important;
+            cursor: not-allowed;
+            opacity: 0.7;
         }
 
         .modal-actions-modern {
