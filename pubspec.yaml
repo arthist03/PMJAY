@@ -104,6 +104,7 @@ flutter:
     - env.txt
     - assets/maa_packages.json
     - assets/maa_robotic_surgeries.json
+    - assets/PMJAY_flattened.json
     - assets/icon/
     - assets/
 

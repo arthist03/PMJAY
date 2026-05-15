@@ -842,6 +842,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     unawaited(_ensureManualSearchPoolLoaded());
 
     String finalPatientType = 'Adult';
+    String finalScheme = 'maa';
 
     // AI Summary Interception
     final analysis = await _service.analyzeQuery(widget.initialQuery);
@@ -856,6 +857,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         detectedPatientType = _detectPatientTypeFromInput(widget.initialQuery);
       }
       String? selectedPatientType = detectedPatientType;
+      String selectedScheme = 'maa'; // Default to MAA Yojana
 
       // Mutable keyword list for chip-input
       final List<String> editableKeywords = [];
@@ -1080,6 +1082,95 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
                                 const SizedBox(height: 22),
 
+                                // Package Scheme Selection
+                                Row(
+                                  children: [
+                                    Icon(Icons.local_hospital_outlined, size: 15, color: accentLight),
+                                    const SizedBox(width: 6),
+                                    Text('Package Scheme', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: accentLight, letterSpacing: 0.5)),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: surfaceTint,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: inputBorder),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      // MAA YOJANA button
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: () => setDialogState(() => selectedScheme = 'maa'),
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 200),
+                                            padding: const EdgeInsets.symmetric(vertical: 12),
+                                            decoration: BoxDecoration(
+                                              color: selectedScheme == 'maa' ? accentColor : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  Icons.shield_outlined,
+                                                  size: 14,
+                                                  color: selectedScheme == 'maa' ? Colors.white : textSecondary,
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Text(
+                                                  'MAA Yojana',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: selectedScheme == 'maa' ? Colors.white : textSecondary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      // PMJAY button
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: () => setDialogState(() => selectedScheme = 'pmjay'),
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 200),
+                                            padding: const EdgeInsets.symmetric(vertical: 12),
+                                            decoration: BoxDecoration(
+                                              color: selectedScheme == 'pmjay' ? const Color(0xFF0EA5E9) : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(12),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                Icon(
+                                                  Icons.health_and_safety_outlined,
+                                                  size: 14,
+                                                  color: selectedScheme == 'pmjay' ? Colors.white : textSecondary,
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Text(
+                                                  'PMJAY',
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: selectedScheme == 'pmjay' ? Colors.white : textSecondary,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+
+                                const SizedBox(height: 22),
+
                                 // Keywords Section
                                 Row(
                                   children: [
@@ -1241,7 +1332,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                                           }
                                         }
                                         _keywordController.text = editableKeywords.join(', ');
-                                        Navigator.of(dialogContext).pop({'proceed': true, 'patientType': selectedPatientType});
+                                        Navigator.of(dialogContext).pop({'proceed': true, 'patientType': selectedPatientType, 'scheme': selectedScheme});
                                       },
                                       style: FilledButton.styleFrom(
                                         backgroundColor: Colors.transparent,
@@ -1286,8 +1377,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         if (mounted) Navigator.of(context).pop();
         return;
       }
-      
       finalPatientType = result?['patientType'] ?? 'Adult';
+      finalScheme = result?['scheme'] ?? 'maa';
     }
 
     try {
@@ -1297,6 +1388,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         disease: widget.disease,
         symptoms: widget.symptoms ?? [],
         patientType: finalPatientType,
+        scheme: finalScheme,
       );
       if (mounted) {
         await _autoSkipProcedureApproachStepIfNeeded();
@@ -1316,11 +1408,13 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       // Performance: Load assets first in main thread
       final packagesRaw = await rootBundle.loadString('assets/maa_packages.json');
       final roboticRaw = await rootBundle.loadString('assets/maa_robotic_surgeries.json');
+      final pmjayRaw = await rootBundle.loadString('assets/PMJAY_flattened.json');
 
       // Performance: Use compute to parse large JSON off-thread to prevent UI jank
       final results = await compute(_parseManualPackages, [
         {'data': packagesRaw, 'type': 'Standard'},
         {'data': roboticRaw, 'type': 'Robotic'},
+        {'data': pmjayRaw, 'type': 'PMJAY'},
       ]);
 
       final dedup = <String, MedicalPackage>{};
@@ -4935,11 +5029,14 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       'PACKAGE CODE': _extractPackageCode(pkg),
       'PACKAGE NAME': (pkg['name'] ?? pkg['label'] ?? 'Selected Package').toString(),
       'RATE': parseRate(pkg['rate'] ?? pkg['RATE']),
-      'GOVT RESERVE': 'NO',
-      'IMPLANT': 'NO IMPLANT',
+      'GOVT RESERVE': (pkg['govt_reserve'] ?? pkg['GOVT RESERVE'] ?? 'NO').toString(),
+      'IMPLANT': (pkg['implant'] ?? pkg['IMPLANT PACKAGE'] ?? 'NO IMPLANT').toString(),
       'STRATIFICATION PACKAGE': (pkg['stratification'] ?? '').toString(),
-      'PRE AUTH DOCUMENT': (pkg['pre_auth_document'] ?? pkg['preAuthDocument'] ?? '').toString(),
-      'CLAIM DOCUMENT': (pkg['claim_document'] ?? pkg['claimDocument'] ?? '').toString(),
+      'pre_investigations': (pkg['pre_auth_document'] ?? pkg['preAuthDocument'] ?? pkg['pre_investigations'] ?? '').toString(),
+      'post_investigations': (pkg['claim_document'] ?? pkg['claimDocument'] ?? pkg['post_investigations'] ?? '').toString(),
+      'PREAUTH REQUIRED': (pkg['preauth_required'] ?? pkg['PREAUTH REQUIRED'] ?? '').toString(),
+      'IS APPLICABLE IN STATE': (pkg['is_applicable_in_state'] ?? pkg['IS APPLICABLE IN STATE'] ?? '').toString(),
+      'RF PERCENTAGE': parseRate(pkg['rf_percentage'] ?? pkg['RF PERCENTAGE'] ?? 0),
       'SEARCH_TERM': searchTerm,
     });
   }

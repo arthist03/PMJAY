@@ -86,6 +86,7 @@ class SmartSearchService extends ChangeNotifier {
   // Cached package data for local search
   List<Map<String, dynamic>> _maaPackages = [];
   List<Map<String, dynamic>> _roboticPackages = [];
+  List<Map<String, dynamic>> _pmjayPackages = [];
   bool _isLoaded = false;
 
   SmartSearchService({String? baseUrl}) : _baseUrl = baseUrl ?? _defaultBaseUrl {
@@ -173,13 +174,16 @@ class SmartSearchService extends ChangeNotifier {
 
     try {
       final maaJson = await rootBundle.loadString('assets/maa_packages.json');
-      _maaPackages = List<Map<String, dynamic>>.from(jsonDecode(maaJson));
+      _maaPackages = List<Map<String, dynamic>>.from(jsonDecode(maaJson)).map((e) => {...e, '_source': 'maa'}).toList();
 
       final roboticJson = await rootBundle.loadString('assets/maa_robotic_surgeries.json');
-      _roboticPackages = List<Map<String, dynamic>>.from(jsonDecode(roboticJson));
+      _roboticPackages = List<Map<String, dynamic>>.from(jsonDecode(roboticJson)).map((e) => {...e, '_source': 'maa'}).toList();
+
+      final pmjayJson = await rootBundle.loadString('assets/PMJAY_flattened.json');
+      _pmjayPackages = List<Map<String, dynamic>>.from(jsonDecode(pmjayJson)).map((e) => {...e, '_source': 'pmjay'}).toList();
 
       _isLoaded = true;
-      AppLogger.log('Loaded ${_maaPackages.length} MAA + ${_roboticPackages.length} robotic packages');
+      AppLogger.log('Loaded ${_maaPackages.length} MAA + ${_roboticPackages.length} robotic + ${_pmjayPackages.length} PMJAY packages');
       _buildVocabulary();
     } catch (e) {
       _error = 'Failed to load packages';
@@ -208,6 +212,10 @@ class SmartSearchService extends ChangeNotifier {
     for (var pkg in _roboticPackages) {
       addTerms(pkg['PACKAGE NAME'] ?? pkg['Package Name']);
       addTerms(pkg['SPECIALITY NAME'] ?? pkg['Speciality']);
+    }
+    for (var pkg in _pmjayPackages) {
+      addTerms(pkg['PACKAGE NAME'] ?? pkg['Package Name']);
+      addTerms(pkg['SPECIALITY'] ?? pkg['Speciality']);
     }
   }
 
@@ -425,7 +433,7 @@ class SmartSearchService extends ChangeNotifier {
   /// Local search from JSON files (for Normal mode)
   Future<SmartSearchResult?> _searchLocal(String query) async {
     await loadPackages();
-    final allPackages = [..._maaPackages, ..._roboticPackages];
+    final allPackages = [..._maaPackages, ..._roboticPackages, ..._pmjayPackages];
     final queryLower = query.toLowerCase().trim();
     final intent = _parseIntentQuery(queryLower);
     final allTerms = intent['allTerms'] as Set<String>;
@@ -616,7 +624,7 @@ class SmartSearchService extends ChangeNotifier {
     return 0;
   }
 
-  Map<String, bool> _identifyPackageType(String name, double rate, String implantField, [String stratificationField = '']) {
+  Map<String, dynamic> _identifyPackageType(String name, double rate, String implantField, String source, [String stratificationField = '']) {
     final nameUpper = name.toUpperCase();
     final isImplant = implantField.toUpperCase().contains('IMPLANT') && !implantField.toUpperCase().contains('NO IMPLANT');
     final hasStrat = stratificationField.trim().isNotEmpty && !['NO','NONE','NA','N/A','NO STRATIFICATION'].contains(stratificationField.toUpperCase().trim());
@@ -636,10 +644,15 @@ class SmartSearchService extends ChangeNotifier {
       'isAddon': isAddon,
       'isImplant': isImplant,
       'isExtendedLOS': isExtendedLOS,
+      'source': source,
     };
   }
 
-  String? _validatePackageCombination(Map<String, bool> mainType, Map<String, bool> candidateType, String candidateCode) {
+  String? _validatePackageCombination(Map<String, dynamic> mainType, Map<String, dynamic> candidateType, String candidateCode) {
+    if (mainType['source'] != candidateType['source']) {
+      final srcMap = {'maa': 'MAA Yojana', 'pmjay': 'PMJAY'};
+      return 'Rule 6: Cannot combine ${srcMap[mainType['source']] ?? mainType['source']} with ${srcMap[candidateType['source']] ?? candidateType['source']} ($candidateCode)';
+    }
     if (candidateType['isStandalone'] == true) return 'Rule 2: $candidateCode is Stand-alone';
     if (mainType['isStandalone'] == true) return 'Rule 2: Main package is Stand-alone';
     if (mainType['isSurgical'] == true && candidateType['isMedicalManagement'] == true) return 'Rule 1: Surgical + Medical Management';
@@ -786,7 +799,7 @@ class SmartSearchService extends ChangeNotifier {
   }
 
   Map<String, List<PackageResult>> resolveImplantsAndStratifications(String code) {
-    final all = [..._maaPackages, ..._roboticPackages];
+    final all = [..._maaPackages, ..._roboticPackages, ..._pmjayPackages];
     final pkg = _lookupPackageByCode(code, all);
     if (pkg == null) return {'implants': [], 'stratifications': []};
     return {
@@ -798,7 +811,7 @@ class SmartSearchService extends ChangeNotifier {
   SmartSearchResult _buildSearchResult(List<Map<String, dynamic>> packages, String query) {
     if (packages.isEmpty) return SmartSearchResult(doctorReasoning: 'No packages found.', rawPackages: []);
     PackageResult? main;
-    Map<String, bool>? mainType;
+    Map<String, dynamic>? mainType;
     PackageResult? autoImp;
     List<PackageResult> imps = [], strats = [], addons = [];
     List<String> blocked = [];
@@ -808,24 +821,25 @@ class SmartSearchService extends ChangeNotifier {
       final name = (pkg['PACKAGE NAME'] ?? pkg['Package Name'] ?? '').toString();
       final code = (pkg['PACKAGE CODE'] ?? '').toString();
       final rateNum = ((pkg['RATE'] ?? pkg['Rate'] ?? 0) as num).toDouble();
-      final pType = _identifyPackageType(name, rateNum, (pkg['IMPLANT PACKAGE'] ?? '').toString(), (pkg['STRATIFICATION PACKAGE'] ?? '').toString());
-      raw.add(RawPackage(code: code, name: name.split('\n').first, rate: rateNum, speciality: (pkg['SPECIALITY'] ?? '').toString()));
+      final source = (pkg['_source'] ?? 'maa').toString();
+      final pType = _identifyPackageType(name, rateNum, (pkg['IMPLANT PACKAGE'] ?? '').toString(), source, (pkg['STRATIFICATION PACKAGE'] ?? '').toString());
+      raw.add(RawPackage(code: code, name: name.split('\n').first, rate: rateNum, speciality: (pkg['SPECIALITY'] ?? '').toString(), source: source));
 
-      if (main == null && !pType['isAddon']! && !pType['isImplant']!) {
-        main = PackageResult(packageCode: code, packageName: name, rate: rateNum, speciality: (pkg['SPECIALITY'] ?? '').toString(), category: (pkg['PACKAGE CATEGORY'] ?? '').toString(), isMain: true);
+      if (main == null && pType['isAddon'] != true && pType['isImplant'] != true) {
+        main = PackageResult(packageCode: code, packageName: name, rate: rateNum, speciality: (pkg['SPECIALITY'] ?? '').toString(), category: (pkg['PACKAGE CATEGORY'] ?? '').toString(), isMain: true, source: source);
         mainType = pType;
         continue;
       }
       if (main == null) continue;
-      if (pType['isAddon']!) {
+      if (pType['isAddon'] == true) {
         final err = _validatePackageCombination(mainType!, pType, code);
-        if (err == null) addons.add(PackageResult(packageCode: code, packageName: name, rate: rateNum, speciality: '', category: '', isAddon: true));
+        if (err == null) addons.add(PackageResult(packageCode: code, packageName: name, rate: rateNum, speciality: '', category: '', isAddon: true, source: source));
         else blocked.add(err);
       }
     }
 
     if (main != null) {
-      final all = [..._maaPackages, ..._roboticPackages];
+      final all = [..._maaPackages, ..._roboticPackages, ..._pmjayPackages];
       final mData = _lookupPackageByCode(main.packageCode, all);
       if (mData != null) {
         imps = _resolveImplantPackages((mData['IMPLANT PACKAGE'] ?? '').toString(), all);
@@ -854,7 +868,7 @@ class SmartSearchService extends ChangeNotifier {
       for (final p in raw) {
         final searchableText = '${p.name} ${p.speciality}'.toLowerCase();
         if (searchableText.contains(term)) {
-          final type = _identifyPackageType(p.name, p.rate.toDouble(), '');
+          final type = _identifyPackageType(p.name, p.rate.toDouble(), '', p.source);
           if (type['isSurgical'] == true) surgicalCount++;
           if (type['isMedicalManagement'] == true && p.rate == 0) medicalCount++;
         }
@@ -869,7 +883,7 @@ class SmartSearchService extends ChangeNotifier {
 
     if (hasDistinctSurgicalTerm && hasDistinctMedicalTerm) {
       final medicalCode = raw.firstWhere((p) => 
-        _identifyPackageType(p.name, p.rate.toDouble(), '')['isMedicalManagement'] == true && p.rate == 0,
+        _identifyPackageType(p.name, p.rate.toDouble(), '', p.source)['isMedicalManagement'] == true && p.rate == 0,
         orElse: () => raw.first,
       ).code;
       blocked.add('Rule 1 Violation: Found both Surgical and ₹____ Medical Management packages ($medicalCode). These cannot be used together.');

@@ -424,7 +424,16 @@ class DataService extends ChangeNotifier {
            AppLogger.log('❌ Error loading Robotic packages: $e');
          }
 
-         _allData = [...standardList, ...roboticList];
+         List<MedicalPackage> pmjayList = [];
+         try {
+           final String pmjayJson = await rootBundle.loadString('assets/PMJAY_flattened.json');
+           pmjayList = await compute(parsePackages, ParseArgs(pmjayJson, 'PMJAY'));
+           AppLogger.log('✅ Loaded ${pmjayList.length} PMJAY packages');
+         } catch (e) {
+           AppLogger.log('❌ Error loading PMJAY packages: $e');
+         }
+
+         _allData = [...standardList, ...roboticList, ...pmjayList];
          _cachedVocabulary = null;
          AppLogger.log('📦 Total packages loaded: ${_allData.length}');
       }

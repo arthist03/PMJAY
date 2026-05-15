@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// A subtle overlay widget shown on Pro-locked features.
 ///
@@ -61,7 +62,7 @@ class ProLockedOverlay extends StatelessWidget {
               ),
               const SizedBox(height: 24),
 
-              // Lock icon
+              // Lock icon with gradient background
               Container(
                 width: 72,
                 height: 72,
@@ -86,36 +87,14 @@ class ProLockedOverlay extends StatelessWidget {
 
               // Title
               Text(
-                'Premium feature',
+                'This is a Pro Feature',
                 style: TextStyle(
                   fontSize: 20,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   color: isDark ? Colors.white : const Color(0xFF0F172A),
                 ),
               ),
-              const SizedBox(height: 12),
-
-              // Description — App Store compliant language
-              Text(
-                'This feature is available with an active MediPackages subscription.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 15,
-                  color: isDark ? Colors.white70 : const Color(0xFF64748B),
-                  height: 1.5,
-                ),
-              ),
               const SizedBox(height: 8),
-              Text(
-                'Your account and subscription options are managed exclusively on our website at medipackages.app.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 24),
 
               // Feature name tag
               Container(
@@ -140,26 +119,110 @@ class ProLockedOverlay extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 20),
+
+              // ── Step-by-Step How to Activate ──
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'How to activate Pro',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? Colors.white70 : const Color(0xFF475569),
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _buildOverlayStep(
+                      number: '1',
+                      text: 'Visit  medipackages.app',
+                      color: const Color(0xFF3B82F6),
+                      isDark: isDark,
+                    ),
+                    const SizedBox(height: 10),
+                    _buildOverlayStep(
+                      number: '2',
+                      text: 'Choose a plan that suits you',
+                      color: const Color(0xFF8B5CF6),
+                      isDark: isDark,
+                    ),
+                    const SizedBox(height: 10),
+                    _buildOverlayStep(
+                      number: '3',
+                      text: 'Login here with the same email — done!',
+                      color: const Color(0xFF10B981),
+                      isDark: isDark,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // CTA Button — Opens website
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: ElevatedButton(
+                  onPressed: () async {
+                    Navigator.of(context).pop();
+                    final url = Uri.parse('https://medipackages.app/subscribe');
+                    if (await canLaunchUrl(url)) {
+                      await launchUrl(url, mode: LaunchMode.externalApplication);
+                    }
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF6366F1),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.open_in_new_rounded, size: 18),
+                      SizedBox(width: 8),
+                      Text(
+                        'Go to medipackages.app',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 0.2),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
 
               // Dismiss button
               SizedBox(
                 width: double.infinity,
-                height: 48,
+                height: 44,
                 child: TextButton(
                   onPressed: onDismiss ?? () => Navigator.of(context).pop(),
                   style: TextButton.styleFrom(
-                    backgroundColor: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFF1F5F9),
+                    backgroundColor: isDark ? Colors.white.withOpacity(0.06) : const Color(0xFFF1F5F9),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
                   child: Text(
-                    'Dismiss',
+                    'Maybe Later',
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 14,
                       fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                      color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
                     ),
                   ),
                 ),
@@ -168,6 +231,43 @@ class ProLockedOverlay extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildOverlayStep({
+    required String number,
+    required String text,
+    required Color color,
+    required bool isDark,
+  }) {
+    return Row(
+      children: [
+        Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Center(
+            child: Text(
+              number,
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: color),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white70 : const Color(0xFF334155),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

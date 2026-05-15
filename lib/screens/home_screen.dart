@@ -1372,10 +1372,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             ? SliverToBoxAdapter(
                                 child: FadeInUp(
                                   duration: const Duration(milliseconds: 380),
-                                  child: Padding(
+                                  child: RepaintBoundary(child: Padding(
                                     padding: const EdgeInsets.only(bottom: 16),
                                     child: _buildAIResultsCard(context, smartSearchService, theme),
-                                  ),
+                                  )),
                                 ),
                               )
                             : null;
@@ -1394,7 +1394,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             return FadeInUp(
                               duration: const Duration(milliseconds: 400),
                               delay: Duration(milliseconds: pkgIndex * 50),
-                              child: card,
+                              child: RepaintBoundary(child: card),
                             );
                           }
                           return card;
@@ -1428,7 +1428,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                               if (showSmartSummaryCard && index == 0) {
                                 return FadeInUp(
                                   duration: const Duration(milliseconds: 380),
-                                  child: _buildAIResultsCard(context, smartSearchService, theme),
+                                  child: RepaintBoundary(child: _buildAIResultsCard(context, smartSearchService, theme)),
                                 );
                               }
                               final pkgIndex = showSmartSummaryCard ? index - 1 : index;
@@ -1710,7 +1710,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       titleSpacing: 16,
       title: FadeInDown(
         duration: const Duration(milliseconds: 800),
-        child: Row(
+        child: RepaintBoundary(child: Row(
           children: [
             // 1. App Icon
             Container(
@@ -1766,7 +1766,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
 
           ],
-        ),
+        )),
       ),
       actions: [
         Padding(
@@ -1774,7 +1774,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           child: FadeInDown(
              duration: const Duration(milliseconds: 800),
              delay: const Duration(milliseconds: 100),
-             child: Row(
+             child: RepaintBoundary(child: Row(
                children: [
                  Consumer<AuthService>(
                    builder: (context, auth, _) {
@@ -1903,7 +1903,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                    }
                  ),
                ],
-             ),
+             )),
            ),
          ),
       ],
@@ -1914,7 +1914,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     return FadeIn(
       duration: const Duration(milliseconds: 800),
       delay: const Duration(milliseconds: 200),
-      child: Column(
+      child: RepaintBoundary(child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildPackageListDropdown(context, dataService, theme),
@@ -1991,7 +1991,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             _buildSmartModeHero(theme, smartSearchService),
           ],
         ],
-      ),
+      )),
     );
   }
 
@@ -2105,7 +2105,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       child: FadeInUp(
         duration: const Duration(milliseconds: 420),
         delay: Duration(milliseconds: 80 + (order * 90)),
-        child: Container(
+        child: RepaintBoundary(child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             color: theme.colorScheme.primary.withOpacity(0.10),
@@ -2133,7 +2133,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               ),
             ],
           ),
-        ),
+        )),
       ),
     );
   }
@@ -3089,9 +3089,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     final hasSelection = activeListFilters != null && activeListFilters.isNotEmpty;
     // For single selection, we can just grab the first one if it exists
     final rawSelection = hasSelection ? activeListFilters.first : 'All';
-    final uiSelection = rawSelection == 'Standard' 
-        ? 'MAA YOJANA Standard' 
-        : (rawSelection == 'Robotic' ? 'MAA YOJANA Robotic' : 'All Packages');
+    String uiSelection = 'All Packages';
+    if (rawSelection == 'Standard') uiSelection = 'MAA YOJANA Standard';
+    else if (rawSelection == 'Robotic') uiSelection = 'MAA YOJANA Robotic';
+    else if (rawSelection == 'PMJAY') uiSelection = 'PMJAY Packages';
 
     return AnimatedBuilder(
       animation: pulseAnim,
@@ -3130,12 +3131,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           }
         },
         itemBuilder: (context) {
-           final lists = ['All', 'Standard', 'Robotic'];
+           final lists = ['All', 'Standard', 'Robotic', 'PMJAY'];
            return lists.map((list) {
               final isSelected = list == rawSelection;
-              final displayList = list == 'Standard' 
-                  ? 'MAA YOJANA Standard' 
-                  : (list == 'Robotic' ? 'MAA YOJANA Robotic' : 'All Packages');
+              String displayList = 'All Packages';
+              if (list == 'Standard') displayList = 'MAA YOJANA Standard';
+              else if (list == 'Robotic') displayList = 'MAA YOJANA Robotic';
+              else if (list == 'PMJAY') displayList = 'PMJAY Packages';
+
               return PopupMenuItem<String>(
                 value: list,
                 child: Container(
@@ -3235,7 +3238,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   Widget _buildUpdateBanner(ThemeData theme) {
     return FadeInDown(
       duration: const Duration(milliseconds: 600),
-      child: Container(
+      child: RepaintBoundary(child: Container(
         margin: const EdgeInsets.fromLTRB(20, 0, 20, 20),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
@@ -3316,64 +3319,168 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 
   Widget _buildStatsSummary(BuildContext context, DataService dataService, ThemeData theme) {
     if (dataService.isLoading) return const SizedBox.shrink();
+    final isDark = theme.brightness == Brightness.dark;
 
     return FadeInUp(
       duration: const Duration(milliseconds: 600),
       delay: const Duration(milliseconds: 200),
-      child: Container(
-        padding: const EdgeInsets.all(20),
+      child: RepaintBoundary(child: Container(
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: theme.cardTheme.color,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? [const Color(0xFF1A1D2E), const Color(0xFF1E2235)]
+                : [Colors.white, const Color(0xFFF8F9FF)],
+          ),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _buildStat('Total', dataService.filteredRows, theme),
-            Container(width: 1, height: 40, color: theme.dividerColor),
-            _buildStat('Specialities', dataService.displayedSpecialityCount, theme),
-            Container(width: 1, height: 40, color: theme.dividerColor),
-            _buildStat('Categories', dataService.displayedCategoryCount, theme),
+          border: Border.all(
+            color: isDark
+                ? theme.colorScheme.primary.withOpacity(0.15)
+                : theme.colorScheme.primary.withOpacity(0.12),
+          ),
+          boxShadow: isDark ? [] : [
+            BoxShadow(
+              color: theme.colorScheme.primary.withOpacity(0.06),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
           ],
         ),
-      ),
+        child: Row(
+          children: [
+            Expanded(
+              child: _buildStatCard(
+                icon: Icons.inventory_2_outlined,
+                label: 'Total Packages',
+                value: dataService.filteredRows,
+                color: theme.colorScheme.primary,
+                theme: theme,
+                isDark: isDark,
+              ),
+            ),
+            Container(
+              width: 1,
+              height: 52,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    theme.dividerColor.withOpacity(0),
+                    theme.dividerColor.withOpacity(0.5),
+                    theme.dividerColor.withOpacity(0),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: _buildStatCard(
+                icon: Icons.medical_services_outlined,
+                label: 'Specialities',
+                value: dataService.displayedSpecialityCount,
+                color: const Color(0xFF00B894),
+                theme: theme,
+                isDark: isDark,
+              ),
+            ),
+            Container(
+              width: 1,
+              height: 52,
+              margin: const EdgeInsets.symmetric(horizontal: 4),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    theme.dividerColor.withOpacity(0),
+                    theme.dividerColor.withOpacity(0.5),
+                    theme.dividerColor.withOpacity(0),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: _buildStatCard(
+                icon: Icons.category_outlined,
+                label: 'Categories',
+                value: dataService.displayedCategoryCount,
+                color: const Color(0xFFF39C12),
+                theme: theme,
+                isDark: isDark,
+              ),
+            ),
+          ],
+        ),
+      )),
     );
   }
 
-  Widget _buildStat(String label, int value, ThemeData theme) {
+  Widget _buildStatCard({
+    required IconData icon,
+    required String label,
+    required int value,
+    required Color color,
+    required ThemeData theme,
+    required bool isDark,
+  }) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        TweenAnimationBuilder<int>(
-          key: ValueKey(value), // Ensure animation runs when value changes
-          tween: IntTween(begin: 0, end: value),
-          duration: const Duration(milliseconds: 1500),
-          curve: Curves.easeOutExpo,
-          builder: (context, val, child) {
-            return Text(
-              '$val',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: theme.colorScheme.primary,
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                color: color.withOpacity(isDark ? 0.15 : 0.10),
+                borderRadius: BorderRadius.circular(8),
               ),
-            );
-          },
+              child: Icon(icon, size: 14, color: color),
+            ),
+            const SizedBox(width: 8),
+            TweenAnimationBuilder<int>(
+              key: ValueKey(value),
+              tween: IntTween(begin: 0, end: value),
+              duration: const Duration(milliseconds: 1500),
+              curve: Curves.easeOutExpo,
+              builder: (context, val, child) {
+                // Format large numbers with commas
+                final formatted = val.toString().replaceAllMapped(
+                  RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
+                  (m) => '${m[1]},',
+                );
+                return Text(
+                  formatted,
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                    color: color,
+                    letterSpacing: -0.5,
+                  ),
+                );
+              },
+            ),
+          ],
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Text(
-          label.toUpperCase(),
+          label,
+          textAlign: TextAlign.center,
           style: TextStyle(
             fontSize: 10,
-            fontWeight: FontWeight.w600,
-            color: theme.disabledColor,
-            letterSpacing: 0.5,
+            fontWeight: FontWeight.w700,
+            color: isDark ? Colors.white54 : Colors.grey.shade600,
+            letterSpacing: 0.8,
           ),
         ),
       ],

@@ -13,6 +13,9 @@ class MedicalPackage {
   final String packageStratification;
   final String preAuthDocument;
   final String claimDocument;
+  final String preauthRequired;     // "Yes" / "No" / ""
+  final String isApplicableInState; // "Yes" / "No" / ""
+  final double rfPercentage;        // e.g. 0.0, 5.0
   final String packageList; // 'Standard' or 'Robotic'
   final String searchTerm; // Search term this package was found under (e.g. 'Sepsis')
 
@@ -31,6 +34,9 @@ class MedicalPackage {
     required this.packageStratification,
     required this.preAuthDocument,
     required this.claimDocument,
+    this.preauthRequired = '',
+    this.isApplicableInState = '',
+    this.rfPercentage = 0.0,
     this.packageList = 'Standard',
     this.searchTerm = '',
   });
@@ -51,6 +57,9 @@ class MedicalPackage {
       'PACKAGE STRATIFICATION': packageStratification,
       'PRE AUTH DOCUMENT': preAuthDocument,
       'CLAIM DOCUMENT': claimDocument,
+      'PREAUTH REQUIRED': preauthRequired,
+      'IS APPLICABLE IN STATE': isApplicableInState,
+      'RF PERCENTAGE': rfPercentage,
       'PACKAGE_LIST': packageList,
       'SEARCH_TERM': searchTerm,
     };
@@ -107,7 +116,7 @@ class MedicalPackage {
     String formatDoc(String val) {
       if (val.isEmpty) return val;
       
-      final rawItems = val.split(RegExp(r'\n|;'));
+      final rawItems = val.split(RegExp('\n|;'));
       
       final cleanedItems = <String>[];
       for (var item in rawItems) {
@@ -124,20 +133,23 @@ class MedicalPackage {
     }
 
     return MedicalPackage(
-      srNo: getString(['SR NO', 'SR. NO.']),
-      packageCategory: getString(['PACKAGE CATEGORY', 'PACKAGE TYPE']),
-      speciality: getString(['SPECIALITY', 'SPECIALTY', 'Speciality']),
-      specialityName: getString(['SPECIALITY NAME', 'SPECIALITY', 'SPECIALTY', 'Speciality']),
+      srNo: getString(['SR NO', 'SR. NO.', 'sr_no']),
+      packageCategory: getString(['PACKAGE CATEGORY', 'PACKAGE TYPE', 'procedure_type']),
+      speciality: getString(['SPECIALITY', 'SPECIALTY', 'Speciality', 'speciality']),
+      specialityName: getString(['SPECIALITY NAME', 'SPECIALITY', 'SPECIALTY', 'Speciality', 'speciality']),
       shortName: getString(['SHORT NAME']),
       lityCode: getNum(['LTIY CODE']),
-      packageCode: getString(['PACKAGE CODE', 'CODE']),
-      packageName: getString(['PACKAGE NAME', 'Package Name']),
-      rate: getNum(['RATE', 'Rate']),
-      govtReserve: normalizeBoolean(getString(['GOVT RESERVE', 'RESERVE'])),
-      implant: normalizeImplant(getString(['IMPLANT', 'IMPLANT PACKAGE', 'Implant'])),
-      packageStratification: getString(['PACKAGE STRATIFICATION', 'STRATIFICATION PACKAGE', 'Procedure Type']),
-      preAuthDocument: formatDoc(getString(['PRE AUTH DOCUMENT', 'Mandatory Documents'])),
-      claimDocument: formatDoc(getString(['CLAIM DOCUMENT', 'Mandatory Documents - Claim Processing'])),
+      packageCode: getString(['PACKAGE CODE', 'CODE', 'package_code']),
+      packageName: getString(['PACKAGE NAME', 'Package Name', 'package_name']),
+      rate: getNum(['RATE', 'Rate', 'package_amount']),
+      govtReserve: normalizeBoolean(getString(['GOVT RESERVE', 'RESERVE', 'reservance'])),
+      implant: normalizeImplant(getString(['IMPLANT', 'IMPLANT PACKAGE', 'Implant', 'implants'])),
+      packageStratification: getString(['PACKAGE STRATIFICATION', 'STRATIFICATION PACKAGE', 'Procedure Type', 'stratification']),
+      preAuthDocument: formatDoc(getString(['PRE AUTH DOCUMENT', 'pre_investigations', 'Mandatory Documents'])),
+      claimDocument: formatDoc(getString(['CLAIM DOCUMENT', 'post_investigations', 'Mandatory Documents - Claim Processing'])),
+      preauthRequired: getString(['PREAUTH REQUIRED', 'preauth_required']),
+      isApplicableInState: getString(['IS APPLICABLE IN STATE', 'is_applicable_in_state']),
+      rfPercentage: getNum(['RF PERCENTAGE', 'rf_percentage'], 0).toDouble(),
       packageList: packageList,
       searchTerm: getString(['SEARCH_TERM']),
     );

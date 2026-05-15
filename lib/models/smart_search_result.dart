@@ -74,6 +74,7 @@ class PackageResult {
   final String? medicalReason;
   final String? implantType; // e.g., "BARE METAL", "DRUG ELUTING", etc.
   final int? maxQuantity; // Max quantity allowed for implant
+  final String source; // 'maa' or 'pmjay'
 
   PackageResult({
     required this.packageCode,
@@ -88,6 +89,7 @@ class PackageResult {
     this.medicalReason,
     this.implantType,
     this.maxQuantity,
+    this.source = 'maa',
   });
 
   factory PackageResult.fromJson(Map<String, dynamic> json) {
@@ -106,6 +108,7 @@ class PackageResult {
       maxQuantity: json['max_quantity'] != null
           ? (json['max_quantity'] as num).toInt()
           : null,
+      source: json['source'] ?? 'maa',
     );
   }
 
@@ -123,6 +126,7 @@ class PackageResult {
     String? medicalReason,
     String? implantType,
     int? maxQuantity,
+    String? source,
   }) {
     return PackageResult(
       packageCode: packageCode ?? this.packageCode,
@@ -137,6 +141,7 @@ class PackageResult {
       medicalReason: medicalReason ?? this.medicalReason,
       implantType: implantType ?? this.implantType,
       maxQuantity: maxQuantity ?? this.maxQuantity,
+      source: source ?? this.source,
     );
   }
 }
@@ -146,12 +151,14 @@ class RawPackage {
   final String name;
   final num rate;
   final String speciality;
+  final String source; // 'maa' or 'pmjay'
 
   RawPackage({
     required this.code,
     required this.name,
     required this.rate,
     required this.speciality,
+    this.source = 'maa',
   });
 
   factory RawPackage.fromJson(Map<String, dynamic> json) {
@@ -160,6 +167,7 @@ class RawPackage {
       name: json['name'] ?? '',
       rate: json['rate'] ?? 0,
       speciality: json['speciality'] ?? '',
+      source: json['source'] ?? 'maa',
     );
   }
 }

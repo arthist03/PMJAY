@@ -296,164 +296,295 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final isPro = sub.isPro;
     final planName = sub.planDisplayName;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: isPro
-            ? LinearGradient(
-                colors: isDark
-                    ? [const Color(0xFF4F46E5).withOpacity(0.2), const Color(0xFF7C3AED).withOpacity(0.15)]
-                    : [const Color(0xFFEEF2FF), const Color(0xFFF3E8FF)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              )
-            : null,
-        color: isPro ? null : (isDark ? const Color(0xFF1E293B) : Colors.white),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isPro
-              ? const Color(0xFF6366F1).withOpacity(0.4)
-              : (isDark ? Colors.white.withOpacity(0.1) : const Color(0xFFE2E8F0)),
+    if (isPro) {
+      // ── Active Pro Card ──
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: isDark
+                ? [const Color(0xFF4F46E5).withOpacity(0.2), const Color(0xFF7C3AED).withOpacity(0.15)]
+                : [const Color(0xFFEEF2FF), const Color(0xFFF3E8FF)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFF6366F1).withOpacity(0.4)),
         ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: isPro
-                      ? const Color(0xFF6366F1).withOpacity(0.15)
-                      : (isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFF1F5F9)),
-                  borderRadius: BorderRadius.circular(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF6366F1).withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.workspace_premium_rounded, color: Color(0xFF6366F1), size: 20),
                 ),
-                child: Icon(
-                  isPro ? Icons.workspace_premium_rounded : Icons.account_circle_outlined,
-                  color: isPro ? const Color(0xFF6366F1) : (isDark ? Colors.white54 : const Color(0xFF64748B)),
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Account',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white54 : const Color(0xFF94A3B8),
-                        letterSpacing: 0.5,
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Pro Subscription', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: isDark ? Colors.white54 : const Color(0xFF94A3B8), letterSpacing: 0.5)),
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Container(
+                            width: 8, height: 8,
+                            decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
+                          ),
+                          const SizedBox(width: 6),
+                          Text('Active', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF10B981))),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Row(
-                      children: [
-                        Text(
-                          'Subscription: ',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: theme.textTheme.bodyMedium?.color,
-                          ),
-                        ),
-                        Text(
-                          isPro ? 'Active' : 'Not active',
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w800,
-                            color: isPro ? const Color(0xFF10B981) : (isDark ? Colors.white54 : const Color(0xFF94A3B8)),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              if (isPro)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                    ),
+                    gradient: const LinearGradient(colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)]),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Text(
-                    planName.toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: 0.5,
-                    ),
-                  ),
+                  child: Text(planName.toUpperCase(), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.5)),
                 ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          // Token quota and plan details
-          Row(
-            children: [
-              Expanded(
-                child: _buildSubDetailItem(
-                  'Daily AI Quota',
-                  '${NumberFormat('#,###').format(sub.dailyTokenLimit)} tokens',
-                  isDark,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: _buildSubDetailItem(
-                  isPro ? (sub.isTrialing ? 'Trial Ends' : 'Renews On') : 'Plan',
-                  isPro && sub.endDate != null
-                      ? DateFormat('dd MMM yyyy').format(sub.endDate!)
-                      : (isPro ? 'Active' : 'Free'),
-                  isDark,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            'Your account and subscription options are managed exclusively on our website at medipackages.app.',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12,
-              color: isDark ? Colors.white54 : const Color(0xFF64748B),
+              ],
             ),
-          ),
-          if (isPro) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(child: _buildSubDetailItem('Daily AI Quota', '${NumberFormat('#,###').format(sub.dailyTokenLimit)} tokens', isDark)),
+                const SizedBox(width: 12),
+                Expanded(child: _buildSubDetailItem(sub.isTrialing ? 'Trial Ends' : 'Renews On', sub.endDate != null ? DateFormat('dd MMM yyyy').format(sub.endDate!) : 'Active', isDark)),
+              ],
+            ),
             const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               child: TextButton(
                 onPressed: () async {
                   final url = Uri.parse('https://medipackages.app/subscribe');
-                  if (await canLaunchUrl(url)) {
-                    await launchUrl(url, mode: LaunchMode.externalApplication);
-                  }
+                  if (await canLaunchUrl(url)) await launchUrl(url, mode: LaunchMode.externalApplication);
                 },
                 style: TextButton.styleFrom(
                   backgroundColor: isDark ? Colors.white.withOpacity(0.06) : const Color(0xFFF1F5F9),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   padding: const EdgeInsets.symmetric(vertical: 10),
                 ),
-                child: Text(
-                  'Manage subscription on website',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                  ),
-                ),
+                child: Text('Manage Subscription', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: isDark ? Colors.white60 : const Color(0xFF64748B))),
               ),
             ),
           ],
+        ),
+      );
+    }
+
+    // ── Free User — Step-by-Step Activation Guide ──
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? [const Color(0xFF1A1D2E), const Color(0xFF1E2235)]
+              : [Colors.white, const Color(0xFFF8F9FF)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: isDark ? Colors.white.withOpacity(0.1) : const Color(0xFFE2E8F0)),
+        boxShadow: isDark ? [] : [
+          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 16, offset: const Offset(0, 4)),
         ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [const Color(0xFF6366F1).withOpacity(0.15), const Color(0xFF8B5CF6).withOpacity(0.15)],
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(Icons.rocket_launch_rounded, color: Color(0xFF6366F1), size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Unlock Pro Features',
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: theme.textTheme.titleMedium?.color),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'AI Search • Unlimited Access • Priority Support',
+                      style: TextStyle(fontSize: 11, color: isDark ? Colors.white54 : const Color(0xFF94A3B8), fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 20),
+
+          // ── Step-by-Step Guide ──
+          _buildActivationStep(
+            stepNumber: '1',
+            title: 'Visit medipackages.app',
+            subtitle: 'Open our website in any browser',
+            icon: Icons.language_rounded,
+            color: const Color(0xFF3B82F6),
+            isDark: isDark,
+          ),
+          _buildStepConnector(isDark),
+          _buildActivationStep(
+            stepNumber: '2',
+            title: 'Choose your plan',
+            subtitle: 'Pick a plan that works for you',
+            icon: Icons.card_membership_rounded,
+            color: const Color(0xFF8B5CF6),
+            isDark: isDark,
+          ),
+          _buildStepConnector(isDark),
+          _buildActivationStep(
+            stepNumber: '3',
+            title: 'Login with same account',
+            subtitle: 'Use the same email here — Pro activates instantly!',
+            icon: Icons.check_circle_rounded,
+            color: const Color(0xFF10B981),
+            isDark: isDark,
+          ),
+
+          const SizedBox(height: 20),
+
+          // Current Status Bar
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.info_outline_rounded, size: 16, color: isDark ? Colors.white38 : const Color(0xFF94A3B8)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Current plan: Free  •  AI Quota: ${NumberFormat('#,###').format(sub.dailyTokenLimit)} tokens/day',
+                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: isDark ? Colors.white54 : const Color(0xFF64748B)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 14),
+
+          // CTA Button
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              onPressed: () async {
+                final url = Uri.parse('https://medipackages.app/subscribe');
+                if (await canLaunchUrl(url)) {
+                  await launchUrl(url, mode: LaunchMode.externalApplication);
+                }
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF6366F1),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: const Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.open_in_new_rounded, size: 18),
+                  SizedBox(width: 8),
+                  Text('Go to medipackages.app', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, letterSpacing: 0.2)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActivationStep({
+    required String stepNumber,
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required bool isDark,
+  }) {
+    return Row(
+      children: [
+        Container(
+          width: 36, height: 36,
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Center(
+            child: Text(
+              stepNumber,
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: color),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: isDark ? Colors.white : const Color(0xFF0F172A)),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 12, color: isDark ? Colors.white54 : const Color(0xFF94A3B8), fontWeight: FontWeight.w500),
+              ),
+            ],
+          ),
+        ),
+        Icon(icon, size: 20, color: color.withOpacity(0.6)),
+      ],
+    );
+  }
+
+  Widget _buildStepConnector(bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 17, top: 2, bottom: 2),
+      child: Container(
+        width: 2, height: 20,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              isDark ? Colors.white12 : const Color(0xFFE2E8F0),
+              isDark ? Colors.white24 : const Color(0xFFCBD5E1),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(1),
+        ),
       ),
     );
   }

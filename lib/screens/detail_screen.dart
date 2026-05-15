@@ -154,21 +154,21 @@ ${package.claimDocument}
 
             return Column(
               children: [
-            FadeInUp(duration: const Duration(milliseconds: 300), child: _buildHeroHeader(context, theme, isDark)),
+            FadeInUp(duration: const Duration(milliseconds: 300), child: RepaintBoundary(child: _buildHeroHeader(context, theme, isDark))),
             const SizedBox(height: 12),
-            FadeInUp(duration: const Duration(milliseconds: 300), delay: const Duration(milliseconds: 80), child: _buildInfoCard(context, theme, isDark)),
+            FadeInUp(duration: const Duration(milliseconds: 300), delay: const Duration(milliseconds: 80), child: RepaintBoundary(child: _buildInfoCard(context, theme, isDark))),
             const SizedBox(height: 12),
             if (implantPackages.isNotEmpty) ...[
               FadeInUp(
                 duration: const Duration(milliseconds: 300),
                 delay: const Duration(milliseconds: 120),
-                child: _buildSectionCard(
+                child: RepaintBoundary(child: _buildSectionCard(
                   context, theme, isDark,
                   icon: Icons.settings_suggest_outlined,
                   iconColor: Colors.purple,
                   title: 'IMPLANT PACKAGE',
                   child: _buildResolvedPackageList(implantPackages, theme, Colors.purple),
-                ),
+                )),
               ),
               const SizedBox(height: 12),
             ] else if (package.implant.isNotEmpty &&
@@ -177,13 +177,13 @@ ${package.claimDocument}
               FadeInUp(
                 duration: const Duration(milliseconds: 300),
                 delay: const Duration(milliseconds: 120),
-                child: _buildSectionCard(
+                child: RepaintBoundary(child: _buildSectionCard(
                   context, theme, isDark,
                   icon: Icons.settings_suggest_outlined,
                   iconColor: Colors.purple,
                   title: 'IMPLANT PACKAGE',
                   child: _buildPillText(package.implant, theme),
-                ),
+                )),
               ),
               const SizedBox(height: 12),
             ],
@@ -191,13 +191,13 @@ ${package.claimDocument}
               FadeInUp(
                 duration: const Duration(milliseconds: 300),
                 delay: const Duration(milliseconds: 140),
-                child: _buildSectionCard(
+                child: RepaintBoundary(child: _buildSectionCard(
                   context, theme, isDark,
                   icon: Icons.layers_outlined,
                   iconColor: Colors.blue,
                   title: package.packageList == 'Robotic' ? 'Procedure Type' : 'STRATIFICATION PACKAGE',
                   child: _buildResolvedPackageList(stratificationPackages, theme, Colors.blue),
-                ),
+                )),
               ),
               const SizedBox(height: 12),
             ] else if (package.packageStratification.isNotEmpty &&
@@ -205,36 +205,36 @@ ${package.claimDocument}
               FadeInUp(
                 duration: const Duration(milliseconds: 300),
                 delay: const Duration(milliseconds: 140),
-                child: _buildSectionCard(
+                child: RepaintBoundary(child: _buildSectionCard(
                   context, theme, isDark,
                   icon: Icons.layers_outlined,
                   iconColor: Colors.blue,
                   title: package.packageList == 'Robotic' ? 'Procedure Type' : 'STRATIFICATION PACKAGE',
                   child: _buildPillText(package.packageStratification, theme),
-                ),
+                )),
               ),
               const SizedBox(height: 12),
             ],
             FadeInUp(
               duration: const Duration(milliseconds: 300),
               delay: const Duration(milliseconds: 160),
-              child: _buildDocumentCard(
+              child: RepaintBoundary(child: _buildDocumentCard(
                 context, theme, isDark,
                 title: package.packageList == 'Robotic' ? 'Mandatory Documents' : 'PRE AUTH DOCUMENT',
                 content: package.preAuthDocument,
                 accentColor: const Color(0xFF5C6BC0),
-              ),
+              )),
             ),
             const SizedBox(height: 12),
             FadeInUp(
               duration: const Duration(milliseconds: 300),
               delay: const Duration(milliseconds: 200),
-              child: _buildDocumentCard(
+              child: RepaintBoundary(child: _buildDocumentCard(
                 context, theme, isDark,
                 title: package.packageList == 'Robotic' ? 'Mandatory Documents - Claim Processing' : 'CLAIM DOCUMENT',
                 content: package.claimDocument,
                 accentColor: const Color(0xFF00897B),
-              ),
+              )),
             ),
               ],
             );
@@ -541,6 +541,13 @@ ${package.claimDocument}
                   ),
                 if (package.packageList != 'Robotic' && package.implant.isNotEmpty && package.implant.toUpperCase() != 'NO IMPLANT' && package.implant.toUpperCase() != 'NO')
                   _buildChip(label: 'Implant', icon: Icons.settings_suggest_outlined, color: Colors.purple, theme: theme),
+                if (package.preauthRequired.isNotEmpty)
+                  _buildChip(
+                    label: 'Preauth: ${package.preauthRequired}',
+                    icon: package.preauthRequired.toUpperCase() == 'YES' ? Icons.check_circle_outline : Icons.cancel_outlined,
+                    color: package.preauthRequired.toUpperCase() == 'YES' ? Colors.teal : Colors.orange,
+                    theme: theme,
+                  ),
               ],
             ),
           ),
@@ -564,6 +571,14 @@ ${package.claimDocument}
       if (package.packageCategory.isNotEmpty) rows.add(_InfoRowData('PACKAGE CATEGORY', package.packageCategory, Icons.category_outlined));
     }
     rows.add(_InfoRowData('SR NO', package.srNo, Icons.numbers));
+
+    // PMJAY-specific fields
+    if (package.preauthRequired.isNotEmpty)
+      rows.add(_InfoRowData('PREAUTH REQUIRED', package.preauthRequired, Icons.verified_user_outlined));
+    if (package.isApplicableInState.isNotEmpty)
+      rows.add(_InfoRowData('APPLICABLE IN STATE', package.isApplicableInState, Icons.location_on_outlined));
+    if (package.rfPercentage > 0)
+      rows.add(_InfoRowData('RF PERCENTAGE', '${package.rfPercentage}%', Icons.percent_outlined));
 
     return Container(
       width: double.infinity,

@@ -382,6 +382,7 @@ class InteractiveSearchService extends ChangeNotifier {
     int patientAge = 0,
     String? patientGender,
     String? patientType,
+    String? scheme,
   }) async {
     _isLoading = true;
     _error = null;
@@ -408,6 +409,7 @@ class InteractiveSearchService extends ChangeNotifier {
         'patient_age': patientAge,
         'patient_gender': patientGender ?? '',
         'patient_type': patientType ?? '',
+        'scheme': scheme ?? '',
       };
 
       final response = await _httpClient.post(
