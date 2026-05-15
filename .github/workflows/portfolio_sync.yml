@@ -8,9 +8,6 @@ on:
 jobs:
   build-and-sync:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: maa_yojana_tracker
     steps:
       - name: Checkout App Code
         uses: actions/checkout@v4
@@ -40,11 +37,10 @@ jobs:
           persist-credentials: true
 
       - name: Copy Build and Push
-        working-directory: .
         run: |
           rm -rf portfolio/app
           mkdir -p portfolio/app
-          cp -r maa_yojana_tracker/build/web/* portfolio/app/
+          cp -r build/web/* portfolio/app/
 
           cd portfolio
 
