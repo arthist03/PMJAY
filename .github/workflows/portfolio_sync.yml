@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout App Code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6          # ← Updated to v6
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -28,22 +28,30 @@ jobs:
         run: flutter build web --release --base-href /app/
 
       - name: Checkout Portfolio Repo
-        uses: actions/checkout@v6
+        uses: actions/checkout@v6          # ← Updated to v6
         with:
           repository: arthist03/MediPackages_Portfolio
           token: ${{ secrets.PORTFOLIO_TOKEN }}
           path: portfolio
-          persist-credentials: true
+          persist-credentials: true        # ← Explicit (good practice)
 
       - name: Copy Build and Push
         run: |
           rm -rf portfolio/app
           mkdir -p portfolio/app
           cp -r build/web/* portfolio/app/
+
           cd portfolio
+
           git config user.name "GitHub Actions Bot"
           git config user.email "actions@github.com"
+
           git add -A
-          git diff --cached --quiet && echo "No changes to commit" && exit 0
+
+          if git diff --cached --quiet; then
+            echo "✅ No changes to commit"
+            exit 0
+          fi
+
           git commit -m "Auto-sync Flutter Web App from PMJAY"
-          git push
+          git push origin HEAD
