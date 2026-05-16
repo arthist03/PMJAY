@@ -479,11 +479,16 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   bool _isAddonStep(SearchStep step) {
     final name = step.stepName.toLowerCase();
     final description = step.description.toLowerCase();
+    final context = step.context;
+    // Match backend context flag
+    if (context != null && context['is_consolidated_addons'] == true) return true;
     return name.contains('add ons (if applicable)') ||
         (name.contains('supportive') && name.contains('suggest')) ||
         name.contains('add-on') ||
+        name.contains('diagnostics') && name.contains('supportive') ||
         description.contains('add-on') ||
-        description.contains('add ons');
+        description.contains('add ons') ||
+        description.contains('diagnostics') && description.contains('supportive');
   }
 
   bool _isImplantStep(SearchStep step) {
@@ -1622,7 +1627,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               }
             }
 
-            return _buildStepFlow(context, service);
+            return Align(
+              alignment: Alignment.topCenter,
+              child: _buildStepFlow(context, service),
+            );
           },
         )),
       ),
@@ -2081,8 +2089,12 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     final isMainStep = !_isAddonStep(step) && !_isImplantStep(step);
     final hasMultipleTerms = service.parsedTerms.length > 1;
 
+    final isAddon = _isAddonStep(step);
     final topActions = service.currentOptions
         .where((o) {
+          // Always show skip on addon steps
+          if (_isSkipOption(o) && isAddon) return true;
+          // Hide skip on main single-term steps
           if (_isSkipOption(o) && isMainStep && !hasMultipleTerms) return false;
           return _isSkipOption(o) || _isManualOption(o);
         })
@@ -2094,6 +2106,15 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         id: 'skip_term',
         label: 'Skip this Term',
         description: 'Skip selecting a package for this term',
+      ));
+    }
+
+    // Ensure addon steps always have a skip button even if backend didn't send one
+    if (isAddon && !topActions.any((o) => _isSkipOption(o))) {
+      topActions.insert(0, SearchOption(
+        id: 'addon_skip',
+        label: 'Skip Supportive Care',
+        description: 'None of these are required. Advance to results.',
       ));
     }
 
@@ -2482,6 +2503,42 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                                     ),
                                   ],
                                 ),
+                                if (fullPkg.preAuthDocument.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(Icons.assignment_add, size: 14, color: isDark ? Colors.grey[400] : Colors.grey[600]),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Pre-auth: ${fullPkg.preAuthDocument.replaceAll('\n', ', ')}',
+                                          style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                                if (fullPkg.claimDocument.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Icon(Icons.assignment_turned_in, size: 14, color: isDark ? Colors.grey[400] : Colors.grey[600]),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          'Claim: ${fullPkg.claimDocument.replaceAll('\n', ', ')}',
+                                          style: TextStyle(fontSize: 11.5, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ],
                             ],
                           ),
@@ -3792,6 +3849,42 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                                 ],
                               ),
                             ],
+                            if (fullPkgResult != null && fullPkgResult.preAuthDocument.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(Icons.assignment_add, size: 14, color: isDark ? Colors.grey[400] : Colors.grey[600]),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      'Pre-auth: ${fullPkgResult.preAuthDocument.replaceAll('\n', ', ')}',
+                                      style: TextStyle(fontSize: 11, color: isDark ? Colors.white70 : Colors.black87),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                            if (fullPkgResult != null && fullPkgResult.claimDocument.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Icon(Icons.assignment_turned_in, size: 14, color: isDark ? Colors.grey[400] : Colors.grey[600]),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      'Claim: ${fullPkgResult.claimDocument.replaceAll('\n', ', ')}',
+                                      style: TextStyle(fontSize: 11, color: isDark ? Colors.white70 : Colors.black87),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -4425,7 +4518,18 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   }
 
   List<MedicalPackage> _manualCandidatesForMode(_ManualSelectionMode mode) {
-    final valid = _manualSearchPool.where(_isValidManualPackage).toList();
+    final currentScheme = _service.currentScheme?.toLowerCase() ?? 'maa';
+    final valid = _manualSearchPool.where((pkg) {
+      if (!_isValidManualPackage(pkg)) return false;
+      
+      // Filter by scheme
+      final pkgScheme = pkg.packageList.toLowerCase();
+      if (currentScheme == 'pmjay' && pkgScheme != 'pmjay') return false;
+      if (currentScheme != 'pmjay' && pkgScheme == 'pmjay') return false;
+      
+      return true;
+    }).toList();
+    
     final scoped = mode == _ManualSelectionMode.addon
         ? valid.where(_isAddonPackage).toList()
         : valid.where((pkg) => !_isAddonPackage(pkg)).toList();
@@ -4443,7 +4547,14 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
     final controller = TextEditingController();
     final debouncer = _Debouncer(duration: const Duration(milliseconds: 300));
-    final allCandidates = _manualSearchPool.where(_isValidManualPackage).toList();
+    final currentScheme = _service.currentScheme?.toLowerCase() ?? 'maa';
+    final allCandidates = _manualSearchPool.where((pkg) {
+      if (!_isValidManualPackage(pkg)) return false;
+      final pkgScheme = pkg.packageList.toLowerCase();
+      if (currentScheme == 'pmjay' && pkgScheme != 'pmjay') return false;
+      if (currentScheme != 'pmjay' && pkgScheme == 'pmjay') return false;
+      return true;
+    }).toList();
     final scopedCandidates = _manualCandidatesForMode(mode);
     bool showAll = false;
     

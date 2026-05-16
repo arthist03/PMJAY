@@ -295,6 +295,7 @@ class InteractiveSearchService extends ChangeNotifier {
   String _startMessage = '';
   FinalPackageRecommendation? _finalRecommendation;
   String? _patientType;
+  String? _currentScheme;
 
   // Getters
   String? get currentSessionId => _currentSessionId;
@@ -307,6 +308,7 @@ class InteractiveSearchService extends ChangeNotifier {
   String get startMessage => _startMessage;
   FinalPackageRecommendation? get finalRecommendation => _finalRecommendation;
   String? get patientType => _patientType;
+  String? get currentScheme => _currentScheme;
   
   void clearError() {
     _error = null;
@@ -388,6 +390,7 @@ class InteractiveSearchService extends ChangeNotifier {
     _error = null;
     _startMessage = '';
     _patientType = patientType;
+    _currentScheme = scheme;
     notifyListeners();
 
     try {

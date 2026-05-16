@@ -43,7 +43,8 @@ _GENERIC_TERMS = {"surgery", "surgical", "procedure", "operation", "management",
                   "transplant", "transplantation", "bypass", "excision", "biopsy", 
                   "incision", "graft", "implant", "resection", "scan", "xray", 
                   "ultrasound", "mri", "ct", "test", "angiography", "stent", 
-                  "disease", "syndrome", "disorder", "acute", "chronic", "severe", "mild"}
+                  "disease", "syndrome", "disorder", "acute", "chronic", "severe", "mild",
+                  "total", "partial", "bilateral", "unilateral", "complete", "primary"}
 
 _SURGICAL_KEYWORDS_RE = re.compile(
     r'(?:surgical|surgery|operative|ectomy|plasty|otomy|procedure)', re.IGNORECASE
@@ -100,23 +101,27 @@ def _get_pkg_field(pkg: Dict[str, Any], fields: List[str], default: Any = "") ->
 
 
 def _get_pkg_name(pkg: Dict[str, Any]) -> str:
-    return str(_get_pkg_field(pkg, ["PACKAGE NAME", "Package Name"], ""))
+    return str(_get_pkg_field(pkg, ["PACKAGE NAME", "Package Name", "package_name"], ""))
+
+
+def _get_pkg_code(pkg: Dict[str, Any]) -> str:
+    return str(_get_pkg_field(pkg, ["PACKAGE CODE", "Package Code", "package_code"], ""))
 
 
 def _get_pkg_rate(pkg: Dict[str, Any]) -> float:
     try:
-        val = _get_pkg_field(pkg, ["RATE", "Rate"], 0)
+        val = _get_pkg_field(pkg, ["RATE", "Rate", "package_amount"], 0)
         return float(str(val).replace(",", "").strip()) if val else 0.0
     except Exception:
         return 0.0
 
 
 def _get_pkg_spec(pkg: Dict[str, Any]) -> str:
-    return str(_get_pkg_field(pkg, ["SPECIALITY", "Speciality", "SPECIALITY NAME"], ""))
+    return str(_get_pkg_field(pkg, ["SPECIALITY", "Speciality", "SPECIALITY NAME", "speciality"], ""))
 
 
 def _get_pkg_cat(pkg: Dict[str, Any]) -> str:
-    return str(_get_pkg_field(pkg, ["PACKAGE CATEGORY", "PACKAGE TYPE", "Procedure Type"], ""))
+    return str(_get_pkg_field(pkg, ["PACKAGE CATEGORY", "PACKAGE TYPE", "Procedure Type", "procedure_type"], ""))
 
 
 class SearchStep:
@@ -272,7 +277,7 @@ def generate_procedure_options(main_term: str, packages: List[Dict[str, Any]]) -
                     "label": spec.title(),
                     "description": f"Specialty approach: {spec.title()}",
                     "specialty": spec,
-                    "related_packages": [f"{pkg.get('PACKAGE CODE', '')}: {pkg.get('PACKAGE NAME', '')[:80]}"],
+                    "related_packages": [f"{_get_pkg_code(pkg)}: {_get_pkg_name(pkg)[:80]}"],
                     "reasoning": "Most appropriate specialty for this condition",
                 })
                 if len(options) >= 5:
@@ -455,7 +460,7 @@ def generate_package_options(
     ranked = sorted(
         matching_packages[:350],
         key=lambda p: relevance_score((
-            str(p.get("PACKAGE CODE", "")),
+            _get_pkg_code(p),
             _get_pkg_name(p),
             _get_pkg_spec(p),
             _get_pkg_cat(p)
@@ -464,7 +469,7 @@ def generate_package_options(
     )
 
     for pkg in ranked:
-        code = str(pkg.get("PACKAGE CODE", "")).strip()
+        code = _get_pkg_code(pkg).strip()
         if not code or code in seen_codes:
             continue
 
@@ -555,7 +560,7 @@ def generate_implant_options(main_package: Dict[str, Any], packages: List[Dict[s
         if not ("IMPLANT" in cat or cat == "IMP" or any(k in name for k in ("IMPLANT", "STENT", "VALVE", "PACEMAKER", "PROSTHESIS"))):
             continue
 
-        implant_code = str(pkg.get("PACKAGE CODE", "")).strip()
+        implant_code = _get_pkg_code(pkg).strip()
         if not implant_code:
             continue
         rate = _get_pkg_rate(pkg)
@@ -571,7 +576,7 @@ def generate_implant_options(main_package: Dict[str, Any], packages: List[Dict[s
             "label": name[:80],
             "description": clean_subpackage_description(name, "", rate),
             "rate": rate,
-            "base_package_code": main_package.get("PACKAGE CODE", ""),
+            "base_package_code": _get_pkg_code(main_package),
             "type": "mandatory_with_procedure" if rate > 50000 else "optional",
         }))
 
@@ -613,13 +618,13 @@ def generate_stratification_options(main_package: Dict[str, Any], packages: List
     if not main_strat or main_strat.upper() in {"NO STRATIFICATION", "REGULAR", "REGULAR PKG", "NA", "N/A", "NONE", "NULL"}:
         return []
 
-    main_code = str(main_package.get("PACKAGE CODE", "")).strip()
+    main_code = _get_pkg_code(main_package).strip()
     main_spec_n = _normalize(_get_pkg_spec(main_package))
     strat_tokens = _get_token_set(main_strat)
 
     seen = set()
     for pkg in packages:
-        code = str(pkg.get("PACKAGE CODE", "")).strip()
+        code = _get_pkg_code(pkg).strip()
         if not code or code == main_code or code in seen:
             continue
         candidate_strat = str(_get_pkg_field(pkg, ["PACKAGE STRATIFICATION", "STRATIFICATION PACKAGE", "Procedure Type"], "") or "").strip()
@@ -638,7 +643,7 @@ def generate_stratification_options(main_package: Dict[str, Any], packages: List
             "code": code,
             "label": pkg_name[:90],
             "description": clean_subpackage_description(candidate_strat, pkg_name, pkg_rate),
-            "specialty": str(pkg.get("SPECIALITY", "")),
+            "specialty": _get_pkg_spec(pkg),
             "rate": pkg_rate,
             "rank": len(options) + 1,
             "reason": f"Stratification option for selected main package ({main_strat})",
@@ -726,7 +731,7 @@ def generate_addon_options(
 
     # Find related addon matches (single pass)
     for pkg in packages:
-        code = pkg.get("PACKAGE CODE", "")
+        code = _get_pkg_code(pkg)
         if not code or code in seen_codes:
             continue
         pkg_name_n = _normalize(_get_pkg_name(pkg))
@@ -753,24 +758,25 @@ def generate_addon_options(
         fallback_terms = [
             "icu", "care", "conservative", "management", "report", "investigation", 
             "stay", "ward", "day", "diagnostic", "imaging", "central line", 
-            "blood", "transfusion", "los", "extended", "biopsies", "serology", "thrombolysis"
+            "blood", "transfusion", "los", "extended", "biopsies", "serology", "thrombolysis",
+            "test", "pre operative", "post operative", "pre-operative", "post-operative"
         ]
         for pkg in packages:
-            code = pkg.get("PACKAGE CODE", "")
+            code = _get_pkg_code(pkg)
             if not code or code in seen_codes:
                 continue
-            spec = pkg.get("SPECIALITY", "").strip()
+            spec = _get_pkg_spec(pkg).strip()
             if spec in base_specs:
-                pkg_name_n = _normalize(str(pkg.get("PACKAGE NAME", "")))
-                pkg_cat_n = _normalize(str(pkg.get("PACKAGE CATEGORY", "")))
+                pkg_name_n = _normalize(_get_pkg_name(pkg))
+                pkg_cat_n = _normalize(_get_pkg_cat(pkg))
                 if any(kw in pkg_name_n or kw in pkg_cat_n for kw in fallback_terms) and _is_addon_package(pkg):
                     options.append({
                         "id": f"addon_{code}",
                         "code": code,
-                        "label": str(pkg.get("PACKAGE NAME", ""))[:80],
-                        "description": str(pkg.get("PACKAGE NAME", "")),
-                        "specialty": str(pkg.get("SPECIALITY", "")),
-                        "rate": pkg.get("RATE", 0),
+                        "label": _get_pkg_name(pkg)[:80],
+                        "description": _get_pkg_name(pkg),
+                        "specialty": _get_pkg_spec(pkg),
+                        "rate": _get_pkg_rate(pkg),
                         "rank": len(options) + 1,
                         "reason": f"Related Procedure/Report for {spec}",
                     })
@@ -969,35 +975,37 @@ def build_search_flow(
                 consolidated_addons.append(opt)
                 seen.add(code)
 
-    # Always include the Supportive Care step
-    final_options = [{
+    # Clean up consolidated addons to exclude skip/manual if they somehow got in
+    cleaned_addons = [o for o in consolidated_addons if o.get("id") not in ("addon_skip", "manual_add_addon")]
+
+    final_options = cleaned_addons[:8]
+    
+    # Always include the Supportive Care step and Manual Add
+    final_options.append({
         "id": "addon_skip",
         "code": "",
         "label": "Skip Supportive Care",
         "description": "None of these are required for this clinical case. Advance to results.",
         "specialty": "Optional",
         "rate": 0,
-        "rank": 0,
+        "rank": 9998,
         "reason": "User choice to skip supportive add-ons"
-    }]
-    if consolidated_addons:
-        final_options.extend(consolidated_addons[:9])
-        
+    })
     final_options.append({
         "id": "manual_add_addon",
         "code": "",
         "label": "Add Add-on Manually from Normal Search",
         "description": "Open normal search, select required add-on, and continue smart flow.",
         "specialty": "Manual",
-        "rate": None,
+        "rate": 0,
         "rank": 9999,
         "reason": "Use when required add-on is not listed",
     })
 
     flow.add_step(SearchStep(
         step_number=len(flow.steps) + 1,
-        step_name="Supportive Care & Add-ons",
-        description="Related packages, supportive care, and pre/post-procedure options based on your selections:",
+        step_name="Select Diagnostics & Supportive Care",
+        description="Select any necessary pre-procedure diagnostics, blood components, or post-operative stay packages (ICU/Ward) required for this patient. You can skip this if none are needed.",
         options=final_options,
         requires_user_selection=True,
         context={"is_consolidated_addons": True}
@@ -1152,8 +1160,8 @@ def process_step_selection(
                     
                     flow.steps.insert(insert_idx, SearchStep(
                         step_number=insert_idx + 1,
-                        step_name=f"Select Variant for {intent_term.title()}",
-                        description="This PMJAY procedure has multiple rate variants (e.g. Insurer vs Trust). Please select the correct one:",
+                        step_name=f"Select Hospital/Rate Variant for {intent_term.title()}",
+                        description="This procedure has different rates based on hospital type (e.g., Public vs Private, NABH vs Non-NABH). Please select the appropriate variant:",
                         options=variant_options,
                         requires_user_selection=True,
                         context={"main_package": pkg_code, "intent_term": intent_term, "is_variant_selection": True},
@@ -1165,8 +1173,8 @@ def process_step_selection(
             if strat_options:
                 flow.steps.insert(insert_idx, SearchStep(
                     step_number=insert_idx + 1,
-                    step_name=f"Stratification for {intent_term.title()}",
-                    description="This package has stratification options. Select one if applicable:",
+                    step_name=f"Select Procedure Method/Stratification for {intent_term.title()}",
+                    description="This package requires you to specify the clinical method, approach, or severity (Stratification). Please select the correct option:",
                     options=strat_options,
                     requires_user_selection=True,
                     context={"main_package": pkg_code, "intent_term": intent_term},
@@ -1177,8 +1185,8 @@ def process_step_selection(
             if implant_options:
                 flow.steps.insert(insert_idx, SearchStep(
                     step_number=insert_idx + 1,
-                    step_name=f"Implant for {intent_term.title()}",
-                    description="This procedure may require an implant. Select one:",
+                    step_name=f"Select Implant for {intent_term.title()}",
+                    description="This surgical procedure may require an implant. Please select the appropriate implant package, or skip if not required:",
                     options=implant_options,
                     requires_user_selection=True,
                     context={"main_package": pkg_code, "intent_term": intent_term},
