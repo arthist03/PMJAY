@@ -1,7 +1,8 @@
 // Give the service worker access to Firebase Messaging.
 // Note: this is the Firebase Messaging service worker required for FCM on web.
-importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js");
-importScripts("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js");
+// Version should match or be compatible with the Firebase JS SDK used by FlutterFire.
+importScripts("https://www.gstatic.com/firebasejs/11.6.1/firebase-app-compat.js");
+importScripts("https://www.gstatic.com/firebasejs/11.6.1/firebase-messaging-compat.js");
 
 // Initialize the Firebase app in the service worker
 firebase.initializeApp({
@@ -22,6 +23,7 @@ messaging.onBackgroundMessage((payload) => {
   const notificationOptions = {
     body: payload.notification?.body || "",
     icon: "/icons/Icon-192.png",
+    badge: "/icons/Icon-192.png",
   };
   return self.registration.showNotification(notificationTitle, notificationOptions);
 });

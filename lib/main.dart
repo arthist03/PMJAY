@@ -23,6 +23,8 @@ import 'security/security_manager.dart'; // [SECURITY] Import SecurityManager
 import 'utils/responsive_utils.dart';
 import 'services/funnel_analytics_service.dart';
 import 'utils/app_logger.dart';
+import 'widgets/error_boundary.dart';
+import 'widgets/offline_banner.dart';
 
 @pragma('vm:entry-point')
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -111,12 +113,15 @@ void main() async {
   // Initialize analytics session tracking
   FunnelAnalyticsService.initialize();
 
-  // Background messaging & local notifications — native only
-  // FlutterLocalNotificationsPlugin instantiation crashes on web
+  // Background messaging — native only (web uses service worker)
   if (!kIsWeb) {
     FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
-    initTasks.add(NotificationService().initialize());
   }
+
+  // Initialize NotificationService on ALL platforms:
+  // - Native: sets up local notifications + FCM foreground listener
+  // - Web: sets up FCM permission + foreground message listener
+  initTasks.add(NotificationService().initialize());
 
   await Future.wait(initTasks);
 
@@ -139,7 +144,8 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MultiProvider(
+    return ErrorBoundary(
+      child: MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => DataService()),
         ChangeNotifierProvider(create: (_) => ThemeProvider()),
@@ -264,10 +270,16 @@ class MyApp extends StatelessWidget {
               ),
             ),
             themeMode: themeProvider.themeMode,
+            builder: (context, child) {
+              return OfflineBanner(
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
             home: const SplashScreen(),
           );
         },
       ),
+    ),
     );
   }
 }

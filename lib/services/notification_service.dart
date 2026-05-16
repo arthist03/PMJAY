@@ -12,29 +12,82 @@ class NotificationService {
   factory NotificationService() => _instance;
   NotificationService._internal();
 
-  final FlutterLocalNotificationsPlugin _localNotifications = FlutterLocalNotificationsPlugin();
+  // Lazy-init to prevent FlutterLocalNotificationsPlugin from crashing on web
+  FlutterLocalNotificationsPlugin? _localNotificationsInstance;
+  FlutterLocalNotificationsPlugin get _localNotifications {
+    _localNotificationsInstance ??= FlutterLocalNotificationsPlugin();
+    return _localNotificationsInstance!;
+  }
   final FirebaseMessaging _firebaseMessaging = FirebaseMessaging.instance;
+  // ═══════════════════════════════════════════════════════════════════
+  // DYNAMIC HOLIDAY SYSTEM — works for any year automatically
+  // Fixed-date national holidays are always recognized.
+  // Lunar/variable holidays need manual updates per year.
+  // ═══════════════════════════════════════════════════════════════════
 
-  // 2026 Central Govt Holidays
-  final List<DateTime> _holidays2026 = [
-    DateTime(2026, 1, 26),  // Republic Day
-    DateTime(2026, 3, 3),   // Holi
-    DateTime(2026, 3, 20),  // Id-ul-Fitr
-    DateTime(2026, 4, 1),   // Mahavir Jayanti
-    DateTime(2026, 4, 3),   // Good Friday
-    DateTime(2026, 5, 1),   // Buddha Purnima
-    DateTime(2026, 5, 27),  // Id-uz-Zuha
-    DateTime(2026, 6, 25),  // Muharram
-    DateTime(2026, 8, 15),  // Independence Day
-    DateTime(2026, 10, 2),  // Mahatma Gandhi Birthday
-    DateTime(2026, 10, 18), // Dussehra
-    DateTime(2026, 11, 8),  // Diwali
-    DateTime(2026, 11, 24), // Guru Nanak Birthday
-    DateTime(2026, 12, 25), // Christmas Day
+  /// Fixed-date Central Govt holidays that occur on the same date every year
+  static const List<List<int>> _fixedHolidays = [
+    [1, 26],   // Republic Day
+    [8, 15],   // Independence Day
+    [10, 2],   // Mahatma Gandhi Jayanti
+    [12, 25],  // Christmas Day
+    [5, 1],    // May Day / Labour Day
   ];
 
+  /// Variable-date holidays that change each year (lunar calendar based).
+  /// Add new years as needed. Falls back to fixed holidays only.
+  static final Map<int, List<List<int>>> _variableHolidaysByYear = {
+    2025: [
+      [3, 14],  // Holi
+      [3, 31],  // Id-ul-Fitr
+      [4, 10],  // Mahavir Jayanti
+      [4, 18],  // Good Friday
+      [5, 12],  // Buddha Purnima
+      [6, 7],   // Id-uz-Zuha
+      [7, 6],   // Muharram
+      [10, 2],  // Dussehra
+      [10, 20], // Diwali
+      [11, 5],  // Guru Nanak Birthday
+    ],
+    2026: [
+      [3, 3],   // Holi
+      [3, 20],  // Id-ul-Fitr
+      [4, 1],   // Mahavir Jayanti
+      [4, 3],   // Good Friday
+      [5, 1],   // Buddha Purnima
+      [5, 27],  // Id-uz-Zuha
+      [6, 25],  // Muharram
+      [10, 18], // Dussehra
+      [11, 8],  // Diwali
+      [11, 24], // Guru Nanak Birthday
+    ],
+    2027: [
+      [3, 22],  // Holi
+      [3, 10],  // Id-ul-Fitr
+      [4, 20],  // Mahavir Jayanti
+      [3, 26],  // Good Friday
+      [5, 20],  // Buddha Purnima
+      [5, 17],  // Id-uz-Zuha
+      [6, 15],  // Muharram
+      [10, 7],  // Dussehra
+      [10, 28], // Diwali
+      [11, 14], // Guru Nanak Birthday
+    ],
+  };
+
   bool _isHoliday(DateTime date) {
-    return _holidays2026.any((h) => h.year == date.year && h.month == date.month && h.day == date.day);
+    // Check fixed-date holidays (same every year)
+    for (final h in _fixedHolidays) {
+      if (date.month == h[0] && date.day == h[1]) return true;
+    }
+    // Check variable-date holidays for this year
+    final yearHolidays = _variableHolidaysByYear[date.year];
+    if (yearHolidays != null) {
+      for (final h in yearHolidays) {
+        if (date.month == h[0] && date.day == h[1]) return true;
+      }
+    }
+    return false;
   }
 
   // ═══════════════════════════════════════════════════════════════════

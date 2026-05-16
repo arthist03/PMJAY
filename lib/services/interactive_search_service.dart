@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import '../config/app_config.dart';
 import 'ai_usage_tracker_service.dart';
+import '../utils/rate_limiter.dart';
 
 /// Models for interactive search flow
 class SearchOption {
@@ -297,6 +298,9 @@ class InteractiveSearchService extends ChangeNotifier {
   String? _patientType;
   String? _currentScheme;
 
+  // Client-side rate limiter: 6 requests/min, 30 requests/hour
+  static final RateLimiter _rateLimiter = RateLimiter(maxPerMinute: 6, maxPerHour: 30);
+
   // Getters
   String? get currentSessionId => _currentSessionId;
   SearchStep? get currentStep => _currentStep;
@@ -394,6 +398,15 @@ class InteractiveSearchService extends ChangeNotifier {
     notifyListeners();
 
     try {
+      // Client-side rate limiting to prevent API abuse
+      if (!_rateLimiter.tryConsume()) {
+        final waitSecs = _rateLimiter.secondsUntilAvailable;
+        _error = 'Too many requests. Please wait ${waitSecs}s before trying again.';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+
       final limitStatus = await AiUsageTrackerService.getLimitStatus();
       if (!limitStatus.allowed) {
         _error = 'Today\'s AI limit reached (${limitStatus.usedToday}/${limitStatus.limit}). Please contact Super Admin.';

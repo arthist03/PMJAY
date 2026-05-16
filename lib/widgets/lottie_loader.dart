@@ -49,6 +49,19 @@ class LottieLoader extends StatelessWidget {
       height: size,
       child: DotLottieLoader.fromNetwork(
         _animationUrl,
+        errorBuilder: (ctx, error, stackTrace) {
+          // If offline or network fails, fallback to standard spinner
+          return Center(
+            child: SizedBox(
+              width: size * 0.4,
+              height: size * 0.4,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                valueColor: AlwaysStoppedAnimation<Color>(spinnerColor),
+              ),
+            ),
+          );
+        },
         frameBuilder: (ctx, dotlottie) {
           if (dotlottie != null) {
             return ColorFiltered(
