@@ -62,13 +62,6 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   void initState() {
     super.initState();
 
-    // Trigger PWA install dialog early on the initial splash screen load
-    if (kIsWeb) {
-      Future.delayed(const Duration(seconds: 2), () {
-        if (mounted) PwaInstallDialog.showIfNeeded(context);
-      });
-    }
-
     // Main sequencer – faster on web since HTML splash already showed branding
     _mainController = AnimationController(
       vsync: this,

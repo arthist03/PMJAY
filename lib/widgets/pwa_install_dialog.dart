@@ -1,17 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import '../services/pwa_service.dart';
 
 class PwaInstallDialog extends StatelessWidget {
   const PwaInstallDialog({super.key});
 
   static void showIfNeeded(BuildContext context) async {
-    // Only show if PWA prompt is available from the browser
-    if (!PwaService.isInstallPromptAvailable) return;
+    // Only run on Web
+    if (!kIsWeb) return;
 
     // Check if user has previously dismissed it
     final hasDismissed = await PwaService.hasUserDismissedPrompt();
     if (hasDismissed) return;
 
+    // The browser's beforeinstallprompt event can take a few seconds to fire.
+    // We poll for up to 5 seconds to see if it becomes available.
+    bool available = false;
+    for (int i = 0; i < 20; i++) {
+      if (PwaService.isInstallPromptAvailable) {
+        available = true;
+        break;
+      }
+      await Future.delayed(const Duration(milliseconds: 250));
+    }
+
+    if (!available) return;
     if (!context.mounted) return;
 
     showDialog(
