@@ -58,16 +58,14 @@
       padding: 0;
     }
 
-    html {
+    html, body {
+      width: 100%;
       height: 100%;
-      background: #0F172A;
-    }
-
-    body {
       margin: 0;
       padding: 0;
-      min-height: 100%;
       overflow: hidden;
+      position: fixed; /* Fixes touch offset bug on mobile web */
+      touch-action: none; /* Prevents native pinch-zoom and scroll interfering with Flutter */
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background: #0F172A;
       /* DO NOT add padding for safe-area here — Flutter handles insets
