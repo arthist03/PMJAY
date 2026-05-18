@@ -13,6 +13,8 @@ import '../../utils/page_transitions.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../disclaimer_screen.dart';
 import '../../widgets/app_logo.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import '../../widgets/pwa_install_dialog.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -25,6 +27,17 @@ class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _isPasswordVisible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Added PWA Install Prompt Logic so it shows before login
+    if (kIsWeb) {
+      Future.delayed(const Duration(seconds: 1), () {
+        if (mounted) PwaInstallDialog.showIfNeeded(context);
+      });
+    }
+  }
 
   @override
   void dispose() {
