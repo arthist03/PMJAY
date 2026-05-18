@@ -8,25 +8,37 @@ class PwaInstallDialog extends StatelessWidget {
   static void showIfNeeded(BuildContext context) async {
     // Only run on Web
     if (!kIsWeb) return;
+    debugPrint('[PWA-Dialog] showIfNeeded called');
 
-    // Check if user has previously dismissed it
+    // Check if user has recently dismissed it (3-day cooldown)
     final hasDismissed = await PwaService.hasUserDismissedPrompt();
-    if (hasDismissed) return;
+    if (hasDismissed) {
+      debugPrint('[PWA-Dialog] Skipping — user dismissed recently (within cooldown)');
+      return;
+    }
 
     // The browser's beforeinstallprompt event can take a few seconds to fire.
-    // We poll for up to 5 seconds to see if it becomes available.
+    // We poll for up to 8 seconds to see if it becomes available.
     bool available = false;
-    for (int i = 0; i < 20; i++) {
+    for (int i = 0; i < 32; i++) {
       if (PwaService.isInstallPromptAvailable) {
         available = true;
+        debugPrint('[PWA-Dialog] Install prompt available after ${i * 250}ms');
         break;
       }
       await Future.delayed(const Duration(milliseconds: 250));
     }
 
-    if (!available) return;
-    if (!context.mounted) return;
+    if (!available) {
+      debugPrint('[PWA-Dialog] Install prompt NOT available after 8s polling — app may already be installed or browser does not support PWA install');
+      return;
+    }
+    if (!context.mounted) {
+      debugPrint('[PWA-Dialog] Context no longer mounted — cannot show dialog');
+      return;
+    }
 
+    debugPrint('[PWA-Dialog] Showing install dialog');
     showDialog(
       context: context,
       barrierDismissible: false, // Force them to interact

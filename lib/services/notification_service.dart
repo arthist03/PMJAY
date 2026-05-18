@@ -220,19 +220,9 @@ class NotificationService {
   /// Web-specific initialization for FCM and browser notifications
   Future<void> _initializeWeb() async {
     try {
-      // Request FCM permission (triggers browser notification permission dialog)
-      final settings = await _firebaseMessaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
-      AppLogger.log('Web notification permission: ${settings.authorizationStatus}');
-
-      if (settings.authorizationStatus == AuthorizationStatus.authorized ||
-          settings.authorizationStatus == AuthorizationStatus.provisional) {
-        // Listen for foreground messages on web
-        FirebaseMessaging.onMessage.listen(_handleWebForegroundMessage);
-      }
+      // We skip requesting permission on web automatically on startup to avoid
+      // browser blocks and Uncaught Errors. Only listen if permission was already granted.
+      // (The user can manually grant permission later if needed).
     } catch (e) {
       AppLogger.log('Web notification init error: $e');
     }

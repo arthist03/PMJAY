@@ -696,31 +696,14 @@ class AuthService extends ChangeNotifier {
           Future(() async {
             try {
                 if (kIsWeb) {
-                  // Web: get FCM token directly (avoid NotificationService which uses flutter_local_notifications)
+                  // Web: request permission explicitly so the notification prompt shows.
                   try {
-                    // Browsers may block auto-prompting for notifications on load
                     final settings = await FirebaseMessaging.instance.requestPermission(
-                      alert: true, badge: true, sound: true,
-                    ).catchError((e) {
-                      AppLogger.log('Web FCM request permission error (likely blocked by browser): $e');
-                      return const NotificationSettings(
-                        authorizationStatus: AuthorizationStatus.denied,
-                        alert: AppleNotificationSetting.notSupported,
-                        announcement: AppleNotificationSetting.notSupported,
-                        badge: AppleNotificationSetting.notSupported,
-                        carPlay: AppleNotificationSetting.notSupported,
-                        criticalAlert: AppleNotificationSetting.notSupported,
-                        lockScreen: AppleNotificationSetting.notSupported,
-                        notificationCenter: AppleNotificationSetting.notSupported,
-                        showPreviews: AppleShowPreviewSetting.notSupported,
-                        sound: AppleNotificationSetting.notSupported,
-                        timeSensitive: AppleNotificationSetting.notSupported,
-                        providesAppNotificationSettings: AppleNotificationSetting.notSupported,
-                      );
-                    });
-
-                    if (settings.authorizationStatus == AuthorizationStatus.authorized ||
-                        settings.authorizationStatus == AuthorizationStatus.provisional) {
+                      alert: true,
+                      badge: true,
+                      sound: true,
+                    );
+                    if (settings.authorizationStatus == AuthorizationStatus.authorized) {
                       final token = await FirebaseMessaging.instance.getToken(
                         vapidKey: 'BE1XA6F3l6XExOgiG5TUC58vdhlks5ChcDL926tWix-2PxPmhzjh58GXiV4hDJ1daZvgOiZKuPeJG3r8aoFxriU',
                       ).catchError((e) {
@@ -735,7 +718,7 @@ class AuthService extends ChangeNotifier {
                         AppLogger.log('Web FCM token was null.');
                       }
                     } else {
-                        AppLogger.log('Web Notification permission not granted. Status: ${settings.authorizationStatus}');
+                      AppLogger.log('Web notification permission not granted.');
                     }
                   } catch (e) {
                     AppLogger.log('Web FCM setup error: $e');
