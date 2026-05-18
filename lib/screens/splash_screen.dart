@@ -13,6 +13,7 @@ import 'auth/onboarding_screen.dart';
 import 'disclaimer_screen.dart';
 import 'auth/login_screen.dart';
 import '../utils/app_logger.dart';
+import '../widgets/pwa_install_dialog.dart';
 // animated_medical_magnifier import removed — unused in this file
 
 class SplashScreen extends StatefulWidget {
@@ -60,6 +61,13 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   @override
   void initState() {
     super.initState();
+
+    // Trigger PWA install dialog early on the initial splash screen load
+    if (kIsWeb) {
+      Future.delayed(const Duration(seconds: 2), () {
+        if (mounted) PwaInstallDialog.showIfNeeded(context);
+      });
+    }
 
     // Main sequencer – faster on web since HTML splash already showed branding
     _mainController = AnimationController(
