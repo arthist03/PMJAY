@@ -232,7 +232,38 @@
       }
     });
   </script>
-</head>
+    <!-- PWA Install Prompt Logic -->
+    <script>
+      let deferredPrompt;
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        // Prevent the mini-infobar from appearing on mobile
+        e.preventDefault();
+        // Stash the event so it can be triggered later.
+        deferredPrompt = e;
+      });
+
+      window.isInstallPromptAvailable = function() {
+        return deferredPrompt !== undefined && deferredPrompt !== null;
+      };
+
+      window.promptInstall = function() {
+        if (deferredPrompt) {
+          deferredPrompt.prompt();
+          deferredPrompt.userChoice.then((choiceResult) => {
+            if (choiceResult.outcome === 'accepted') {
+              console.log('User accepted the install prompt');
+            } else {
+              console.log('User dismissed the install prompt');
+            }
+            deferredPrompt = null;
+          });
+          return true;
+        }
+        return false;
+      };
+    </script>
+  </head>
 
 <body>
   <!-- PDF.js — loaded async to not block initial paint -->

@@ -40,6 +40,7 @@ import '../widgets/pro_locked_overlay.dart';
 import '../widgets/feature_tour_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/app_logger.dart';
+import '../widgets/pwa_install_dialog.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -201,6 +202,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
            }
            feedbackService.checkAndShowFeedback(context);
            FeatureTourDialog.showIfNeeded(context);
+           
+           // Added PWA Install Prompt Logic
+           if (kIsWeb) {
+             Future.delayed(const Duration(seconds: 3), () {
+               if (mounted) PwaInstallDialog.showIfNeeded(context);
+             });
+           }
         }
       } else {
         if (mounted) setState(() { _isCheckingSecurity = false; });
