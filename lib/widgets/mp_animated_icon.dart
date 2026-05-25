@@ -82,7 +82,7 @@ class _MPPainter extends CustomPainter {
       ..style = PaintingStyle.fill;
       
     final linePaint = Paint()
-      ..color = color.withOpacity(0.3)
+      ..color = color.withValues(alpha: 0.3)
       ..strokeWidth = max(1.5, size.width * 0.05)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'dart:ui' show ImageFilter, PathMetric, PathMetrics;
+import 'dart:math' as math;
 import 'package:url_launcher/url_launcher.dart';
 import '../../config/app_config.dart';
 import 'package:animate_do/animate_do.dart';
@@ -37,7 +39,7 @@ import 'package:flutter/services.dart';
 import '../utils/responsive_utils.dart';
 import '../widgets/lottie_loader.dart';
 import '../widgets/pro_locked_overlay.dart';
-import '../widgets/feature_tour_dialog.dart';
+import '../widgets/guided_tour.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/app_logger.dart';
 import '../widgets/pwa_install_dialog.dart';
@@ -50,6 +52,12 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, WidgetsBindingObserver {
+  // Guided Tour Keys
+  final GlobalKey _searchModeSelectorKey = GlobalKey();
+  final GlobalKey _searchFieldKey = GlobalKey();
+  final GlobalKey _packageListDropdownKey = GlobalKey();
+  final GlobalKey _appBarMenuKey = GlobalKey();
+
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   AnimationController? _pulseController;
@@ -61,43 +69,26 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   Map<String, dynamic>? _updateInfo; // Store update info for banner
   bool _hasInternet = true;
   bool _isCheckingSecurity = true;
+  String _sspScheme = 'maa';
+  String _sspPatientType = 'Adult';
+  PageController? _scenarioPageController;
+  Timer? _scenarioAutoSwipeTimer;
+  int _currentScenarioPage = 0;
+  bool _hasAiAccess = true;
 
-  // ── Animated Search Placeholder ──
-  int _hintIndex = 0;
-  int _hintCharCount = 0;
-  int _hintPhase = 0; // 0=typing, 1=pause, 2=erasing
-  Timer? _hintTimer;
+  // Static Search Placeholders
 
-  static const _smartHintExamples = [
-    'Procedures...',
-    'Package descriptions...',
-    'Search without name and age...',
-    'Associated keywords...',
-    'Anemia...',
-    'Blood transfusion...',
-  ];
+  AnimationController? _sspMotionController;
 
-  static const _searchHints = [
-    'Search general surgery procedures',
-    'Cardiology package lookup',
-    'Orthopedic surgery options',
-    'Knee replacement surgery cost',
-    'CABG with bypass grafting',
-    'Laparoscopic cholecystectomy',
-    'Brain surgery package options',
-    'Chronic kidney disease dialysis',
-    'Retinal detachment repair',
-    'Fracture fixation with implant',
-    'Cleft lip and palate repair',
-    'Spinal procedure search',
-  ];
-
-  static const _normalHintExamples = [
-    'Search by package code eg. AB1.1...',
-    'Type procedure: appendectomy...',
-    'Filter by speciality: cardiology...',
-    'Search: knee, cardiac, neuro...',
-  ];
+  AnimationController get sspMotionController {
+    if (_sspMotionController == null) {
+      _sspMotionController = AnimationController(
+        vsync: this,
+        duration: const Duration(milliseconds: 2400),
+      )..repeat();
+    }
+    return _sspMotionController!;
+  }
 
   Animation<double> get pulseAnim {
     if (_pulseController == null) {
@@ -110,6 +101,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       );
     }
     return _pulseAnimation!;
+  }
+
+  void _startScenarioAutoSwipe() {
+    _scenarioAutoSwipeTimer?.cancel();
+    _scenarioAutoSwipeTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
+      if (_scenarioPageController != null && _scenarioPageController!.hasClients) {
+        final nextPage = (_scenarioPageController!.page!.round() + 1) % 3;
+        _scenarioPageController!.animateToPage(
+          nextPage,
+          duration: const Duration(milliseconds: 650),
+          curve: Curves.easeInOutCubic,
+        );
+      }
+    });
   }
 
   @override
@@ -130,7 +135,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     }
     // Force-init the animation
     pulseAnim;
-    _startHintCycle();
+    sspMotionController;
+    _scenarioPageController = PageController(viewportFraction: 0.88);
+    _startScenarioAutoSwipe();
+    _loadSearchHistory();
+    
+    AiUsageTrackerService.checkAiAccess().then((val) {
+      if (mounted) {
+        setState(() {
+          _hasAiAccess = val;
+        });
+      }
+    });
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final ds = context.read<DataService>();
@@ -201,7 +217,39 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
              _showWelcomeNotification(auth.userName ?? 'User');
            }
            feedbackService.checkAndShowFeedback(context);
-           FeatureTourDialog.showIfNeeded(context);
+           GuidedTour.showIfNeeded(
+              context,
+              steps: [
+                GuidedTourStep(
+                  targetKey: _searchModeSelectorKey,
+                  title: 'Search Modes',
+                  description: 'Toggle between Normal Search and AI Smart Search. Describe a condition in plain language, and AI will find the best-fit packages.',
+                  icon: Icons.auto_awesome_rounded,
+                  themeColor: const Color(0xFF8B5CF6),
+                ),
+                GuidedTourStep(
+                  targetKey: _searchFieldKey,
+                  title: 'Search Packages',
+                  description: 'Enter keywords, package codes, or medical procedures to search through 1900+ PMJAY packages.',
+                  icon: Icons.search_rounded,
+                  themeColor: const Color(0xFF3B82F6),
+                ),
+                GuidedTourStep(
+                  targetKey: _packageListDropdownKey,
+                  title: 'Scheme Catalog',
+                  description: 'Filter packages by MAA Yojana Standard, Robotic, PMJAY, or view all packages.',
+                  icon: Icons.description_outlined,
+                  themeColor: const Color(0xFF10B981),
+                ),
+                GuidedTourStep(
+                  targetKey: _appBarMenuKey,
+                  title: 'More Features',
+                  description: 'Scan medical bills with the OCR Scanner, check your saved package cart, or configure app settings here.',
+                  icon: Icons.menu_rounded,
+                  themeColor: const Color(0xFFEF4444),
+                ),
+              ],
+            );
            
            // Added PWA Install Prompt Logic
            if (kIsWeb) {
@@ -227,6 +275,33 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         auth.setOnlineStatus(true);
       }
     });
+  }
+
+  List<String> _searchHistory = [];
+
+  Future<void> _loadSearchHistory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final history = prefs.getStringList('recent_search_queries') ?? [];
+    if (mounted) {
+      setState(() {
+        _searchHistory = history;
+      });
+    }
+  }
+
+  Future<void> _saveSearchToHistory(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return;
+
+    final prefs = await SharedPreferences.getInstance();
+    List<String> history = prefs.getStringList('recent_search_queries') ?? [];
+    history.remove(trimmed);
+    history.insert(0, trimmed);
+    if (history.length > 10) {
+      history = history.sublist(0, 10);
+    }
+    await prefs.setStringList('recent_search_queries', history);
+    _loadSearchHistory();
   }
 
   Future<void> _checkInternetStatus() async {
@@ -266,11 +341,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
   @override
   void dispose() {
-    _hintTimer?.cancel();
     _debounce?.cancel();
     _internetTimer?.cancel();
     _presenceTimer?.cancel();
     _pulseController?.dispose();
+    _sspMotionController?.dispose();
+    _scenarioAutoSwipeTimer?.cancel();
+    _scenarioPageController?.dispose();
     _searchController.dispose();
     _scrollController.dispose();
     // Clean up session warning callback
@@ -284,69 +361,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     } catch (_) {}
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
-  }
-
-  // ── Hint Animation Engine ──
-  void _startHintCycle() {
-    _hintTimer?.cancel();
-    _hintIndex = 0;
-    _hintCharCount = 0;
-    _hintPhase = 0;
-    _scheduleHintTick();
-  }
-
-  void _scheduleHintTick() {
-    if (!mounted) return;
-
-    // Pause animation while user is typing
-    if (_searchController.text.isNotEmpty) {
-      _hintTimer = Timer(const Duration(seconds: 1), _scheduleHintTick);
-      return;
-    }
-
-    final hints = _searchMode == SearchMode.smart
-        ? _smartHintExamples
-        : _normalHintExamples;
-    final current = hints[_hintIndex % hints.length];
-
-    Duration delay;
-    switch (_hintPhase) {
-      case 0:  delay = const Duration(milliseconds: 80); break; // typing (was 65ms)
-      case 1:  delay = const Duration(seconds: 2);       break; // pause
-      case 2:  delay = const Duration(milliseconds: 45); break; // erasing (was 30ms)
-      default: delay = const Duration(milliseconds: 80);
-    }
-
-    _hintTimer = Timer(delay, () {
-      if (!mounted) return;
-
-      switch (_hintPhase) {
-        case 0: // typing
-          if (_hintCharCount < current.length) {
-            _hintCharCount++;
-          } else {
-            _hintPhase = 1;
-          }
-          break;
-        case 1: // pause at full text
-          _hintPhase = 2;
-          break;
-        case 2: // erasing
-          if (_hintCharCount > 0) {
-            _hintCharCount--;
-          } else {
-            _hintIndex = (_hintIndex + 1) % hints.length;
-            _hintPhase = 0;
-          }
-          break;
-      }
-
-      // Only rebuild if the hint is actually visible
-      if (_searchController.text.isEmpty) {
-        setState(() {});
-      }
-      _scheduleHintTick();
-    });
   }
 
   void _showUpdateDialog(Map<String, dynamic> updateInfo) {
@@ -375,7 +389,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                    Container(
                      padding: const EdgeInsets.all(10),
                      decoration: BoxDecoration(
-                       color: Colors.grey.withOpacity(0.1),
+                       color: Colors.grey.withValues(alpha: 0.1),
                        borderRadius: BorderRadius.circular(8),
                      ),
                      child: Text(
@@ -415,7 +429,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                  icon: const Icon(Icons.copy, size: 16),
                  label: const Text('Copy Instructions'),
                  style: ElevatedButton.styleFrom(
-                   backgroundColor: Colors.grey.withOpacity(0.1),
+                   backgroundColor: Colors.grey.withValues(alpha: 0.1),
                    foregroundColor: Colors.black,
                    elevation: 0,
                  ),
@@ -427,6 +441,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   }
 
   void _onSearchChanged(String query) {
+    if (_searchMode == SearchMode.smart && !_hasAiAccess) {
+      _searchController.clear();
+      _showAiAccessDeniedDialog(context);
+      return;
+    }
+
     final ds = context.read<DataService>();
     final ss = context.read<SmartSearchService>();
 
@@ -529,7 +549,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               ),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF4F46E5).withOpacity(isDark ? 0.35 : 0.18),
+                  color: const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.35 : 0.18),
                   blurRadius: 40,
                   offset: const Offset(0, 16),
                 ),
@@ -552,7 +572,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     borderRadius: BorderRadius.circular(22),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF4F46E5).withOpacity(0.4),
+                        color: const Color(0xFF4F46E5).withValues(alpha: 0.4),
                         blurRadius: 18,
                         offset: const Offset(0, 8),
                       ),
@@ -579,11 +599,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                   decoration: BoxDecoration(
                     color: isDark
-                        ? Colors.white.withOpacity(0.055)
+                        ? Colors.white.withValues(alpha: 0.055)
                         : const Color(0xFFEEF2FF),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: const Color(0xFF4F46E5).withOpacity(isDark ? 0.25 : 0.18),
+                      color: const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.25 : 0.18),
                     ),
                   ),
                   child: Text(
@@ -602,12 +622,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.verified_rounded, size: 13,
-                        color: const Color(0xFF4F46E5).withOpacity(0.7)),
+                        color: const Color(0xFF4F46E5).withValues(alpha: 0.7)),
                     const SizedBox(width: 5),
                     Text(
                       'Managed by Team MediPackages',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: const Color(0xFF4F46E5).withOpacity(0.7),
+                        color: const Color(0xFF4F46E5).withValues(alpha: 0.7),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -695,7 +715,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.red.withOpacity(isDark ? 0.35 : 0.18),
+                color: Colors.red.withValues(alpha: isDark ? 0.35 : 0.18),
                 blurRadius: 40,
                 offset: const Offset(0, 16),
               ),
@@ -718,7 +738,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                   borderRadius: BorderRadius.circular(22),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.red.withOpacity(0.4),
+                      color: Colors.red.withValues(alpha: 0.4),
                       blurRadius: 18,
                       offset: const Offset(0, 8),
                     ),
@@ -745,11 +765,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? Colors.white.withOpacity(0.055)
-                      : Colors.red.withOpacity(0.06),
+                      ? Colors.white.withValues(alpha: 0.055)
+                      : Colors.red.withValues(alpha: 0.06),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: Colors.red.withOpacity(isDark ? 0.25 : 0.18),
+                    color: Colors.red.withValues(alpha: isDark ? 0.25 : 0.18),
                   ),
                 ),
                 child: Text(
@@ -809,7 +829,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
-            color: Colors.red.withOpacity(0.3),
+            color: Colors.red.withValues(alpha: 0.3),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),
@@ -846,6 +866,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       ss.clearSearch();
       return;
     }
+
+    _saveSearchToHistory(query);
 
     if (_searchMode == SearchMode.smart) {
       final theme = Theme.of(context);
@@ -919,14 +941,274 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
       // Navigate to InteractiveSearchScreen for step-by-step guided flow
       if (!mounted) return;
+      
+      final isProUser = Provider.of<AuthService>(context, listen: false).isPro;
+      if (isProUser) {
+        final queryMentionsPtType = _queryHasPatientType(query);
+        final Map<String, String>? results = await showDialog<Map<String, String>>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) {
+            String selectedScheme = _sspScheme;
+            String selectedPatientType = _sspPatientType;
+            
+            return StatefulBuilder(
+              builder: (context, setState) {
+                final isDark = Theme.of(context).brightness == Brightness.dark;
+                final dialogBg = isDark ? const Color(0xFF0F172A) : Colors.white;
+                final cardBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
+                final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+                
+                return AlertDialog(
+                  backgroundColor: dialogBg,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+                  title: Row(
+                    children: [
+                      const Icon(Icons.psychology, color: Color(0xFFF59E0B), size: 28),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'AI Case Configuration',
+                          style: TextStyle(
+                            color: textPrimary,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 20,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  content: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Configure the billing scheme for this case.',
+                          style: TextStyle(
+                            color: isDark ? Colors.white60 : Colors.black54,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        
+                        Text(
+                          'Target Scheme',
+                          style: TextStyle(
+                            color: textPrimary,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() => selectedScheme = 'maa'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: selectedScheme == 'maa'
+                                        ? const Color(0xFF3B82F6)
+                                        : cardBg,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: selectedScheme == 'maa'
+                                          ? const Color(0xFF3B82F6)
+                                          : Colors.transparent,
+                                    ),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    'MAA Yojana',
+                                    style: TextStyle(
+                                      color: selectedScheme == 'maa' ? Colors.white : textPrimary,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () => setState(() => selectedScheme = 'pmjay'),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  decoration: BoxDecoration(
+                                    color: selectedScheme == 'pmjay'
+                                        ? const Color(0xFF3B82F6)
+                                        : cardBg,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: selectedScheme == 'pmjay'
+                                          ? const Color(0xFF3B82F6)
+                                          : Colors.transparent,
+                                    ),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    'PMJAY',
+                                    style: TextStyle(
+                                      color: selectedScheme == 'pmjay' ? Colors.white : textPrimary,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        
+                        if (!queryMentionsPtType) ...[
+                          const SizedBox(height: 20),
+                          Text(
+                            'Patient Type',
+                            style: TextStyle(
+                              color: textPrimary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () => setState(() => selectedPatientType = 'Adult'),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    decoration: BoxDecoration(
+                                      color: selectedPatientType == 'Adult'
+                                          ? const Color(0xFFF59E0B)
+                                          : cardBg,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: selectedPatientType == 'Adult'
+                                            ? const Color(0xFFF59E0B)
+                                            : Colors.transparent,
+                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      'Adult',
+                                      style: TextStyle(
+                                        color: selectedPatientType == 'Adult' ? Colors.white : textPrimary,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () => setState(() => selectedPatientType = 'Pediatric'),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 12),
+                                    decoration: BoxDecoration(
+                                      color: selectedPatientType == 'Pediatric'
+                                          ? const Color(0xFFF59E0B)
+                                          : cardBg,
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: selectedPatientType == 'Pediatric'
+                                            ? const Color(0xFFF59E0B)
+                                            : Colors.transparent,
+                                      ),
+                                    ),
+                                    alignment: Alignment.center,
+                                    child: Text(
+                                      'Pediatric',
+                                      style: TextStyle(
+                                        color: selectedPatientType == 'Pediatric' ? Colors.white : textPrimary,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  actionsPadding: const EdgeInsets.only(bottom: 20, right: 24, left: 24),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, null),
+                      child: Text(
+                        'Cancel',
+                        style: TextStyle(color: isDark ? Colors.white70 : Colors.black54),
+                      ),
+                    ),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF3B82F6),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      ),
+                      onPressed: () {
+                        Navigator.pop(context, {
+                          'scheme': selectedScheme,
+                          'patientType': selectedPatientType,
+                        });
+                      },
+                      child: const Text('Start Smart Search', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        );
+        
+        if (results == null) return;
+        
+        _sspScheme = results['scheme']!;
+        if (!queryMentionsPtType) {
+          _sspPatientType = results['patientType']!;
+        } else {
+          _sspPatientType = 'Adult';
+        }
+      }
+
+      if (!mounted) return;
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (context) => InteractiveSearchScreen(initialQuery: _searchController.text),
+          builder: (context) => InteractiveSearchScreen(
+            initialQuery: _searchController.text,
+            preSelectedScheme: _sspScheme,
+            preSelectedPatientType: _sspPatientType,
+          ),
         ),
       );
     }
 
+  }
+
+  bool _queryHasPatientType(String query) {
+    final q = query.toLowerCase();
+    final hasAge = RegExp(r'\b\d+\s*(?:yr|year|years|yo|yoa|yrs)\b', caseSensitive: false).hasMatch(q) ||
+                   RegExp(r'\bage\s*\d+\b', caseSensitive: false).hasMatch(q);
+    
+    final hasKeywords = q.contains('adult') || 
+                        q.contains('pedia') || 
+                        q.contains('child') || 
+                        q.contains('infant') || 
+                        q.contains('newborn') || 
+                        q.contains('neonat');
+                        
+    return hasAge || hasKeywords;
   }
 
   @override
@@ -999,7 +1281,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.red.shade400.withOpacity(0.6),
+                            color: Colors.red.shade400.withValues(alpha: 0.6),
                             blurRadius: 30,
                             spreadRadius: 10,
                           ),
@@ -1031,7 +1313,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                       'Unauthorized Installation Detected',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.9),
+                        color: Colors.white.withValues(alpha: 0.9),
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.5,
@@ -1044,15 +1326,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                       padding: const EdgeInsets.all(20),
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.1),
+                        color: Colors.white.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
-                          color: Colors.white.withOpacity(0.3),
+                          color: Colors.white.withValues(alpha: 0.3),
                           width: 2,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.white.withOpacity(0.05),
+                            color: Colors.white.withValues(alpha: 0.05),
                             blurRadius: 20,
                             spreadRadius: 5,
                           ),
@@ -1063,7 +1345,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                           Text(
                             'REASON',
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.8),
+                              color: Colors.white.withValues(alpha: 0.8),
                               fontSize: 11,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 1.5,
@@ -1089,7 +1371,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.08),
+                        color: Colors.white.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Column(
@@ -1098,7 +1380,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             '⚠️  App Integrity Compromised',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.9),
+                              color: Colors.white.withValues(alpha: 0.9),
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1108,7 +1390,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             'Please install from Google Play Store for secure access',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.75),
+                              color: Colors.white.withValues(alpha: 0.75),
                               fontSize: 12,
                             ),
                           ),
@@ -1123,7 +1405,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                       height: 50,
                       child: CircularProgressIndicator(
                         valueColor: AlwaysStoppedAnimation<Color>(
-                          Colors.white.withOpacity(0.8),
+                          Colors.white.withValues(alpha: 0.8),
                         ),
                         strokeWidth: 3,
                       ),
@@ -1134,7 +1416,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     Text(
                       'Terminating app to protect data...',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.7),
+                        color: Colors.white.withValues(alpha: 0.7),
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),
@@ -1202,14 +1484,19 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             _buildSearchBarRow(context, dataService, smartSearchService, theme),
-                            const SizedBox(height: 24),
-                            _buildDatasetTabs(context, dataService, theme),
+                            if (_searchMode == SearchMode.normal) ...[
+                              const SizedBox(height: 24),
+                              _buildDatasetTabs(context, dataService, theme),
+                            ],
                             if (_searchMode == SearchMode.normal) ...[
                               const SizedBox(height: 24),
                               _buildStatsSummary(context, dataService, theme),
                               const SizedBox(height: 24),
                               _buildFilterSection(context, dataService, theme),
                               _buildActiveFilters(context, dataService, theme),
+                            ],
+                            if (_searchMode == SearchMode.smart) ...[
+                              _buildSmartSearchContentWidget(context, dataService, smartSearchService, theme),
                             ],
                           ],
                         ),
@@ -1236,11 +1523,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             'No packages available',
                             style: theme.textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.onSurface.withOpacity(0.6),
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                             ),
                           ),
                           const SizedBox(height: 8),
-                          Text('Try a different search or check spelling', style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.5))),
+                          Text('Try a different search or check spelling', style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.5))),
                         ],
                       ),
                     ),
@@ -1254,7 +1541,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.primaryContainer.withOpacity(0.3),
+                            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.3),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
@@ -1346,27 +1633,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                           );
                         }
 
-                        if (_searchMode == SearchMode.smart &&
-                            dataService.currentSearchQuery.isNotEmpty &&
-                            smartSearchService.result == null &&
-                            !smartSearchService.isSearching &&
-                            smartSearchService.error.isEmpty) {
-                           return _buildSmartSearchPrompt(
-                             theme,
-                             'Smart Search is ready. Tap the search button to see results.',
-                           );
-                        }
-
-                        if (_searchMode == SearchMode.smart &&
-                            dataService.currentSearchQuery.isEmpty &&
-                            smartSearchService.result == null &&
-                            !smartSearchService.isSearching &&
-                            smartSearchService.error.isEmpty) {
-                          return _buildSmartSearchHintAnimation(theme);
-                        }
-
-                        if (smartSearchService.error.isNotEmpty && _searchMode == SearchMode.smart) {
-                          return _buildSmartSearchErrorCard(theme, smartSearchService.error);
+                        if (_searchMode == SearchMode.smart && smartSearchService.result == null) {
+                          return const SliverToBoxAdapter(child: SizedBox.shrink());
                         }
 
                         final showSmartSummaryCard =
@@ -1478,8 +1746,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         final remaining = live.remaining;
         final isLimitReached = usedToday >= dailyLimit;
 
-        // Condition to show: either we are reached or we are nearing (<=15)
-        if (!isLimitReached && remaining > 15) {
+        // Condition to show: either we are reached or we are nearing (remaining < 15% or < 5000 tokens)
+        final isWarningZone = !isLimitReached && (remaining < (dailyLimit * 0.15) || remaining < 5000);
+        if (!isLimitReached && !isWarningZone) {
           return const SizedBox.shrink();
         }
 
@@ -1518,10 +1787,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     : [const Color(0xFFFEF2F2), const Color(0xFFFEE2E2)],
               ),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.red.withOpacity(0.55)),
+              border: Border.all(color: Colors.red.withValues(alpha: 0.55)),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.red.withOpacity(isDark ? 0.16 : 0.08),
+                  color: Colors.red.withValues(alpha: isDark ? 0.16 : 0.08),
                   blurRadius: 14,
                   offset: const Offset(0, 6),
                 ),
@@ -1533,7 +1802,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                   width: 32,
                   height: 32,
                   decoration: BoxDecoration(
-                    color: Colors.red.withOpacity(0.2),
+                    color: Colors.red.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(9),
                   ),
                   child: const Icon(Icons.lock_clock_rounded, color: Colors.red, size: 20),
@@ -1557,7 +1826,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? const Color(0xFFFCA5A5).withOpacity(0.8) : const Color(0xFFB91C1C),
+                          color: isDark ? const Color(0xFFFCA5A5).withValues(alpha: 0.8) : const Color(0xFFB91C1C),
                         ),
                       ),
                     ],
@@ -1566,7 +1835,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                 TextButton(
                   onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SettingsScreen())),
                   style: TextButton.styleFrom(
-                    backgroundColor: Colors.red.withOpacity(0.15),
+                    backgroundColor: Colors.red.withValues(alpha: 0.15),
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     minimumSize: const Size(0, 32),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
@@ -1593,10 +1862,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                   : [const Color(0xFFFFF8E1), const Color(0xFFFFF2CC)],
             ),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.65)),
+            border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.65)),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFFF59E0B).withOpacity(isDark ? 0.16 : 0.10),
+                color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.16 : 0.10),
                 blurRadius: 14,
                 offset: const Offset(0, 6),
               ),
@@ -1611,7 +1880,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     width: 30,
                     height: 30,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B).withOpacity(0.18),
+                      color: const Color(0xFFF59E0B).withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(9),
                     ),
                     child: const Icon(Icons.warning_amber_rounded, color: Color(0xFFF59E0B), size: 18),
@@ -1628,7 +1897,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     ),
                   ),
                   Text(
-                    '$usedToday/$dailyLimit',
+                    '${(usedToday / 1000).toStringAsFixed(1)}k/${(dailyLimit / 1000).toStringAsFixed(0)}k tokens',
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w800,
@@ -1639,11 +1908,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               ),
               const SizedBox(height: 8),
               Text(
-                'You have $remaining requests remaining for today.',
+                'You have only ${NumberFormat.decimalPattern().format(remaining)} tokens remaining today (approx. ${(remaining / 1800).ceil().clamp(0, 100)} queries left).',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: isDark ? const Color(0xFFFDE68A).withOpacity(0.92) : const Color(0xFF7C2D12),
+                  color: isDark ? const Color(0xFFFDE68A).withValues(alpha: 0.92) : const Color(0xFF7C2D12),
                 ),
               ),
               const SizedBox(height: 8),
@@ -1652,7 +1921,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 6,
-                  backgroundColor: const Color(0xFFF59E0B).withOpacity(0.18),
+                  backgroundColor: const Color(0xFFF59E0B).withValues(alpha: 0.18),
                   valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFF59E0B)),
                 ),
               ),
@@ -1665,8 +1934,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
   Widget _buildInternetStatusBanner(ThemeData theme, bool isDark) {
     final bgColor = _hasInternet
-        ? Colors.green.withOpacity(isDark ? 0.20 : 0.12)
-        : Colors.orange.withOpacity(isDark ? 0.22 : 0.14);
+        ? Colors.green.withValues(alpha: isDark ? 0.20 : 0.12)
+        : Colors.orange.withValues(alpha: isDark ? 0.22 : 0.14);
     final borderColor = _hasInternet ? Colors.green.shade400 : Colors.orange.shade600;
     final textColor = _hasInternet ? Colors.green.shade700 : Colors.orange.shade800;
 
@@ -1678,7 +1947,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         decoration: BoxDecoration(
           color: bgColor,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: borderColor.withOpacity(0.55)),
+          border: Border.all(color: borderColor.withValues(alpha: 0.55)),
         ),
         child: Row(
           children: [
@@ -1724,7 +1993,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withOpacity(0.05),
+                color: theme.colorScheme.primary.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: ClipRRect(
@@ -1761,7 +2030,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 10,
-                      color: theme.colorScheme.onSurface.withOpacity(0.5),
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.2,
                     ),
@@ -1787,14 +2056,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                  Consumer<AuthService>(
                    builder: (context, auth, _) {
                       return PopupMenuButton<String>(
+                        key: _appBarMenuKey,
                         tooltip: 'Features',
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.onSurface.withOpacity(0.08),
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: theme.colorScheme.onSurface.withOpacity(0.15),
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.15),
                               width: 1,
                             ),
                           ),
@@ -1803,7 +2073,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             children: [
                               MPAnimatedIcon(color: theme.colorScheme.onSurface, size: 22),
                               const SizedBox(width: 4),
-                              Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                              Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
                             ],
                           ),
                         ),
@@ -1877,7 +2147,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                                 Text('OCR Scanner', style: textStyle),
                                 if (!Provider.of<AuthService>(context, listen: false).isPro) ...[
                                   const SizedBox(width: 6),
-                                  Icon(Icons.lock_outline_rounded, size: 14, color: iconColor.withOpacity(0.4)),
+                                  Icon(Icons.lock_outline_rounded, size: 14, color: iconColor.withValues(alpha: 0.4)),
                                 ],
                               ],
                             ),
@@ -1919,42 +2189,98 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   }
 
   Widget _buildSearchBarRow(BuildContext context, DataService dataService, SmartSearchService smartSearchService, ThemeData theme) {
-    return FadeIn(
-      duration: const Duration(milliseconds: 800),
-      delay: const Duration(milliseconds: 200),
-      child: RepaintBoundary(child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildPackageListDropdown(context, dataService, theme),
+    final isPro = Provider.of<AuthService>(context, listen: false).isPro;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_searchMode == SearchMode.normal) ...[
+          FadeIn(
+            duration: const Duration(milliseconds: 800),
+            delay: const Duration(milliseconds: 200),
+            child: _buildPackageListDropdown(context, dataService, theme),
+          ),
           const SizedBox(height: 12),
-          // Search Mode Selector
-          _buildSearchModeSelector(theme, dataService, smartSearchService),
-          const SizedBox(height: 12),
-          // Main Search Field
-          Container(
-            decoration: BoxDecoration(
-              color: theme.cardTheme.color,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: theme.shadowColor.withOpacity(0.05),
-                  blurRadius: 20,
-                  offset: const Offset(0, 4),
+        ],
+        // Search Mode Selector
+        FadeIn(
+          duration: const Duration(milliseconds: 800),
+          delay: const Duration(milliseconds: 200),
+          child: _buildSearchModeSelector(theme, dataService, smartSearchService),
+        ),
+        const SizedBox(height: 12),
+        // Main Search Field
+        FadeIn(
+          duration: const Duration(milliseconds: 800),
+          delay: const Duration(milliseconds: 200),
+          child: AnimatedBuilder(
+            animation: sspMotionController,
+            builder: (context, textFieldChild) {
+              return CustomPaint(
+                foregroundPainter: _LaserBorderPainter(
+                  progress: sspMotionController.value,
+                  isLaserActive: _searchMode == SearchMode.smart,
+                  laserColor: const Color(0xFF0EA5E9), // Cyan/sky blue laser sweep
                 ),
-              ],
-            ),
+                child: Container(
+                  key: _searchFieldKey,
+                  decoration: BoxDecoration(
+                    color: theme.cardTheme.color,
+                    borderRadius: BorderRadius.circular(16),
+                    border: _searchMode == SearchMode.smart
+                        ? null
+                        : Border.all(
+                            color: theme.brightness == Brightness.dark ? Colors.white.withOpacity(0.08) : Colors.grey.withOpacity(0.15),
+                          ),
+                    boxShadow: _searchMode == SearchMode.smart
+                        ? [
+                            BoxShadow(
+                              color: const Color(0xFF0EA5E9).withOpacity(0.08 * (1.0 + math.sin(sspMotionController.value * 2 * math.pi))),
+                              blurRadius: 10,
+                              spreadRadius: 0.5,
+                            ),
+                            BoxShadow(
+                              color: theme.shadowColor.withValues(alpha: 0.03),
+                              blurRadius: 20,
+                              offset: const Offset(0, 4),
+                            ),
+                          ]
+                        : [
+                            BoxShadow(
+                              color: theme.shadowColor.withValues(alpha: 0.05),
+                              blurRadius: 20,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                  ),
+                  child: textFieldChild,
+                ),
+              );
+            },
             child: TextField(
               controller: _searchController,
+              readOnly: _searchMode == SearchMode.smart && !_hasAiAccess,
+              onTap: () {
+                if (_searchMode == SearchMode.smart && !_hasAiAccess) {
+                  _showAiAccessDeniedDialog(context);
+                }
+              },
               onChanged: (val) => _onSearchChanged(val),
               onSubmitted: (_) {
                 _executeSearch();
                 FocusScope.of(context).unfocus();
               },
-              textInputAction: TextInputAction.search,
+              maxLines: _searchMode == SearchMode.smart ? 3 : 1,
+              minLines: 1,
+              keyboardType: _searchMode == SearchMode.smart
+                  ? TextInputType.multiline
+                  : TextInputType.text,
+              textInputAction: _searchMode == SearchMode.smart
+                  ? TextInputAction.newline
+                  : TextInputAction.search,
               style: TextStyle(color: theme.colorScheme.onSurface, fontSize: 16),
               decoration: InputDecoration(
                 hintText: _getSearchHint(),
-                hintStyle: TextStyle(color: theme.hintColor.withOpacity(0.5)),
+                hintStyle: TextStyle(color: theme.hintColor.withValues(alpha: 0.5)),
                 suffixIcon: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -1994,16 +2320,60 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               ),
             ),
           ),
-          if (_searchMode == SearchMode.smart) ...[
-            const SizedBox(height: 12),
-            _buildSmartModeHero(theme, smartSearchService),
-          ],
+        ),
+        if (_searchMode == SearchMode.smart && smartSearchService.result != null) ...[
+          const SizedBox(height: 12),
+          _buildSmartModeHero(theme, smartSearchService, isPro),
+        ] else if (_searchMode == SearchMode.smart && smartSearchService.result == null && _searchController.text.trim().isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Icon(Icons.auto_awesome, size: 13, color: theme.colorScheme.primary.withOpacity(0.85)),
+              const SizedBox(width: 6),
+              Text(
+                isPro ? 'SmartSearch Pro Engine Active' : 'Smart Match Engine Active',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.primary.withOpacity(0.85),
+                ),
+              ),
+            ],
+          ),
         ],
-      )),
+      ],
     );
   }
 
-  Widget _buildSmartModeHero(ThemeData theme, SmartSearchService smartSearchService) {
+  Widget _buildSmartSearchContentWidget(BuildContext context, DataService ds, SmartSearchService ss, ThemeData theme) {
+    if (ss.result != null) {
+      return const SizedBox.shrink();
+    }
+    if (ss.isSearching) {
+      return const SizedBox.shrink();
+    }
+    if (ss.error.isNotEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: _buildSmartSearchErrorCard(theme, ss.error),
+      );
+    }
+    if (ds.currentSearchQuery.isNotEmpty || _searchController.text.trim().isNotEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: _buildSmartSearchPrompt(
+          theme,
+          'Smart Search is ready. Tap the search button to see results.',
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: _buildSmartSearchHintAnimation(theme),
+    );
+  }
+
+  Widget _buildSmartModeHero(ThemeData theme, SmartSearchService smartSearchService, bool isPro) {
     final isDark = theme.brightness == Brightness.dark;
     final hasResult = smartSearchService.result != null;
     final totalMatches = smartSearchService.result?.rawPackages.length ?? 0;
@@ -2023,11 +2393,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         ),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: theme.colorScheme.primary.withOpacity(isDark ? 0.45 : 0.28),
+          color: theme.colorScheme.primary.withValues(alpha: isDark ? 0.45 : 0.28),
         ),
         boxShadow: [
           BoxShadow(
-            color: theme.colorScheme.primary.withOpacity(isDark ? 0.18 : 0.10),
+            color: theme.colorScheme.primary.withValues(alpha: isDark ? 0.18 : 0.10),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -2041,7 +2411,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               Container(
                 padding: const EdgeInsets.all(7),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withOpacity(0.15),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(Icons.auto_awesome, size: 16, color: theme.colorScheme.primary),
@@ -2049,7 +2419,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Smart Match Engine',
+                  isPro ? 'SmartSearch Pro Engine' : 'Smart Match Engine',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
@@ -2060,7 +2430,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withOpacity(0.18),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -2083,7 +2453,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             style: TextStyle(
               fontSize: 12,
               height: 1.35,
-              color: theme.colorScheme.onSurface.withOpacity(0.8),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
             ),
           ),
           if (hasResult) ...[
@@ -2116,9 +2486,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         child: RepaintBoundary(child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withOpacity(0.10),
+            color: theme.colorScheme.primary.withValues(alpha: 0.10),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: theme.colorScheme.primary.withOpacity(0.22)),
+            border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.22)),
           ),
           child: Column(
             children: [
@@ -2136,7 +2506,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.onSurface.withOpacity(0.75),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.75),
                 ),
               ),
             ],
@@ -2171,9 +2541,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withOpacity(0.32)),
+        border: Border.all(color: color.withValues(alpha: 0.32)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -2227,7 +2597,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                       : [const Color(0xFFEAF3FF), const Color(0xFFF7FAFF)],
                 ),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: theme.colorScheme.primary.withOpacity(0.3)),
+                border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.3)),
               ),
               child: Row(
                 children: [
@@ -2261,7 +2631,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                 decoration: BoxDecoration(
                   color: theme.cardTheme.color,
                   borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: theme.dividerColor.withOpacity(0.45)),
+                  border: Border.all(color: theme.dividerColor.withValues(alpha: 0.45)),
                 ),
               );
             }),
@@ -2272,27 +2642,246 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   }
 
   Widget _buildSmartSearchPrompt(ThemeData theme, String message) {
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
+    return Padding(
+      padding: const EdgeInsets.only(top: 10, bottom: 20),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: theme.cardColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: theme.dividerColor.withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.travel_explore_rounded, color: theme.colorScheme.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildEngineStatusChip(ThemeData theme) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: const Color(0xFF10B981).withOpacity(0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: const Color(0xFF10B981).withOpacity(0.25),
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedBuilder(
+            animation: pulseAnim,
+            builder: (context, child) {
+              return Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withOpacity(pulseAnim.value),
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF10B981).withOpacity(0.5 * (1.0 - pulseAnim.value)),
+                      blurRadius: 4,
+                      spreadRadius: 2 * (1.0 - pulseAnim.value),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
-          child: Row(
+          const SizedBox(width: 6),
+          const Text(
+            'ACTIVE STANDBY',
+            style: TextStyle(
+              fontSize: 8.5,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF10B981),
+              letterSpacing: 0.3,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSmartSearchHintAnimation(ThemeData theme) {
+    final isDark = theme.brightness == Brightness.dark;
+    final primary = theme.colorScheme.primary;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 10, 0, 0),
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: primary.withOpacity(isDark ? 0.08 : 0.05),
+          ),
+          color: isDark ? const Color(0xFF0F172A).withOpacity(0.15) : Colors.grey.withOpacity(0.01),
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: Stack(
             children: [
-              Icon(Icons.travel_explore_rounded, color: theme.colorScheme.primary),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  message,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
-                  ),
+              Positioned.fill(
+                child: Opacity(
+                  opacity: 0.35,
+                  child: _NeuralNodesBackdrop(color: primary),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.auto_awesome,
+                                  color: primary,
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    'Quick-Test Scenarios',
+                                    style: theme.textTheme.titleMedium?.copyWith(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13.0,
+                                      color: theme.colorScheme.onSurface,
+                                      letterSpacing: 0.1,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          _buildEngineStatusChip(theme),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      height: 168,
+                      child: NotificationListener<UserScrollNotification>(
+                        onNotification: (notification) {
+                          _startScenarioAutoSwipe();
+                          return true;
+                        },
+                        child: PageView(
+                          controller: _scenarioPageController,
+                          physics: const BouncingScrollPhysics(),
+                          onPageChanged: (page) {
+                            setState(() {
+                              _currentScenarioPage = page;
+                            });
+                          },
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                              child: _ClinicalScenarioCard(
+                                title: 'Bilateral TKR',
+                                badgeText: 'Case 1',
+                                description: '68yo Male with severe osteoarthritis of knees. Shifted to ICU for 1 day post-op for pain management.',
+                                fullQuery: 'A 68-year-old male with severe bilateral osteoarthritis of the knees admitted for bilateral total knee replacement (TKR). Patient was shifted to ICU post-op for 1 day for pain management.',
+                                icon: Icons.healing_outlined,
+                                accentColor: Colors.blue,
+                                onTap: () {
+                                  _searchController.text = 'A 68-year-old male with severe bilateral osteoarthritis of the knees admitted for bilateral total knee replacement (TKR). Patient was shifted to ICU post-op for 1 day for pain management.';
+                                  setState(() {
+                                    _sspScheme = 'maa';
+                                    _sspPatientType = 'Adult';
+                                  });
+                                  _executeSearch();
+                                },
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                              child: _ClinicalScenarioCard(
+                                title: 'STEMI & PTCA',
+                                badgeText: 'Case 2',
+                                description: '72yo Male, history of CABG, presents with sudden chest pain. PTCA + stent done, ICU 3 days, 2u blood.',
+                                fullQuery: '72-year-old male with a past history of CABG (5 years ago) presents with sudden onset crushing chest pain. EKG shows ST-elevation Myocardial Infarction (STEMI). Emergency cardiac catheterization was done and patient underwent PTCA with stent placement. Shifted to ICU for 3 days due to hemodynamic instability and received 2 units of whole blood transfusion.',
+                                icon: Icons.favorite_border_rounded,
+                                accentColor: Colors.redAccent,
+                                onTap: () {
+                                  _searchController.text = '72-year-old male with a past history of CABG (5 years ago) presents with sudden onset crushing chest pain. EKG shows ST-elevation Myocardial Infarction (STEMI). Emergency cardiac catheterization was done and patient underwent PTCA with stent placement. Shifted to ICU for 3 days due to hemodynamic instability and received 2 units of whole blood transfusion.';
+                                  setState(() {
+                                    _sspScheme = 'maa';
+                                    _sspPatientType = 'Adult';
+                                  });
+                                  _executeSearch();
+                                },
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                              child: _ClinicalScenarioCard(
+                                title: 'Pediatric Thalassemia',
+                                badgeText: 'Case 3',
+                                description: '7yo Child, thalassemia history, admitted with respiratory distress. ICU intubation, ventilator 4 days, 2u blood.',
+                                fullQuery: 'A 7-year-old child presents with a known history of severe thalassemia and chronic anemia. The patient was admitted to the emergency department with acute respiratory distress and dropping oxygen saturation. The child was immediately shifted to the ICU and required intubation with continuous mechanical ventilator support for the next 4 days and received 2 units of packed red blood cell transfusion.',
+                                icon: Icons.child_care_rounded,
+                                accentColor: Colors.amber,
+                                onTap: () {
+                                  _searchController.text = 'A 7-year-old child presents with a known history of severe thalassemia and chronic anemia. The patient was admitted to the emergency department with acute respiratory distress and dropping oxygen saturation. The child was immediately shifted to the ICU and required intubation with continuous mechanical ventilator support for the next 4 days and received 2 units of packed red blood cell transfusion.';
+                                  setState(() {
+                                    _sspScheme = 'maa';
+                                    _sspPatientType = 'Pediatric';
+                                  });
+                                  _executeSearch();
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: List.generate(3, (index) {
+                        final isCurrent = _currentScenarioPage == index;
+                        return AnimatedContainer(
+                          duration: const Duration(milliseconds: 300),
+                          margin: const EdgeInsets.symmetric(horizontal: 4),
+                          height: 5,
+                          width: isCurrent ? 16 : 5,
+                          decoration: BoxDecoration(
+                            color: isCurrent 
+                                ? primary 
+                                : (isDark ? Colors.white24 : Colors.black26),
+                            borderRadius: BorderRadius.circular(2.5),
+                          ),
+                        );
+                      }),
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -2302,77 +2891,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     );
   }
 
-  Widget _buildSmartSearchHintAnimation(ThemeData theme) {
-    if (_searchHints.isEmpty) return const SizedBox.shrink();
-    final currentHint = _searchHints[_hintIndex % _searchHints.length];
-    
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: theme.cardColor,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.travel_explore_rounded, color: theme.colorScheme.primary),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Try searching for:',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: theme.colorScheme.onSurface.withOpacity(0.8),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 400),
-                transitionBuilder: (Widget child, Animation<double> animation) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: SlideTransition(
-                      position: Tween<Offset>(
-                        begin: const Offset(0.0, 0.15),
-                        end: Offset.zero,
-                      ).animate(animation),
-                      child: child,
-                    ),
-                  );
-                },
-                child: Container(
-                  key: ValueKey<String>(currentHint),
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: theme.colorScheme.primary.withOpacity(0.15)),
-                  ),
-                  child: Text(
-                    '"$currentHint"',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.primary,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  // _buildHorizontalScenarioCard removed - replaced with _ClinicalScenarioCard widget class below
 
   bool _isAiLimitReachedMessage(String message) {
     final lower = message.toLowerCase();
@@ -2394,116 +2913,114 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
     final accent = isAiLimit ? const Color(0xFFEF4444) : theme.colorScheme.error;
 
-    return SliverToBoxAdapter(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: isAiLimit
-                  ? (isDark
-                      ? [const Color(0xFF2F1717), const Color(0xFF201111)]
-                      : [const Color(0xFFFFF3F2), const Color(0xFFFFFAF9)])
-                  : [theme.cardColor, theme.cardColor],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: accent.withOpacity(0.45)),
-            boxShadow: [
-              BoxShadow(
-                color: accent.withOpacity(isDark ? 0.20 : 0.10),
-                blurRadius: 16,
-                offset: const Offset(0, 8),
-              ),
-            ],
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(0, 10, 0, 20),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isAiLimit
+                ? (isDark
+                    ? [const Color(0xFF2F1717), const Color(0xFF201111)]
+                    : [const Color(0xFFFFF3F2), const Color(0xFFFFFAF9)])
+                : [theme.cardColor, theme.cardColor],
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: accent.withOpacity(0.16),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      isAiLimit ? Icons.hourglass_disabled_rounded : Icons.error_outline_rounded,
-                      color: accent,
-                      size: 20,
-                    ),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: accent.withValues(alpha: 0.45)),
+          boxShadow: [
+            BoxShadow(
+              color: accent.withValues(alpha: isDark ? 0.20 : 0.10),
+              blurRadius: 16,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      isAiLimit ? 'AI limit reached for today' : 'Search error',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                isAiLimit
-                    ? 'You have exhausted today\'s AI quota. Please try again tomorrow or contact Super Admin.'
-                    : message,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: isDark ? Colors.white70 : const Color(0xFF4B5563),
-                  height: 1.35,
-                ),
-              ),
-              if (isAiLimit && used != null && limit != null) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Text(
-                      'Usage',
-                      style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '$used/$limit',
-                      style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    minHeight: 7,
-                    value: progress,
-                    backgroundColor: accent.withOpacity(0.18),
-                    valueColor: AlwaysStoppedAnimation<Color>(accent),
+                  child: Icon(
+                    isAiLimit ? Icons.hourglass_disabled_rounded : Icons.error_outline_rounded,
+                    color: accent,
+                    size: 20,
                   ),
                 ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _launchEmailRequest(context, closeCurrentRoute: false),
-                    icon: const Icon(Icons.mail_outline_rounded, size: 18),
-                    label: const Text('Send Mail for AI Access'),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: accent,
-                      side: BorderSide(color: accent.withOpacity(0.7)),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    isAiLimit ? 'AI limit reached for today' : 'Search error',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              isAiLimit
+                  ? 'You have exhausted today\'s AI quota. Please try again tomorrow or contact Super Admin.'
+                  : message,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: isDark ? Colors.white70 : const Color(0xFF4B5563),
+                height: 1.35,
+              ),
+            ),
+            if (isAiLimit && used != null && limit != null) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Text(
+                    'Usage',
+                    style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '$used/$limit',
+                    style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: LinearProgressIndicator(
+                  minHeight: 7,
+                  value: progress,
+                  backgroundColor: accent.withValues(alpha: 0.18),
+                  valueColor: AlwaysStoppedAnimation<Color>(accent),
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => _launchEmailRequest(context, closeCurrentRoute: false),
+                  icon: const Icon(Icons.mail_outline_rounded, size: 18),
+                  label: const Text('Send Mail for AI Access'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: accent,
+                    side: BorderSide(color: accent.withValues(alpha: 0.7)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
+              ),
             ],
-          ),
+          ],
         ),
       ),
     );
@@ -2532,12 +3049,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: theme.colorScheme.primary.withOpacity(0.28),
+          color: theme.colorScheme.primary.withValues(alpha: 0.28),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: theme.colorScheme.primary.withOpacity(isDark ? 0.20 : 0.12),
+            color: theme.colorScheme.primary.withValues(alpha: isDark ? 0.20 : 0.12),
             blurRadius: 24,
             offset: const Offset(0, 10),
           ),
@@ -2552,7 +3069,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withOpacity(0.16),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(Icons.psychology_alt_rounded, color: theme.colorScheme.primary, size: 19),
@@ -2575,7 +3092,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                       'Relevance-ranked results',
                       style: TextStyle(
                         fontSize: 11,
-                        color: theme.colorScheme.onSurface.withOpacity(0.72),
+                        color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -2586,10 +3103,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: approval == 'HIGH'
-                      ? Colors.green.withOpacity(0.15)
+                      ? Colors.green.withValues(alpha: 0.15)
                       : approval == 'LOW' || approval == 'REJECTED'
-                          ? Colors.orange.withOpacity(0.16)
-                          : theme.colorScheme.primary.withOpacity(0.14),
+                          ? Colors.orange.withValues(alpha: 0.16)
+                          : theme.colorScheme.primary.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
@@ -2641,9 +3158,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               Container(
                 padding: const EdgeInsets.all(13),
                 decoration: BoxDecoration(
-                  color: isDark ? Colors.black.withOpacity(0.20) : Colors.white.withOpacity(0.72),
+                  color: isDark ? Colors.black.withValues(alpha: 0.20) : Colors.white.withValues(alpha: 0.72),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: theme.colorScheme.primary.withOpacity(0.14)),
+                  border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.14)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -2744,9 +3261,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
               margin: const EdgeInsets.only(bottom: 4),
               decoration: BoxDecoration(
-                color: Colors.red.withOpacity(0.10),
+                color: Colors.red.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.red.withOpacity(0.20)),
+                border: Border.all(color: Colors.red.withValues(alpha: 0.20)),
               ),
               child: Row(
                 children: [
@@ -2791,9 +3308,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       child: Container(
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
+          color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color.withOpacity(0.3)),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
         child: Builder(
           builder: (context) {
@@ -2817,7 +3334,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                     borderRadius: BorderRadius.circular(5),
                     boxShadow: [
                       BoxShadow(
-                        color: color.withOpacity(0.3),
+                        color: color.withValues(alpha: 0.3),
                         blurRadius: 4,
                         offset: const Offset(0, 2),
                       ),
@@ -2853,7 +3370,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                         name,
                         style: TextStyle(
                           fontSize: 11.5,
-                          color: theme.colorScheme.onSurface.withOpacity(0.85),
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.85),
                           fontWeight: FontWeight.w600,
                           height: 1.2,
                         ),
@@ -2865,9 +3382,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
-                            color: packageTypeColor.withOpacity(0.12),
+                            color: packageTypeColor.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: packageTypeColor.withOpacity(0.35)),
+                            border: Border.all(color: packageTypeColor.withValues(alpha: 0.35)),
                           ),
                           child: Text(
                             packageType,
@@ -2896,7 +3413,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                         letterSpacing: -0.4,
                       ),
                     ),
-                    Icon(Icons.chevron_right_rounded, size: 18, color: color.withOpacity(0.6)),
+                    Icon(Icons.chevron_right_rounded, size: 18, color: color.withValues(alpha: 0.6)),
                   ],
                 ),
               ],
@@ -2941,126 +3458,249 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
 
   Widget _buildSearchModeSelector(ThemeData theme, DataService ds, SmartSearchService ss) {
     final isDark = theme.brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1F2732) : const Color(0xFFEFF4FA),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withOpacity(0.10)
-              : const Color(0xFFD6E0EB),
-        ),
-      ),
-      child: Row(
-        children: SearchMode.values.map((mode) {
-          final isSelected = _searchMode == mode;
-          final unselectedTextColor = isDark ? const Color(0xFFC5D1DE) : const Color(0xFF41566E);
-          final selectedGradient = mode == SearchMode.smart
-              ? const LinearGradient(
-                  colors: [Color(0xFF3A82F7), Color(0xFF2456D5)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : null;
+    final primary = theme.colorScheme.primary;
+    final isPro = Provider.of<AuthService>(context, listen: false).isPro;
 
-          return Expanded(
-            child: GestureDetector(
-              onTap: () {
-                setState(() => _searchMode = mode);
-                ss.setSearchMode(mode);
-                // Reset hint animation for the new mode
-                _hintIndex = 0;
-                _hintCharCount = 0;
-                _hintPhase = 0;
-                _startHintCycle();
-                if (_searchController.text.trim().isEmpty) {
-                  ss.clearSearch();
-                }
-              },
-              child: mode == SearchMode.smart
-                  ? _SnakeBorderContainer(
-                      isSelected: isSelected,
-                      isDark: isDark,
-                      selectedGradient: selectedGradient,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            _getModeIcon(mode),
-                            size: 16,
-                            color: isSelected
-                                ? Colors.white
-                                : unselectedTextColor,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            _getModeLabel(mode),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                              color: isSelected
-                                  ? Colors.white
-                                  : unselectedTextColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    )
-                  : AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      padding: const EdgeInsets.symmetric(vertical: 10),
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? theme.colorScheme.primary
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(8),
-                        border: isSelected
-                            ? Border.all(
-                                color: theme.colorScheme.primary,
-                              )
-                            : null,
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: theme.colorScheme.primary
-                                      .withOpacity(isDark ? 0.28 : 0.20),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
+    return AnimatedBuilder(
+      animation: Listenable.merge([pulseAnim, sspMotionController]),
+      builder: (context, child) {
+        return Container(
+          key: _searchModeSelectorKey,
+          height: 48,
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isDark ? Colors.white.withOpacity(0.06) : Colors.grey.withOpacity(0.12),
+              width: 1,
+            ),
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return Stack(
+                children: [
+                  // Smooth sliding capsule selector
+                  AnimatedAlign(
+                    duration: const Duration(milliseconds: 350),
+                    curve: Curves.easeOutBack,
+                    alignment: _searchMode == SearchMode.normal
+                        ? Alignment.centerLeft
+                        : Alignment.centerRight,
+                    child: FractionallySizedBox(
+                      widthFactor: 0.5,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          gradient: _searchMode == SearchMode.smart
+                              ? const LinearGradient(
+                                  colors: [
+                                    Color(0xFF1E3A8A), // Deep Blue
+                                    Color(0xFF2563EB), // Royal Blue
+                                    Color(0xFF0EA5E9), // Sky Blue / Cyan
+                                  ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                )
+                              : LinearGradient(
+                                  colors: [
+                                    primary,
+                                    primary.withOpacity(0.85),
+                                  ],
                                 ),
-                              ]
-                            : null,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            _getModeIcon(mode),
-                            size: 16,
-                            color: isSelected
-                                ? Colors.white
-                                : unselectedTextColor,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            _getModeLabel(mode),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                              color: isSelected
-                                  ? Colors.white
-                                  : unselectedTextColor,
+                          boxShadow: [
+                            BoxShadow(
+                              color: (_searchMode == SearchMode.smart ? const Color(0xFF2563EB) : primary)
+                                  .withOpacity(0.35 + 0.08 * math.sin(sspMotionController.value * 2 * math.pi)),
+                              blurRadius: 8 + 4 * math.sin(sspMotionController.value * 2 * math.pi),
+                              spreadRadius: _searchMode == SearchMode.smart ? 0.5 : 0,
+                              offset: const Offset(0, 1.5),
                             ),
+                          ],
+                          border: _searchMode == SearchMode.smart
+                              ? Border.all(
+                                  color: Colors.white.withOpacity(0.3 + 0.15 * math.sin(sspMotionController.value * 2 * math.pi)),
+                                  width: 1,
+                                )
+                              : null,
+                        ),
+                        child: CustomPaint(
+                          painter: _CyberFlowPainter(
+                            animationValue: sspMotionController.value,
+                            isSmartMode: _searchMode == SearchMode.smart,
+                            color: Colors.white,
                           ),
-                        ],
+                          child: const SizedBox.expand(),
+                        ),
                       ),
                     ),
+                  ),
+                  // Clickable Tab Buttons
+                  Row(
+                    children: SearchMode.values.map((mode) {
+                      final isSelected = _searchMode == mode;
+                      final isSmart = mode == SearchMode.smart;
+                      final labelColor = isSelected
+                          ? Colors.white
+                          : (isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B));
+
+                      Widget labelWidget = Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          isSmart
+                              ? _buildAnimatedSmartSearchIcon(isSelected, labelColor, theme)
+                              : Icon(
+                                  Icons.search_rounded,
+                                  size: 16,
+                                  color: labelColor,
+                                ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _getModeLabel(mode, isPro: isPro),
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
+                              color: labelColor,
+                              letterSpacing: 0.15,
+                            ),
+                          ),
+                        ],
+                      );
+
+                      if (!isSelected && isSmart) {
+                        labelWidget = _buildUnselectedSSPAnimation(
+                          child: labelWidget,
+                          theme: theme,
+                          isDark: isDark,
+                        );
+                      }
+
+                      return Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () async {
+                            if (mode == SearchMode.smart) {
+                              final hasAccess = await AiUsageTrackerService.checkAiAccess();
+                              if (mounted) {
+                                setState(() {
+                                  _hasAiAccess = hasAccess;
+                                });
+                              }
+                              if (!hasAccess) {
+                                if (mounted) {
+                                  _showAiAccessDeniedDialog(context);
+                                }
+                                return;
+                              }
+                            }
+                            setState(() => _searchMode = mode);
+                            ss.setSearchMode(mode);
+                            if (_searchController.text.trim().isEmpty) {
+                              ss.clearSearch();
+                            }
+                          },
+                          child: Center(child: labelWidget),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildUnselectedSSPAnimation({
+    required Widget child,
+    required ThemeData theme,
+    required bool isDark,
+  }) {
+    return AnimatedBuilder(
+      animation: sspMotionController,
+      builder: (context, childWidget) {
+        // Slow soft breathing glow value between 0.05 and 0.20
+        final pulse = 0.06 + 0.07 * math.sin(sspMotionController.value * 2 * math.pi);
+        // Slowly shifting gradient stops
+        final sheenVal = -2.5 + (sspMotionController.value * 5.0);
+
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            color: const Color(0xFF0EA5E9).withOpacity(pulse),
+            border: Border.all(
+              color: const Color(0xFF0EA5E9).withOpacity(pulse * 1.5),
+              width: 0.8,
+            ),
+          ),
+          child: ShaderMask(
+            shaderCallback: (bounds) {
+              return LinearGradient(
+                begin: Alignment(sheenVal - 0.5, -1.0),
+                end: Alignment(sheenVal + 0.5, 1.0),
+                colors: [
+                  Colors.white.withOpacity(0.0),
+                  Colors.white.withOpacity(0.15),
+                  Colors.white.withOpacity(0.95),
+                  Colors.white.withOpacity(0.15),
+                  Colors.white.withOpacity(0.0),
+                ],
+                stops: const [0.0, 0.35, 0.5, 0.65, 1.0],
+              ).createShader(bounds);
+            },
+            blendMode: BlendMode.srcATop,
+            child: childWidget,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+
+  Widget _buildAnimatedSmartSearchIcon(bool isSelected, Color unselectedColor, ThemeData theme) {
+    final primary = theme.colorScheme.primary;
+    
+    return AnimatedBuilder(
+      animation: sspMotionController,
+      builder: (context, child) {
+        final angle = sspMotionController.value * 2 * math.pi;
+        final scale = 1.0 + 0.22 * math.sin(sspMotionController.value * 2 * math.pi);
+        
+        if (isSelected) {
+          return Transform.scale(
+            scale: scale,
+            child: Transform.rotate(
+              angle: -angle * 1.5,
+              child: const Icon(
+                Icons.auto_awesome,
+                size: 16,
+                color: Colors.white,
+              ),
             ),
           );
-        }).toList(),
-      ),
+        }
+        
+        final lerpedColor = Color.lerp(
+          Colors.amber,
+          primary,
+          (math.sin(sspMotionController.value * 2 * math.pi) + 1.0) / 2.0
+        )!;
+        
+        return Transform.scale(
+          scale: scale,
+          child: Transform.rotate(
+            angle: angle,
+            child: Icon(
+              Icons.auto_awesome,
+              size: 16,
+              color: lerpedColor,
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -3073,23 +3713,21 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     }
   }
 
-  String _getModeLabel(SearchMode mode) {
+  String _getModeLabel(SearchMode mode, {bool isPro = false}) {
     switch (mode) {
       case SearchMode.normal:
         return 'Normal Search';
       case SearchMode.smart:
-        return 'Smart Search';
+        return isPro ? 'SmartSearch Pro' : 'Smart Search';
     }
   }
 
   String _getSearchHint() {
-    final hints = _searchMode == SearchMode.smart
-        ? _smartHintExamples
-        : _normalHintExamples;
-    final current = hints[_hintIndex % hints.length];
-    final chars = _hintCharCount.clamp(0, current.length);
-    if (chars == 0) return '';
-    return current.substring(0, chars);
+    if (_searchMode == SearchMode.smart) {
+      return 'Describe the clinical case details (e.g. procedure, symptoms)...';
+    } else {
+      return 'Search by package code, name, or speciality...';
+    }
   }
 
   Widget _buildPackageListDropdown(BuildContext context, DataService dataService, ThemeData theme) {
@@ -3106,12 +3744,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       animation: pulseAnim,
       builder: (context, child) {
         return Container(
+          key: _packageListDropdownKey,
           width: double.infinity,
           decoration: BoxDecoration(
             color: theme.cardTheme.color,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: theme.colorScheme.primary.withOpacity(0.3),
+              color: theme.colorScheme.primary.withValues(alpha: 0.3),
               width: 1,
             ),
           ),
@@ -3227,14 +3866,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           decoration: BoxDecoration(
             color: isSelected ? primary : theme.cardTheme.color,
             borderRadius: BorderRadius.circular(30),
-            border: Border.all(color: isSelected ? primary : theme.dividerColor.withOpacity(0.5)),
+            border: Border.all(color: isSelected ? primary : theme.dividerColor.withValues(alpha: 0.5)),
             boxShadow: isSelected ? [
-              BoxShadow(color: primary.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 2))
+              BoxShadow(color: primary.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 2))
             ] : [],
           ),
           child: Icon(
             icon,
-            color: isSelected ? Colors.white : theme.colorScheme.onSurface.withOpacity(0.6),
+            color: isSelected ? Colors.white : theme.colorScheme.onSurface.withValues(alpha: 0.6),
             size: 20,
           ),
         ),
@@ -3259,7 +3898,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           border: Border.all(color: Colors.orange.shade200),
           boxShadow: [
             BoxShadow(
-              color: Colors.orange.withOpacity(0.1),
+              color: Colors.orange.withValues(alpha: 0.1),
               blurRadius: 10,
               offset: const Offset(0, 4),
             )
@@ -3270,7 +3909,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.orange.withOpacity(0.2),
+                color: Colors.orange.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(Icons.system_update, color: Colors.deepOrange),
@@ -3351,12 +3990,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isDark
-                ? theme.colorScheme.primary.withOpacity(0.15)
-                : theme.colorScheme.primary.withOpacity(0.12),
+                ? theme.colorScheme.primary.withValues(alpha: 0.15)
+                : theme.colorScheme.primary.withValues(alpha: 0.12),
           ),
           boxShadow: isDark ? [] : [
             BoxShadow(
-              color: theme.colorScheme.primary.withOpacity(0.06),
+              color: theme.colorScheme.primary.withValues(alpha: 0.06),
               blurRadius: 16,
               offset: const Offset(0, 4),
             ),
@@ -3383,9 +4022,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    theme.dividerColor.withOpacity(0),
-                    theme.dividerColor.withOpacity(0.5),
-                    theme.dividerColor.withOpacity(0),
+                    theme.dividerColor.withValues(alpha: 0),
+                    theme.dividerColor.withValues(alpha: 0.5),
+                    theme.dividerColor.withValues(alpha: 0),
                   ],
                 ),
               ),
@@ -3409,9 +4048,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    theme.dividerColor.withOpacity(0),
-                    theme.dividerColor.withOpacity(0.5),
-                    theme.dividerColor.withOpacity(0),
+                    theme.dividerColor.withValues(alpha: 0),
+                    theme.dividerColor.withValues(alpha: 0.5),
+                    theme.dividerColor.withValues(alpha: 0),
                   ],
                 ),
               ),
@@ -3450,7 +4089,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             Container(
               padding: const EdgeInsets.all(5),
               decoration: BoxDecoration(
-                color: color.withOpacity(isDark ? 0.15 : 0.10),
+                color: color.withValues(alpha: isDark ? 0.15 : 0.10),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(icon, size: 14, color: color),
@@ -3533,7 +4172,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                  selected: isActive,
                  onSelected: (_) => _showFilterBottomSheet(context, dataService, field, label.toUpperCase(), theme),
                  backgroundColor: theme.cardTheme.color,
-                 selectedColor: theme.colorScheme.primary.withOpacity(0.1),
+                 selectedColor: theme.colorScheme.primary.withValues(alpha: 0.1),
                  labelStyle: TextStyle(
                    color: isActive ? theme.colorScheme.primary : theme.colorScheme.onSurface,
                    fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
@@ -3541,7 +4180,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                  ),
                  checkmarkColor: theme.colorScheme.primary,
                  side: BorderSide(
-                   color: isActive ? theme.colorScheme.primary : theme.dividerColor.withOpacity(0.5)
+                   color: isActive ? theme.colorScheme.primary : theme.dividerColor.withValues(alpha: 0.5)
                  ),
                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -3570,7 +4209,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         decoration: BoxDecoration(
           color: theme.cardTheme.color,
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: isDestructive ? Colors.red.withOpacity(0.3) : theme.dividerColor),
+          border: Border.all(color: isDestructive ? Colors.red.withValues(alpha: 0.3) : theme.dividerColor),
         ),
         child: Row(
           children: [
@@ -3626,16 +4265,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         boxShadow: isDark ? [] : [
           BoxShadow(
             color: smartMode
-                ? smartAccent.withOpacity(0.10)
-                : Colors.grey.withOpacity(0.05),
+                ? smartAccent.withValues(alpha: 0.10)
+                : Colors.grey.withValues(alpha: 0.05),
             blurRadius: smartMode ? 22 : 15,
             offset: Offset(0, smartMode ? 8 : 5),
           )
         ],
         border: Border.all(
           color: smartMode
-              ? smartAccent.withOpacity(isDark ? 0.45 : 0.35)
-              : theme.dividerColor.withOpacity(0.5),
+              ? smartAccent.withValues(alpha: isDark ? 0.45 : 0.35)
+              : theme.dividerColor.withValues(alpha: 0.5),
           width: smartMode ? 1.2 : 1,
         ),
       ),
@@ -3778,7 +4417,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                                     fontWeight: FontWeight.w400,
                                     fontSize: 14,
                                     height: 1.3,
-                                    color: theme.colorScheme.onSurface.withOpacity(0.82),
+                                    color: theme.colorScheme.onSurface.withValues(alpha: 0.82),
                                   ),
                                 ),
                               );
@@ -3795,9 +4434,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: packageTypeColor.withOpacity(0.12),
+                                    color: packageTypeColor.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: packageTypeColor.withOpacity(0.35)),
+                                    border: Border.all(color: packageTypeColor.withValues(alpha: 0.35)),
                                   ),
                                   child: Text(
                                     packageType,
@@ -3812,9 +4451,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: Colors.orange.withOpacity(0.12),
+                                    color: Colors.orange.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(color: Colors.orange.withOpacity(0.35)),
+                                    border: Border.all(color: Colors.orange.withValues(alpha: 0.35)),
                                   ),
                                   child: const Text(
                                     'Stand Alone',
@@ -3829,7 +4468,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: theme.colorScheme.primary.withOpacity(0.10),
+                                    color: theme.colorScheme.primary.withValues(alpha: 0.10),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
@@ -3845,7 +4484,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: theme.colorScheme.surfaceVariant.withOpacity(0.55),
+                                    color: theme.colorScheme.surfaceVariant.withValues(alpha: 0.55),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
@@ -3861,7 +4500,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
-                                    color: Colors.indigo.withOpacity(0.12),
+                                    color: Colors.indigo.withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Text(
@@ -3885,7 +4524,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             style: theme.textTheme.bodySmall?.copyWith(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
-                              color: theme.colorScheme.onSurface.withOpacity(0.65),
+                              color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
                             ),
                           ),
                         ],
@@ -3894,7 +4533,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                   },
                 ),
                 const SizedBox(height: 16),
-                Divider(height: 1, color: theme.dividerColor.withOpacity(0.5)),
+                Divider(height: 1, color: theme.dividerColor.withValues(alpha: 0.5)),
                 const SizedBox(height: 16),
                 Row(
                   children: [
@@ -3905,8 +4544,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
-                                color: Colors.red.withOpacity(0.1),
-                                border: Border.all(color: Colors.red.withOpacity(0.3)),
+                                color: Colors.red.withValues(alpha: 0.1),
+                                border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
                                 borderRadius: BorderRadius.circular(8),
                               ),
                               child: Row(
@@ -3959,7 +4598,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceVariant.withOpacity(0.5),
+        color: theme.colorScheme.surfaceVariant.withValues(alpha: 0.5),
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(
@@ -3978,9 +4617,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Text(
         label.toUpperCase(),
@@ -4003,7 +4642,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.amber.withOpacity(0.2),
+                color: Colors.amber.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.workspace_premium_rounded, color: Colors.amber, size: 48),
@@ -4065,7 +4704,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             ),
             onPressed: () {
                Navigator.pop(context);
-               Navigator.pushNamed(context, '/settings');
+               Navigator.push(context, SlideUpRoute(page: const SettingsScreen()));
             },
             child: const Text('Renew Now'),
           ),
@@ -4104,7 +4743,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             ),
             onPressed: () {
                Navigator.pop(context);
-               Navigator.pushNamed(context, '/settings');
+               Navigator.push(context, SlideUpRoute(page: const SettingsScreen()));
             },
             child: const Text('Upgrade Again'),
           ),
@@ -4124,7 +4763,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF4F46E5).withOpacity(0.15),
+                color: const Color(0xFF4F46E5).withValues(alpha: 0.15),
                 shape: BoxShape.circle,
               ),
               child: const Icon(Icons.auto_awesome_rounded, color: Color(0xFF4F46E5), size: 48),
@@ -4184,7 +4823,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
             ),
           ],
         ),
-        backgroundColor: theme.colorScheme.primary.withOpacity(0.9),
+        backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.9),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 80),
@@ -4283,7 +4922,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                       child: ListView.separated(
                         controller: scrollController,
                         itemCount: uniqueValues.length,
-                        separatorBuilder: (_, __) => Divider(height: 1, color: theme.dividerColor.withOpacity(0.5)),
+                        separatorBuilder: (_, __) => Divider(height: 1, color: theme.dividerColor.withValues(alpha: 0.5)),
                         itemBuilder: (context, index) {
                            final val = uniqueValues[index];
                            final isSelected = dataService.activeFilters[field]?.contains(val) ?? false;
@@ -4326,7 +4965,167 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
       },
     );
   }
+
+  Widget _buildProSettingsPanel(ThemeData theme) {
+    final isDark = theme.brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC);
+    final borderColor = isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: borderColor, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.tune_rounded, color: theme.colorScheme.primary, size: 18),
+              const SizedBox(width: 8),
+              Text(
+                'AI Case Configuration (Pre-Filters)',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                  letterSpacing: 0.2,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Text(
+                  'Active Brain',
+                  style: TextStyle(
+                    color: Color(0xFFD97706),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildConfigLabel(theme, 'Target Scheme'),
+                    const SizedBox(height: 6),
+                    _buildConfigSegment(
+                      options: ['MAA Yojana', 'PMJAY'],
+                      selected: _sspScheme == 'maa' ? 'MAA Yojana' : 'PMJAY',
+                      onChanged: (val) {
+                        setState(() {
+                          _sspScheme = val == 'MAA Yojana' ? 'maa' : 'pmjay';
+                        });
+                      },
+                      theme: theme,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildConfigLabel(theme, 'Patient Type'),
+                    const SizedBox(height: 6),
+                    _buildConfigSegment(
+                      options: ['Adult', 'Pediatric'],
+                      selected: _sspPatientType,
+                      onChanged: (val) {
+                        setState(() {
+                          _sspPatientType = val;
+                        });
+                      },
+                      theme: theme,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConfigLabel(ThemeData theme, String text) {
+    return Text(
+      text,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.hintColor.withValues(alpha: 0.7),
+        fontWeight: FontWeight.w700,
+        fontSize: 11,
+      ),
+    );
+  }
+
+  Widget _buildConfigSegment({
+    required List<String> options,
+    required String selected,
+    required ValueChanged<String> onChanged,
+    required ThemeData theme,
+  }) {
+    final isDark = theme.brightness == Brightness.dark;
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.all(2.5),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: options.map((opt) {
+          final isSelected = opt == selected;
+          return Expanded(
+            child: GestureDetector(
+              onTap: () => onChanged(opt),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isSelected
+                      ? (opt == 'MAA Yojana' || opt == 'PMJAY'
+                          ? theme.colorScheme.primary
+                          : const Color(0xFFF59E0B))
+                      : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  opt,
+                  style: TextStyle(
+                    color: isSelected ? Colors.white : (isDark ? Colors.grey.shade400 : Colors.grey.shade600),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
 }
+
 
 class _NoInternetSmartSearchScreen extends StatelessWidget {
   const _NoInternetSmartSearchScreen();
@@ -4378,45 +5177,47 @@ class _NoInternetSmartSearchScreen extends StatelessWidget {
   }
 }
 
-class _SnakeBorderContainer extends StatefulWidget {
-  final Widget child;
-  final bool isSelected;
-  final bool isDark;
-  final LinearGradient? selectedGradient;
-  
-  const _SnakeBorderContainer({
-    Key? key,
-    required this.child,
-    required this.isSelected,
-    required this.isDark,
-    this.selectedGradient,
-  }) : super(key: key);
 
-  @override
-  State<_SnakeBorderContainer> createState() => _SnakeBorderContainerState();
+
+// ── Neural Network Ambient Motion Graphics Backdrop widgets ──
+
+class _NeuralNode {
+  double x, y;
+  double vx, vy;
+  _NeuralNode(this.x, this.y, this.vx, this.vy);
 }
 
-class _SnakeBorderContainerState extends State<_SnakeBorderContainer> with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
+class _NeuralNodesBackdrop extends StatefulWidget {
+  final Color color;
+  const _NeuralNodesBackdrop({required this.color});
+
+  @override
+  State<_NeuralNodesBackdrop> createState() => _NeuralNodesBackdropState();
+}
+
+class _NeuralNodesBackdropState extends State<_NeuralNodesBackdrop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  final List<_NeuralNode> _nodes = [];
+  final int _numNodes = 14;
 
   @override
   void initState() {
     super.initState();
-    
-    // Listen for asynchronous security threats (e.g. from Talsec)
-    if (!kIsWeb) {
-      SecurityManager.threatCauseNotifier.addListener(() => setState(() {}));
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 10),
+    )..repeat();
+
+    final r = math.Random();
+    for (int i = 0; i < _numNodes; i++) {
+      _nodes.add(_NeuralNode(
+        r.nextDouble(),
+        r.nextDouble(),
+        (r.nextDouble() - 0.5) * 0.006, // slow, organic drift
+        (r.nextDouble() - 0.5) * 0.006,
+      ));
     }
-
-    // A slightly slower, continuous animation for an elegant standby look
-    _controller = AnimationController(vsync: this, duration: const Duration(seconds: 3));
-    _controller.repeat();
-  }
-
-  @override
-  void didUpdateWidget(covariant _SnakeBorderContainer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    // Animation runs continuously now, no toggle needed
   }
 
   @override
@@ -4430,84 +5231,431 @@ class _SnakeBorderContainerState extends State<_SnakeBorderContainer> with Singl
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
-        if (!widget.isSelected) {
-          // Smooth triangle wave 0→1→0 for a breathing effect
-          double t = _controller.value <= 0.5
-              ? (_controller.value / 0.5)
-              : ((1.0 - _controller.value) / 0.5);
-          double easedT = Curves.easeInOut.transform(t);
-
-          // Pulsing glow opacity
-          double glowOpacity = easedT * (widget.isDark ? 0.45 : 0.25);
-          // Subtle scale pulse: 1.0 → 1.03 → 1.0
-          double scale = 1.0 + (easedT * 0.03);
-
-          return Transform.scale(
-            scale: scale,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                boxShadow: [
-                  BoxShadow(
-                    color: (widget.isDark ? const Color(0xFF3B82F6) : Theme.of(context).colorScheme.primary).withOpacity(glowOpacity),
-                    blurRadius: 12 + (easedT * 6),
-                    spreadRadius: easedT * 2,
-                  ),
-                ],
-              ),
-              child: widget.child,
-            ),
-          );
+        for (var node in _nodes) {
+          node.x = (node.x + node.vx) % 1.0;
+          if (node.x < 0) node.x += 1.0;
+          node.y = (node.y + node.vy) % 1.0;
+          if (node.y < 0) node.y += 1.0;
         }
 
-        // Selected: Full neon snake border effect
-        return Container(
-          // 2px border when selected
-          padding: const EdgeInsets.all(2.0), 
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            // Sweeping snake border!
-            gradient: SweepGradient(
-                center: Alignment.center,
-                startAngle: 0.0,
-                endAngle: 2 * 3.141592653589793,
-                colors: widget.isDark ? const [
-                  Colors.transparent,
-                  Colors.transparent,
-                  Color(0xFF60A5FA), // bright tail
-                  Colors.white,      // bright head
-                  Colors.transparent,
-                ] : const [
-                  Colors.transparent,
-                  Colors.transparent,
-                  Color(0xFF93C5FD), // light blue tail
-                  Color(0xFF3B82F6), // vibrant blue head
-                  Colors.transparent,
-                ],
-                stops: const [0.0, 0.5, 0.9, 1.0, 1.0],
-                transform: GradientRotation(_controller.value * 2 * 3.141592653589793),
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF2C65E8).withOpacity(widget.isDark ? 0.28 : 0.15),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Container(
-            decoration: BoxDecoration(
-              // Fill background inside the border
-              gradient: widget.selectedGradient,
-              borderRadius: BorderRadius.circular(6), 
-            ),
-            // compensate for 2px border pad so visual size looks exact same as normal tab
-            padding: const EdgeInsets.symmetric(vertical: 8), 
-            child: widget.child,
-          ),
+        return CustomPaint(
+          painter: _NeuralPainter(_nodes, widget.color),
+          child: const SizedBox.expand(),
         );
       },
     );
   }
+}
+
+class _NeuralPainter extends CustomPainter {
+  final List<_NeuralNode> nodes;
+  final Color color;
+  _NeuralPainter(this.nodes, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color.withValues(alpha: 0.12)
+      ..strokeWidth = 0.8;
+      
+    final dotPaint = Paint()
+      ..color = color.withValues(alpha: 0.20)
+      ..style = PaintingStyle.fill;
+
+    for (int i = 0; i < nodes.length; i++) {
+      final n1 = nodes[i];
+      final p1 = Offset(n1.x * size.width, n1.y * size.height);
+      
+      canvas.drawCircle(p1, 2.0, dotPaint);
+      
+      for (int j = i + 1; j < nodes.length; j++) {
+        final n2 = nodes[j];
+        final p2 = Offset(n2.x * size.width, n2.y * size.height);
+        
+        final dx = p1.dx - p2.dx;
+        final dy = p1.dy - p2.dy;
+        final distSq = dx * dx + dy * dy;
+        final maxDist = size.width * 0.35;
+        final maxDistSq = maxDist * maxDist;
+        
+        if (distSq < maxDistSq) {
+          final dist = math.sqrt(distSq);
+          final opacity = (1.0 - (dist / maxDist)).clamp(0.0, 1.0) * 0.10;
+          paint.color = color.withValues(alpha: opacity);
+          canvas.drawLine(p1, p2, paint);
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
+}
+
+class _ClinicalScenarioCard extends StatefulWidget {
+  final String title;
+  final String badgeText;
+  final String description;
+  final String fullQuery;
+  final IconData icon;
+  final Color accentColor;
+  final VoidCallback onTap;
+
+  const _ClinicalScenarioCard({
+    Key? key,
+    required this.title,
+    required this.badgeText,
+    required this.description,
+    required this.fullQuery,
+    required this.icon,
+    required this.accentColor,
+    required this.onTap,
+  }) : super(key: key);
+
+  @override
+  State<_ClinicalScenarioCard> createState() => _ClinicalScenarioCardState();
+}
+
+class _ClinicalScenarioCardState extends State<_ClinicalScenarioCard> with SingleTickerProviderStateMixin {
+  bool _isHovered = false;
+  late AnimationController _hoverController;
+  late Animation<double> _scaleAnimation;
+  late Animation<double> _glowAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _hoverController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    );
+    _scaleAnimation = Tween<double>(begin: 1.0, end: 1.03).animate(
+      CurvedAnimation(parent: _hoverController, curve: Curves.easeOutCubic),
+    );
+    _glowAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _hoverController, curve: Curves.easeOutCubic),
+    );
+  }
+
+  @override
+  void dispose() {
+    _hoverController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    
+    return MouseRegion(
+      onEnter: (_) {
+        setState(() => _isHovered = true);
+        _hoverController.forward();
+      },
+      onExit: (_) {
+        setState(() => _isHovered = false);
+        _hoverController.reverse();
+      },
+      child: AnimatedBuilder(
+        animation: _hoverController,
+        builder: (context, child) {
+          return Transform.scale(
+            scale: _scaleAnimation.value,
+            child: Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                boxShadow: [
+                  BoxShadow(
+                    color: Color.lerp(
+                      Colors.black.withOpacity(isDark ? 0.15 : 0.03),
+                      widget.accentColor.withOpacity(isDark ? 0.25 : 0.08),
+                      _glowAnimation.value
+                    )!,
+                    blurRadius: 6 + (_glowAnimation.value * 6),
+                    spreadRadius: _glowAnimation.value * 0.5,
+                    offset: Offset(0, 2 + (_glowAnimation.value * 2)),
+                  ),
+                ],
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 8.0, sigmaY: 8.0),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: isDark 
+                          ? Color.lerp(
+                              const Color(0xFF1E293B).withOpacity(0.55),
+                              const Color(0xFF2E3B52).withOpacity(0.75),
+                              _glowAnimation.value
+                            )
+                          : Color.lerp(
+                              Colors.white.withOpacity(0.65),
+                              const Color(0xFFF1F5F9).withOpacity(0.85),
+                              _glowAnimation.value
+                            ),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: Color.lerp(
+                          isDark ? Colors.white.withOpacity(0.08) : Colors.grey.withOpacity(0.15),
+                          widget.accentColor.withOpacity(0.5),
+                          _glowAnimation.value
+                        )!,
+                        width: 1 + (_glowAnimation.value * 0.5),
+                      ),
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: widget.onTap,
+                        onHighlightChanged: (highlighted) {
+                          if (highlighted) {
+                            _hoverController.forward();
+                          } else if (!_isHovered) {
+                            _hoverController.reverse();
+                          }
+                        },
+                        borderRadius: BorderRadius.circular(16),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    padding: const EdgeInsets.all(7),
+                                    decoration: BoxDecoration(
+                                      color: widget.accentColor.withOpacity(_isHovered ? 0.22 : 0.12),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: widget.accentColor.withOpacity(_isHovered ? 0.4 : 0.15),
+                                        width: 1,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      widget.icon, 
+                                      color: widget.accentColor, 
+                                      size: 16
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      widget.title,
+                                      style: theme.textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 13.5,
+                                        color: theme.colorScheme.onSurface,
+                                        letterSpacing: -0.1,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: widget.accentColor.withOpacity(0.1),
+                                      borderRadius: BorderRadius.circular(6),
+                                      border: Border.all(
+                                        color: widget.accentColor.withOpacity(0.2),
+                                        width: 0.8,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      widget.badgeText,
+                                      style: TextStyle(
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.w800,
+                                        color: widget.accentColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Expanded(
+                                child: Text(
+                                  widget.description,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontSize: 11,
+                                    color: theme.colorScheme.onSurface.withOpacity(isDark ? 0.75 : 0.65),
+                                    height: 1.4,
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  AnimatedDefaultTextStyle(
+                                    duration: const Duration(milliseconds: 200),
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: _isHovered ? widget.accentColor : theme.colorScheme.primary.withOpacity(0.85),
+                                    ),
+                                    child: const Text('Run Case'),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    transform: Matrix4.translationValues(_isHovered ? 3.0 : 0.0, 0.0, 0.0),
+                                    child: Icon(
+                                      Icons.arrow_forward_rounded,
+                                      color: _isHovered ? widget.accentColor : theme.colorScheme.primary.withOpacity(0.85),
+                                      size: 12,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _LaserBorderPainter extends CustomPainter {
+  final double progress;
+  final bool isLaserActive;
+  final Color laserColor;
+
+  _LaserBorderPainter({
+    required this.progress,
+    required this.isLaserActive,
+    required this.laserColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!isLaserActive) return;
+
+    final RRect rrect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0, 0, size.width, size.height),
+      const Radius.circular(16),
+    );
+
+    final bgPaint = Paint()
+      ..color = laserColor.withOpacity(0.12)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    canvas.drawRRect(rrect, bgPaint);
+
+    final path = Path()..addRRect(rrect);
+    final PathMetrics pathMetrics = path.computeMetrics();
+    if (pathMetrics.isEmpty) return;
+
+    final PathMetric metric = pathMetrics.first;
+    final double pathLength = metric.length;
+
+    final double segmentLength = pathLength * 0.22;
+    final double start = progress * pathLength;
+    
+    Path laserPath;
+    if (start + segmentLength <= pathLength) {
+      laserPath = metric.extractPath(start, start + segmentLength);
+    } else {
+      laserPath = metric.extractPath(start, pathLength);
+      laserPath.addPath(metric.extractPath(0, (start + segmentLength) % pathLength), Offset.zero);
+    }
+
+    final laserPaint = Paint()
+      ..color = laserColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round;
+
+    final shadowPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4.5
+      ..strokeCap = StrokeCap.round
+      ..color = laserColor.withOpacity(0.25)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
+    canvas.drawPath(laserPath, shadowPaint);
+
+    canvas.drawPath(laserPath, laserPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _LaserBorderPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.isLaserActive != isLaserActive ||
+      oldDelegate.laserColor != laserColor;
+}
+
+class _CyberFlowPainter extends CustomPainter {
+  final double animationValue;
+  final bool isSmartMode;
+  final Color color;
+
+  _CyberFlowPainter({
+    required this.animationValue,
+    required this.isSmartMode,
+    required this.color,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (!isSmartMode) return;
+
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+
+    final double waveLength = size.width;
+    final double waveHeight = size.height * 0.15;
+    final double midY = size.height * 0.5;
+
+    final path1 = Path();
+    for (double x = 0; x <= size.width; x += 3) {
+      final double relativeX = x / waveLength;
+      final double y = midY +
+          waveHeight *
+              math.sin(relativeX * 2 * math.pi + animationValue * 2 * math.pi);
+      if (x == 0) {
+        path1.moveTo(x, y);
+      } else {
+        path1.lineTo(x, y);
+      }
+    }
+    paint.color = const Color(0xFF0EA5E9).withOpacity(0.22);
+    canvas.drawPath(path1, paint);
+
+    final path2 = Path();
+    for (double x = 0; x <= size.width; x += 3) {
+      final double relativeX = x / waveLength;
+      final double y = midY +
+          waveHeight *
+              0.8 *
+              math.cos(relativeX * 2 * math.pi - animationValue * 2 * math.pi);
+      if (x == 0) {
+        path2.moveTo(x, y);
+      } else {
+        path2.lineTo(x, y);
+      }
+    }
+    paint.color = Colors.white.withOpacity(0.15);
+    canvas.drawPath(path2, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _CyberFlowPainter oldDelegate) =>
+      oldDelegate.animationValue != animationValue ||
+      oldDelegate.isSmartMode != isSmartMode;
 }

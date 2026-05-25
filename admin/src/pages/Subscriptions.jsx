@@ -128,7 +128,7 @@ const Subscriptions = () => {
           'subscription.status': 'none',
           'subscription.grantedBy': null,
           'subscription.endDate': null,
-          'aiLimit': 15000,
+          'aiLimit': 10000,
         });
         toast.success(`🔒 Pro revoked from ${user.fullName || 'user'}`);
       } else {
@@ -385,7 +385,7 @@ const Subscriptions = () => {
               <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>
                 <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase' }}>Token Limit</label>
                 <strong style={{ display: 'block', fontSize: '1rem', marginTop: '0.2rem' }}>
-                  {selectedUser.subPlan === 'pro' ? '50,000' : '15,000'} /day
+                  {selectedUser.subPlan === 'pro' ? '50,000' : '10,000'} /day
                 </strong>
               </div>
               <div style={{ border: '1px solid var(--border-color)', borderRadius: '10px', padding: '0.65rem 0.75rem' }}>

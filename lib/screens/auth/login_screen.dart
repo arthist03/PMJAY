@@ -212,7 +212,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
+                              color: Colors.white.withValues(alpha: 0.2),
                               shape: BoxShape.circle,
                             ),
                             child: const AppLogo(size: 56),
@@ -242,7 +242,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 'Browse & search government scheme packages',
                                 style: TextStyle(
                                   fontSize: 13,
-                                  color: Colors.white.withOpacity(0.6),
+                                  color: Colors.white.withValues(alpha: 0.6),
                                   letterSpacing: 0.5,
                                 ),
                               ),
@@ -252,7 +252,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w500,
-                                  color: Colors.white.withOpacity(0.4),
+                                  color: Colors.white.withValues(alpha: 0.4),
                                   letterSpacing: 1,
                                 ),
                               ),
@@ -275,7 +275,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           borderRadius: BorderRadius.circular(24),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.05),
+                              color: Colors.black.withValues(alpha: 0.05),
                               blurRadius: 20,
                               offset: const Offset(0, 10),
                             ),
@@ -298,7 +298,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               'Sign in to continue',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7),
+                                color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                               ),
                             ),
                             const SizedBox(height: 24),
@@ -330,7 +330,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 Expanded(child: Divider(color: theme.dividerColor)),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                                  child: Text('OR', style: TextStyle(color: theme.textTheme.bodyMedium?.color?.withOpacity(0.5), fontSize: 12)),
+                                  child: Text('OR', style: TextStyle(color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.5), fontSize: 12)),
                                 ),
                                 Expanded(child: Divider(color: theme.dividerColor)),
                               ],
@@ -425,9 +425,9 @@ class _LoginScreenState extends State<LoginScreen> {
                                   padding: const EdgeInsets.all(12),
                                   width: double.infinity,
                                   decoration: BoxDecoration(
-                                    color: theme.colorScheme.error.withOpacity(0.1),
+                                    color: theme.colorScheme.error.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: theme.colorScheme.error.withOpacity(0.3)),
+                                    border: Border.all(color: theme.colorScheme.error.withValues(alpha: 0.3)),
                                   ),
                                   child: Row(
                                     children: [
@@ -451,7 +451,7 @@ class _LoginScreenState extends State<LoginScreen> {
                      child: Row(
                        mainAxisAlignment: MainAxisAlignment.center,
                        children: [
-                         Text("Don't have an account?", style: TextStyle(color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7))),
+                         Text("Don't have an account?", style: TextStyle(color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7))),
                          TextButton(
                            onPressed: () {
                              Navigator.push(context, SlideUpRoute(page: const SignupScreen()));

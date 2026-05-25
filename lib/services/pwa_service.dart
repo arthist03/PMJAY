@@ -1,13 +1,8 @@
 import 'package:flutter/foundation.dart';
-import 'dart:js_interop';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 
-@JS('isInstallPromptAvailable')
-external JSBoolean _isInstallPromptAvailableJs();
-
-@JS('promptInstall')
-external JSBoolean _promptInstallJs();
+import 'pwa_js_stub.dart' if (dart.library.js_interop) 'pwa_js_web.dart';
 
 class PwaService {
   static const String _pwaDismissedKey = 'pwa_install_dismissed';
@@ -20,7 +15,7 @@ class PwaService {
   static bool get isInstallPromptAvailable {
     if (!kIsWeb) return false;
     try {
-      final result = _isInstallPromptAvailableJs().toDart;
+      final result = isInstallPromptAvailableJs();
       debugPrint('[PWA] isInstallPromptAvailable: $result');
       return result;
     } catch (e) {
@@ -33,7 +28,7 @@ class PwaService {
   static bool promptInstall() {
     if (!kIsWeb) return false;
     try {
-      return _promptInstallJs().toDart;
+      return promptInstallJs();
     } catch (e) {
       debugPrint('[PWA] Error triggering PWA install: $e');
       return false;

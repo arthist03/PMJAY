@@ -74,7 +74,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF0080FF).withOpacity(0.25),
+                              color: const Color(0xFF0080FF).withValues(alpha: 0.25),
                               blurRadius: 16,
                               offset: const Offset(0, 6),
                             ),
@@ -120,7 +120,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                             icon: Icons.warning_amber_rounded,
                             iconColor: const Color(0xFFF59E0B),
                             iconBg: const Color(0xFFFFF7ED),
-                            borderColor: const Color(0xFFF97316).withOpacity(0.3),
+                            borderColor: const Color(0xFFF97316).withValues(alpha: 0.3),
                             bgColor: isDark ? const Color(0xFF1C1A10) : const Color(0xFFFFF7ED),
                             title: 'Not a Government App',
                             titleColor: isDark ? const Color(0xFFFBBF24) : const Color(0xFF92400E),
@@ -149,7 +149,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                             icon: Icons.auto_awesome_rounded,
                             iconColor: const Color(0xFF6366F1),
                             iconBg: isDark ? const Color(0xFF1E1B2E) : const Color(0xFFEEF2FF),
-                            borderColor: const Color(0xFF6366F1).withOpacity(isDark ? 0.25 : 0.15),
+                            borderColor: const Color(0xFF6366F1).withValues(alpha: isDark ? 0.25 : 0.15),
                             bgColor: isDark ? const Color(0xFF1E1B2E) : const Color(0xFFEEF2FF),
                             title: 'What This App Does',
                             titleColor: isDark ? const Color(0xFFA5B4FC) : const Color(0xFF3730A3),
@@ -182,7 +182,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                             icon: Icons.psychology_alt_rounded,
                             iconColor: const Color(0xFFEF4444),
                             iconBg: isDark ? const Color(0xFF1C1010) : const Color(0xFFFEF2F2),
-                            borderColor: const Color(0xFFEF4444).withOpacity(isDark ? 0.25 : 0.15),
+                            borderColor: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.25 : 0.15),
                             bgColor: isDark ? const Color(0xFF1C1010) : const Color(0xFFFEF2F2),
                             title: 'AI Accuracy Disclaimer',
                             titleColor: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
@@ -211,7 +211,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                             icon: Icons.shield_rounded,
                             iconColor: const Color(0xFF0080FF),
                             iconBg: isDark ? const Color(0xFF0F1A2E) : const Color(0xFFF0F7FF),
-                            borderColor: const Color(0xFF0080FF).withOpacity(isDark ? 0.2 : 0.1),
+                            borderColor: const Color(0xFF0080FF).withValues(alpha: isDark ? 0.2 : 0.1),
                             bgColor: isDark ? const Color(0xFF0F1A2E) : const Color(0xFFF0F7FF),
                             title: 'Your Privacy',
                             titleColor: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
@@ -240,7 +240,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                             icon: Icons.account_balance_rounded,
                             iconColor: const Color(0xFF22C55E),
                             iconBg: isDark ? const Color(0xFF0F1C14) : const Color(0xFFF0FDF4),
-                            borderColor: const Color(0xFF22C55E).withOpacity(isDark ? 0.2 : 0.15),
+                            borderColor: const Color(0xFF22C55E).withValues(alpha: isDark ? 0.2 : 0.15),
                             bgColor: isDark ? const Color(0xFF0F1C14) : const Color(0xFFF0FDF4),
                             title: 'Official Data Sources',
                             titleColor: isDark ? const Color(0xFF86EFAC) : const Color(0xFF14532D),
@@ -301,12 +301,12 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                           decoration: BoxDecoration(
                             color: isDark
-                                ? Colors.white.withOpacity(0.04)
+                                ? Colors.white.withValues(alpha: 0.04)
                                 : const Color(0xFFF1F5F9),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
                               color: _isAccepted
-                                  ? const Color(0xFF0080FF).withOpacity(0.4)
+                                  ? const Color(0xFF0080FF).withValues(alpha: 0.4)
                                   : Colors.transparent,
                             ),
                           ),
@@ -368,7 +368,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                             boxShadow: _isAccepted
                                 ? [
                                     BoxShadow(
-                                      color: const Color(0xFF0080FF).withOpacity(0.3),
+                                      color: const Color(0xFF0080FF).withValues(alpha: 0.3),
                                       blurRadius: 12,
                                       offset: const Offset(0, 4),
                                     ),
@@ -434,7 +434,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: iconColor.withOpacity(0.12),
+                  color: iconColor.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(icon, size: 18, color: iconColor),
@@ -471,7 +471,7 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
             width: 5,
             height: 5,
             decoration: BoxDecoration(
-              color: textColor.withOpacity(0.6),
+              color: textColor.withValues(alpha: 0.6),
               shape: BoxShape.circle,
             ),
           ),
@@ -504,12 +504,12 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: isDark ? Colors.white.withOpacity(0.04) : Colors.white,
+          color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.white,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: isDark
-                ? const Color(0xFF22C55E).withOpacity(0.15)
-                : const Color(0xFF22C55E).withOpacity(0.12),
+                ? const Color(0xFF22C55E).withValues(alpha: 0.15)
+                : const Color(0xFF22C55E).withValues(alpha: 0.12),
           ),
         ),
         child: Row(

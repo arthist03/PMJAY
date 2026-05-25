@@ -367,10 +367,10 @@ ${package.claimDocument}
           end: Alignment.bottomRight,
           colors: isDark
               ? [const Color(0xFF1A2035), const Color(0xFF1E2D40)]
-              : [theme.colorScheme.primary.withOpacity(0.06), theme.colorScheme.primary.withOpacity(0.02)],
+              : [theme.colorScheme.primary.withValues(alpha: 0.06), theme.colorScheme.primary.withValues(alpha: 0.02)],
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.colorScheme.primary.withOpacity(0.2)),
+        border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -393,9 +393,9 @@ ${package.claimDocument}
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withOpacity(0.1),
+                          color: theme.colorScheme.primary.withValues(alpha: 0.1),
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: theme.colorScheme.primary.withOpacity(0.3)),
+                          border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.3)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
@@ -411,7 +411,7 @@ ${package.claimDocument}
                               ),
                             ),
                             const SizedBox(width: 6),
-                            Icon(Icons.copy, size: 12, color: theme.colorScheme.primary.withOpacity(0.7)),
+                            Icon(Icons.copy, size: 12, color: theme.colorScheme.primary.withValues(alpha: 0.7)),
                           ],
                         ),
                       ),
@@ -422,9 +422,9 @@ ${package.claimDocument}
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.secondary.withOpacity(0.12),
+                    color: theme.colorScheme.secondary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: theme.colorScheme.secondary.withOpacity(0.3)),
+                    border: Border.all(color: theme.colorScheme.secondary.withValues(alpha: 0.3)),
                   ),
                   child: Text(
                     package.rate == 0 ? '₹____' : '₹${package.rate}',
@@ -482,7 +482,7 @@ ${package.claimDocument}
                               margin: const EdgeInsets.only(top: 7, right: 8),
                               width: 5, height: 5,
                               decoration: BoxDecoration(
-                                color: theme.colorScheme.primary.withOpacity(0.5),
+                                color: theme.colorScheme.primary.withValues(alpha: 0.5),
                                 shape: BoxShape.circle,
                               ),
                             ),
@@ -492,7 +492,7 @@ ${package.claimDocument}
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   fontSize: 14,
                                   height: 1.5,
-                                  color: theme.colorScheme.onSurface.withOpacity(0.75),
+                                  color: theme.colorScheme.onSurface.withValues(alpha: 0.75),
                                 ),
                               ),
                             ),
@@ -519,7 +519,7 @@ ${package.claimDocument}
           ),
           // Divider + badges
           const SizedBox(height: 16),
-          Divider(height: 1, color: theme.dividerColor.withOpacity(0.5)),
+          Divider(height: 1, color: theme.dividerColor.withValues(alpha: 0.5)),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
             child: Wrap(
@@ -586,7 +586,7 @@ ${package.claimDocument}
         color: theme.cardTheme.color,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: theme.dividerColor),
-        boxShadow: isDark ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: isDark ? [] : [BoxShadow(color: theme.shadowColor.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(
         children: rows.asMap().entries.map((entry) {
@@ -594,7 +594,7 @@ ${package.claimDocument}
           final row = entry.value;
           return Column(
             children: [
-              if (i > 0) Divider(height: 1, indent: 20, endIndent: 20, color: theme.dividerColor.withOpacity(0.6)),
+              if (i > 0) Divider(height: 1, indent: 20, endIndent: 20, color: theme.dividerColor.withValues(alpha: 0.6)),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                 child: Row(
@@ -603,7 +603,7 @@ ${package.claimDocument}
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withOpacity(0.08),
+                        color: theme.colorScheme.primary.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(row.icon, size: 18, color: theme.colorScheme.primary),
@@ -618,7 +618,7 @@ ${package.claimDocument}
                             style: TextStyle(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
-                              color: theme.textTheme.bodySmall?.color?.withOpacity(0.7) ?? Colors.grey,
+                              color: theme.textTheme.bodySmall?.color?.withValues(alpha: 0.7) ?? Colors.grey,
                               letterSpacing: 1.0,
                             ),
                           ),
@@ -658,7 +658,7 @@ ${package.claimDocument}
         color: theme.cardTheme.color,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: theme.dividerColor),
-        boxShadow: isDark ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: isDark ? [] : [BoxShadow(color: theme.shadowColor.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -668,7 +668,7 @@ ${package.claimDocument}
             children: [
               Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: iconColor.withOpacity(0.1), borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: iconColor.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(10)),
                 child: Icon(icon, size: 18, color: iconColor),
               ),
               const SizedBox(width: 12),
@@ -704,7 +704,7 @@ ${package.claimDocument}
         color: theme.cardTheme.color,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: theme.dividerColor),
-        boxShadow: isDark ? [] : [BoxShadow(color: theme.shadowColor.withOpacity(0.04), blurRadius: 8, offset: const Offset(0, 2))],
+        boxShadow: isDark ? [] : [BoxShadow(color: theme.shadowColor.withValues(alpha: 0.04), blurRadius: 8, offset: const Offset(0, 2))],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -713,15 +713,15 @@ ${package.claimDocument}
           Container(
             padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
             decoration: BoxDecoration(
-              color: accentColor.withOpacity(0.08),
+              color: accentColor.withValues(alpha: 0.08),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-              border: Border(bottom: BorderSide(color: accentColor.withOpacity(0.15))),
+              border: Border(bottom: BorderSide(color: accentColor.withValues(alpha: 0.15))),
             ),
             child: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(color: accentColor.withOpacity(0.12), borderRadius: BorderRadius.circular(10)),
+                  decoration: BoxDecoration(color: accentColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10)),
                   child: Icon(Icons.description_outlined, size: 16, color: accentColor),
                 ),
                 const SizedBox(width: 12),
@@ -741,7 +741,7 @@ ${package.claimDocument}
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: accentColor.withOpacity(0.1),
+                        color: accentColor.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Row(
@@ -776,7 +776,7 @@ ${package.claimDocument}
                               width: 26, height: 26,
                               margin: const EdgeInsets.only(top: 1, right: 12),
                               decoration: BoxDecoration(
-                                color: accentColor.withOpacity(0.12),
+                                color: accentColor.withValues(alpha: 0.12),
                                 shape: BoxShape.circle,
                               ),
                               child: Center(
@@ -812,9 +812,9 @@ ${package.claimDocument}
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
+        color: color.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withOpacity(0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -831,9 +831,9 @@ ${package.claimDocument}
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: theme.colorScheme.primary.withOpacity(0.08),
+        color: theme.colorScheme.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.colorScheme.primary.withOpacity(0.2)),
+        border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2)),
       ),
       child: Text(
         value,
@@ -853,9 +853,9 @@ ${package.claimDocument}
           margin: const EdgeInsets.only(bottom: 8),
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
-            color: accentColor.withOpacity(0.08),
+            color: accentColor.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: accentColor.withOpacity(0.22)),
+            border: Border.all(color: accentColor.withValues(alpha: 0.22)),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,

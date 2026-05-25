@@ -105,7 +105,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               Text(
                 'Help us improve your experience.',
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurface.withOpacity(0.6)
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.6)
                 ),
               ),
               const SizedBox(height: 32),
@@ -215,7 +215,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                         boxShadow: _isValid
                             ? [
                                 BoxShadow(
-                                  color: theme.colorScheme.primary.withOpacity(0.3),
+                                  color: theme.colorScheme.primary.withValues(alpha: 0.3),
                                   blurRadius: 10,
                                   offset: const Offset(0, 4),
                                 )
@@ -230,7 +230,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: _isValid ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface.withOpacity(0.5),
+                                color: _isValid ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface.withValues(alpha: 0.5),
                               ),
                             ),
                     ),

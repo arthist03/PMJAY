@@ -10,6 +10,7 @@ import 'dart:ui';
 import 'package:flutter/services.dart';
 import 'firebase_options.dart';
 import 'screens/splash_screen.dart';
+import 'screens/settings_screen.dart';
 import 'services/data_service.dart';
 import 'services/auth_service.dart';
 import 'services/feedback_service.dart';
@@ -183,7 +184,7 @@ class MyApp extends StatelessWidget {
                 margin: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: Colors.grey.withOpacity(0.1)),
+                  side: BorderSide(color: Colors.grey.withValues(alpha: 0.1)),
                 ),
               ),
               appBarTheme: const AppBarTheme(
@@ -236,7 +237,7 @@ class MyApp extends StatelessWidget {
                 margin: EdgeInsets.zero,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
-                  side: BorderSide(color: Colors.white.withOpacity(0.05)),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
                 ),
               ),
               appBarTheme: const AppBarTheme(
@@ -255,7 +256,7 @@ class MyApp extends StatelessWidget {
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+                  borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
@@ -264,7 +265,7 @@ class MyApp extends StatelessWidget {
                 hintStyle: TextStyle(color: Colors.grey.shade500),
               ),
               iconTheme: const IconThemeData(color: Color(0xFF94A3B8)),
-              dividerColor: Colors.white.withOpacity(0.1),
+              dividerColor: Colors.white.withValues(alpha: 0.1),
               textButtonTheme: TextButtonThemeData(
                 style: TextButton.styleFrom(foregroundColor: const Color(0xFF3B82F6)),
               ),
@@ -276,6 +277,9 @@ class MyApp extends StatelessWidget {
               );
             },
             home: const SplashScreen(),
+            routes: {
+              '/settings': (context) => const SettingsScreen(),
+            },
           );
         },
       ),

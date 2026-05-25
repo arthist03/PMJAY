@@ -94,6 +94,9 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
             // Floating particles
             ..._buildParticles(),
 
+            // Floating OCR text particles
+            ..._buildOcrParticles(),
+
             // Main content
             SafeArea(
               child: Column(
@@ -113,7 +116,14 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
   ),
 ),
 
-                  const Spacer(flex: 2),
+                  const Spacer(flex: 1),
+                  // Holographic OCR Motion Graphic
+                  const SizedBox(
+                    width: 180,
+                    height: 180,
+                    child: _OcrHologramScannerWidget(),
+                  ),
+                  const Spacer(flex: 1),
 
                   // Glitch "COMING SOON" title
                   AnimatedBuilder(
@@ -136,7 +146,7 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
                                 style: TextStyle(
                                   fontSize: 42,
                                   fontWeight: FontWeight.w900,
-                                  color: Colors.red.withOpacity(0.5),
+                                  color: Colors.red.withValues(alpha: 0.5),
                                   letterSpacing: 6,
                                 ),
                               ),
@@ -153,7 +163,7 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
                                 style: TextStyle(
                                   fontSize: 42,
                                   fontWeight: FontWeight.w900,
-                                  color: Colors.cyan.withOpacity(0.5),
+                                  color: Colors.cyan.withValues(alpha: 0.5),
                                   letterSpacing: 6,
                                 ),
                               ),
@@ -204,7 +214,7 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
                           gradient: LinearGradient(
                             colors: [
                               Colors.transparent,
-                              Colors.white.withOpacity(_pulseAnimation.value),
+                              Colors.white.withValues(alpha: _pulseAnimation.value),
                               Colors.transparent,
                             ],
                           ),
@@ -254,7 +264,7 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
                       'MediPackages',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         letterSpacing: 4,
                         fontWeight: FontWeight.w600,
                       ),
@@ -306,7 +316,7 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.white.withOpacity(0.3),
+                      color: Colors.white.withValues(alpha: 0.3),
                       blurRadius: 6,
                       spreadRadius: 1,
                     ),
@@ -335,7 +345,7 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
               width: 8,
               height: 8,
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(opacity.toDouble()),
+                color: Colors.white.withValues(alpha: opacity.toDouble()),
                 shape: BoxShape.circle,
               ),
             );
@@ -343,6 +353,247 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
         );
       },
     );
+  }
+
+  List<Widget> _buildOcrParticles() {
+    final List<String> ocrTokens = [
+      'PMJAY', 'MAA Yojana', 'Rx: Medical', '₹45,000', 'TKR', 'Hernia',
+      'SB039A', 'Scanning...', 'OCR Engine', 'Extracting...', 'Rate List'
+    ];
+    return List.generate(ocrTokens.length, (index) {
+      final text = ocrTokens[index];
+      // Seed coordinates
+      final top = _random.nextDouble() * 550 + 100;
+      final left = _random.nextDouble() * 320 + 20;
+      final size = _random.nextDouble() * 4 + 10; // Font size 10 to 14
+      final rotation = _random.nextDouble() * 0.4 - 0.2;
+
+      return Positioned(
+        top: top,
+        left: left,
+        child: AnimatedBuilder(
+          animation: _pulseAnimation,
+          builder: (context, child) {
+            // Pulse opacity slightly and slide upwards/sideways
+            final opacity = ((_pulseAnimation.value * 0.15) + 0.05).clamp(0.0, 1.0);
+            return Transform.rotate(
+              angle: rotation,
+              child: Opacity(
+                opacity: opacity,
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    color: Colors.cyan.withValues(alpha: 0.8),
+                    fontSize: size,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.0,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+    });
+  }
+}
+
+class _OcrHologramScannerWidget extends StatefulWidget {
+  const _OcrHologramScannerWidget();
+
+  @override
+  State<_OcrHologramScannerWidget> createState() => _OcrHologramScannerWidgetState();
+}
+
+class _OcrHologramScannerWidgetState extends State<_OcrHologramScannerWidget>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 4),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) {
+        return CustomPaint(
+          painter: _OcrHologramPainter(
+            animationValue: _controller.value,
+            primaryColor: const Color(0xFFF59E0B),   // Amber
+            secondaryColor: const Color(0xFF06B6D4), // Cyan
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _OcrHologramPainter extends CustomPainter {
+  final double animationValue;
+  final Color primaryColor;
+  final Color secondaryColor;
+
+  _OcrHologramPainter({
+    required this.animationValue,
+    required this.primaryColor,
+    required this.secondaryColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final center = Offset(w / 2, h / 2);
+    final maxRadius = math.min(w, h) * 0.45;
+
+    // 1. Draw glowing radar scan line sweep
+    final sweepPaint = Paint()
+      ..shader = SweepGradient(
+        colors: [
+          secondaryColor.withValues(alpha: 0.0),
+          secondaryColor.withValues(alpha: 0.25),
+          secondaryColor.withValues(alpha: 0.0),
+        ],
+        stops: const [0.0, 0.5, 1.0],
+        transform: GradientRotation(animationValue * 2 * math.pi),
+      ).createShader(Rect.fromCircle(center: center, radius: maxRadius));
+    
+    canvas.drawCircle(center, maxRadius, sweepPaint);
+
+    // 2. Draw outer dashed orbits
+    final orbitPaint = Paint()
+      ..color = secondaryColor.withValues(alpha: 0.2)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.0;
+    canvas.drawCircle(center, maxRadius, orbitPaint);
+    canvas.drawCircle(center, maxRadius * 0.8, orbitPaint);
+
+    // Draw orbiting data packet nodes
+    final nodePaint = Paint()..style = PaintingStyle.fill;
+    for (int i = 0; i < 3; i++) {
+      final angle = (animationValue * 2 * math.pi) + (i * 2 * math.pi / 3);
+      final r = maxRadius * 0.8;
+      final nodeX = center.dx + math.cos(angle) * r;
+      final nodeY = center.dy + math.sin(angle) * r;
+      nodePaint.color = i % 2 == 0 ? primaryColor : secondaryColor;
+      canvas.drawCircle(Offset(nodeX, nodeY), 4, nodePaint);
+      canvas.drawCircle(Offset(nodeX, nodeY), 7, Paint()..color = nodePaint.color.withValues(alpha: 0.25)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+    }
+
+    // 3. Draw a 3D-angled prescription paper sheet in the center
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    // Apply isometric tilt and slow rocking motion
+    final tiltAngle = 0.08 * math.sin(animationValue * 2 * math.pi);
+    canvas.rotate(0.2 + tiltAngle);
+
+    final docW = maxRadius * 0.7;
+    final docH = maxRadius * 0.9;
+    final docRect = Rect.fromCenter(center: const Offset(0, 0), width: docW, height: docH);
+    final docRRect = RRect.fromRectAndRadius(docRect, const Radius.circular(6));
+
+    // Transparent document backing with glowing amber edges
+    canvas.drawRRect(docRRect, Paint()..color = const Color(0xFF0F172A).withValues(alpha: 0.85));
+    canvas.drawRRect(docRRect, Paint()
+      ..color = primaryColor.withValues(alpha: 0.6)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+    );
+
+    // Draw document text lines (simulating prescription details)
+    final linePaint = Paint()..style = PaintingStyle.fill;
+    final laserY = docRect.top + docH * (0.15 + 0.7 * (0.5 + 0.5 * math.sin(animationValue * 2 * math.pi * 1.5)));
+
+    final lineOffsets = [-docH * 0.25, -docH * 0.08, docH * 0.08, docH * 0.25];
+    final lineWidths = [docW * 0.5, docW * 0.7, docW * 0.65, docW * 0.4];
+
+    for (int i = 0; i < lineOffsets.length; i++) {
+      final y = lineOffsets[i];
+      final lineW = lineWidths[i];
+      final lineRect = Rect.fromCenter(center: Offset(0, y), width: lineW, height: 2.0);
+      
+      // Proximity to laser line makes text lines glow bright cyan
+      final dist = (y - laserY).abs();
+      linePaint.color = dist < 5.0 ? secondaryColor : Colors.white.withValues(alpha: 0.25);
+      canvas.drawRRect(RRect.fromRectAndRadius(lineRect, const Radius.circular(1)), linePaint);
+    }
+
+    // Draw sweeping green/cyan laser line
+    final laserPaint = Paint()
+      ..color = secondaryColor
+      ..strokeWidth = 1.5;
+    final laserGlow = Paint()
+      ..color = secondaryColor.withValues(alpha: 0.35)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+
+    canvas.drawRect(
+      Rect.fromLTRB(docRect.left + 2, laserY - 2, docRect.right - 2, laserY + 2),
+      laserGlow,
+    );
+    canvas.drawLine(
+      Offset(docRect.left + 2, laserY),
+      Offset(docRect.right - 2, laserY),
+      laserPaint,
+    );
+
+    // Draw camera crop corners overlay around the document
+    final cropPaint = Paint()
+      ..color = secondaryColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0;
+
+    final cropLen = docW * 0.15;
+    // Top-Left crop
+    canvas.drawPath(Path()
+      ..moveTo(docRect.left - 4, docRect.top - 4 + cropLen)
+      ..lineTo(docRect.left - 4, docRect.top - 4)
+      ..lineTo(docRect.left - 4 + cropLen, docRect.top - 4),
+      cropPaint,
+    );
+    // Top-Right crop
+    canvas.drawPath(Path()
+      ..moveTo(docRect.right + 4 - cropLen, docRect.top - 4)
+      ..lineTo(docRect.right + 4, docRect.top - 4)
+      ..lineTo(docRect.right + 4, docRect.top - 4 + cropLen),
+      cropPaint,
+    );
+    // Bottom-Left crop
+    canvas.drawPath(Path()
+      ..moveTo(docRect.left - 4, docRect.bottom + 4 - cropLen)
+      ..lineTo(docRect.left - 4, docRect.bottom + 4)
+      ..lineTo(docRect.left - 4 + cropLen, docRect.bottom + 4),
+      cropPaint,
+    );
+    // Bottom-Right crop
+    canvas.drawPath(Path()
+      ..moveTo(docRect.right + 4 - cropLen, docRect.bottom + 4)
+      ..lineTo(docRect.right + 4, docRect.bottom + 4)
+      ..lineTo(docRect.right + 4, docRect.bottom + 4 - cropLen),
+      cropPaint,
+    );
+
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _OcrHologramPainter oldDelegate) {
+    return oldDelegate.animationValue != animationValue ||
+        oldDelegate.primaryColor != primaryColor ||
+        oldDelegate.secondaryColor != secondaryColor;
   }
 }
 

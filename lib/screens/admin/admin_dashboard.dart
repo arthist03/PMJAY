@@ -137,7 +137,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
         bottom: TabBar(
           controller: _tabController,
           labelColor: Colors.white,
-          unselectedLabelColor: Colors.white.withOpacity(0.6),
+          unselectedLabelColor: Colors.white.withValues(alpha: 0.6),
           indicatorColor: Colors.white,
           indicatorWeight: 3,
           tabs: const [
@@ -233,9 +233,9 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
           color: theme.cardColor,
           borderRadius: BorderRadius.circular(10),
           boxShadow: [
-            BoxShadow(color: Colors.grey.withOpacity(0.1), blurRadius: 6, offset: const Offset(0, 2))
+            BoxShadow(color: Colors.grey.withValues(alpha: 0.1), blurRadius: 6, offset: const Offset(0, 2))
           ],
-          border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
+          border: Border.all(color: theme.dividerColor.withValues(alpha: 0.5)),
         ),
         child: Row(
           children: [
@@ -366,7 +366,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -388,14 +388,14 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
                      if (role == 'admin')
                        Container(
                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                         decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                         decoration: BoxDecoration(color: Colors.red.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
                          child: const Text('ADMIN', style: TextStyle(color: Colors.red, fontSize: 10, fontWeight: FontWeight.bold)),
                        ),
                      if (data['position'] != null) ...[
                         const SizedBox(width: 8),
                          Container(
                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                           decoration: BoxDecoration(color: Colors.blue.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                           decoration: BoxDecoration(color: Colors.blue.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
                            child: Text((data['position'] as String).toUpperCase(), style: const TextStyle(color: Colors.blue, fontSize: 10, fontWeight: FontWeight.bold)),
                          ),
                      ]
@@ -405,7 +405,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
              ],
            ),
            const SizedBox(height: 8),
-           Text('${data['department'] ?? 'No Dept'} | ${data['email'] ?? ''}', style: TextStyle(color: theme.colorScheme.onSurface.withOpacity(0.7), fontSize: 13)),
+           Text('${data['department'] ?? 'No Dept'} | ${data['email'] ?? ''}', style: TextStyle(color: theme.colorScheme.onSurface.withValues(alpha: 0.7), fontSize: 13)),
            const SizedBox(height: 8),
            Row(
              mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -529,7 +529,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.dividerColor.withOpacity(0.5)),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.5)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -543,7 +543,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
                   const SizedBox(width: 8),
                   Container(
                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                     decoration: BoxDecoration(color: Colors.grey.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+                     decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(4)),
                      child: Text((data['department'] ?? 'Unknown').toUpperCase(), style: TextStyle(color: theme.disabledColor, fontSize: 10, fontWeight: FontWeight.bold)),
                    ),
                 ],
@@ -573,7 +573,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
                    const SizedBox(height: 8),
                    Divider(height: 1, color: theme.dividerColor),
                    const SizedBox(height: 8),
-                   Text(data['additionalFeedback'], style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface.withOpacity(0.8))),
+                   Text(data['additionalFeedback'], style: TextStyle(fontSize: 13, color: theme.colorScheme.onSurface.withValues(alpha: 0.8))),
                  ]
                ],
              ),

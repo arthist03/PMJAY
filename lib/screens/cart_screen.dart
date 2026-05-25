@@ -295,7 +295,7 @@ class _CartScreenState extends State<CartScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: statusColor.withOpacity(0.12),
+                          color: statusColor.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
@@ -356,9 +356,9 @@ class _CartScreenState extends State<CartScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   decoration: BoxDecoration(
-                    color: Colors.green.withOpacity(0.08),
+                    color: Colors.green.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.green.withOpacity(0.2)),
+                    border: Border.all(color: Colors.green.withValues(alpha: 0.2)),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -484,19 +484,19 @@ class _CartScreenState extends State<CartScreen> {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [
-                theme.colorScheme.primary.withOpacity(0.10),
-                theme.colorScheme.primary.withOpacity(0.03),
+                theme.colorScheme.primary.withValues(alpha: 0.10),
+                theme.colorScheme.primary.withValues(alpha: 0.03),
               ],
             ),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: theme.colorScheme.primary.withOpacity(0.15)),
+            border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.15)),
           ),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withOpacity(0.15),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -558,13 +558,13 @@ class _CartScreenState extends State<CartScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: isZero
-            ? Colors.amber.withOpacity(0.08)
-            : theme.colorScheme.primary.withOpacity(0.04),
+            ? Colors.amber.withValues(alpha: 0.08)
+            : theme.colorScheme.primary.withValues(alpha: 0.04),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isZero
-              ? Colors.amber.withOpacity(0.3)
-              : theme.colorScheme.primary.withOpacity(0.1),
+              ? Colors.amber.withValues(alpha: 0.3)
+              : theme.colorScheme.primary.withValues(alpha: 0.1),
         ),
       ),
       child: Row(
@@ -572,7 +572,7 @@ class _CartScreenState extends State<CartScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: theme.colorScheme.primary.withOpacity(0.12),
+              color: theme.colorScheme.primary.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(

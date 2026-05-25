@@ -92,9 +92,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 margin: const EdgeInsets.only(bottom: 12),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: isDark ? theme.primaryColor.withOpacity(0.1) : Colors.blue.shade50,
+                  color: isDark ? theme.primaryColor.withValues(alpha: 0.1) : Colors.blue.shade50,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: isDark ? theme.primaryColor.withOpacity(0.3) : Colors.blue.shade100),
+                  border: Border.all(color: isDark ? theme.primaryColor.withValues(alpha: 0.3) : Colors.blue.shade100),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -254,20 +254,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 width: double.infinity,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: isDark ? [Colors.red.shade900.withOpacity(0.3), Colors.red.shade800.withOpacity(0.1)] : [const Color(0xFFFEF2F2), const Color(0xFFFEE2E2)],
+                    colors: isDark ? [Colors.red.shade900.withValues(alpha: 0.3), Colors.red.shade800.withValues(alpha: 0.1)] : [const Color(0xFFFEF2F2), const Color(0xFFFEE2E2)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.red.withOpacity(0.2)),
+                  border: Border.all(color: Colors.red.withValues(alpha: 0.2)),
                 ),
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
                     onTap: () => _showLogoutDialog(context, auth),
                     borderRadius: BorderRadius.circular(16),
-                    splashColor: Colors.red.withOpacity(0.1),
-                    highlightColor: Colors.red.withOpacity(0.05),
+                    splashColor: Colors.red.withValues(alpha: 0.1),
+                    highlightColor: Colors.red.withValues(alpha: 0.05),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 18),
                       child: Row(
@@ -303,13 +303,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: isDark
-                ? [const Color(0xFF4F46E5).withOpacity(0.2), const Color(0xFF7C3AED).withOpacity(0.15)]
+                ? [const Color(0xFF4F46E5).withValues(alpha: 0.2), const Color(0xFF7C3AED).withValues(alpha: 0.15)]
                 : [const Color(0xFFEEF2FF), const Color(0xFFF3E8FF)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFF6366F1).withOpacity(0.4)),
+          border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.4)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -319,7 +319,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6366F1).withOpacity(0.15),
+                    color: const Color(0xFF6366F1).withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Icon(Icons.workspace_premium_rounded, color: Color(0xFF6366F1), size: 20),
@@ -371,7 +371,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (await canLaunchUrl(url)) await launchUrl(url, mode: LaunchMode.externalApplication);
                 },
                 style: TextButton.styleFrom(
-                  backgroundColor: isDark ? Colors.white.withOpacity(0.06) : const Color(0xFFF1F5F9),
+                  backgroundColor: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF1F5F9),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                   padding: const EdgeInsets.symmetric(vertical: 10),
                 ),
@@ -395,9 +395,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
               : [Colors.white, const Color(0xFFF8F9FF)],
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: isDark ? Colors.white.withOpacity(0.1) : const Color(0xFFE2E8F0)),
+        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE2E8F0)),
         boxShadow: isDark ? [] : [
-          BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 16, offset: const Offset(0, 4)),
+          BoxShadow(color: Colors.black.withValues(alpha: 0.04), blurRadius: 16, offset: const Offset(0, 4)),
         ],
       ),
       child: Column(
@@ -410,7 +410,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [const Color(0xFF6366F1).withOpacity(0.15), const Color(0xFF8B5CF6).withOpacity(0.15)],
+                    colors: [const Color(0xFF6366F1).withValues(alpha: 0.15), const Color(0xFF8B5CF6).withValues(alpha: 0.15)],
                   ),
                   borderRadius: BorderRadius.circular(12),
                 ),
@@ -472,9 +472,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: isDark ? Colors.white.withOpacity(0.04) : const Color(0xFFF8FAFC),
+              color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0)),
+              border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0)),
             ),
             child: Row(
               children: [
@@ -537,7 +537,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Container(
           width: 36, height: 36,
           decoration: BoxDecoration(
-            color: color.withOpacity(0.12),
+            color: color.withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(10),
           ),
           child: Center(
@@ -564,7 +564,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-        Icon(icon, size: 20, color: color.withOpacity(0.6)),
+        Icon(icon, size: 20, color: color.withValues(alpha: 0.6)),
       ],
     );
   }
@@ -593,9 +593,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withOpacity(0.05) : const Color(0xFFF8FAFC),
+        color: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF8FAFC),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: isDark ? Colors.white.withOpacity(0.08) : const Color(0xFFE2E8F0)),
+        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -671,11 +671,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: isDark 
-            ? [const Color(0xFF4F46E5).withOpacity(0.2), const Color(0xFF7C3AED).withOpacity(0.2)]
+            ? [const Color(0xFF4F46E5).withValues(alpha: 0.2), const Color(0xFF7C3AED).withValues(alpha: 0.2)]
             : [const Color(0xFFEEF2FF), const Color(0xFFF3E8FF)],
         ),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF4F46E5).withOpacity(0.3)),
+        border: Border.all(color: const Color(0xFF4F46E5).withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -691,7 +691,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                  Container(
                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                    decoration: BoxDecoration(
-                     color: isDark ? Colors.orange.withOpacity(0.2) : Colors.amber.shade100,
+                     color: isDark ? Colors.orange.withValues(alpha: 0.2) : Colors.amber.shade100,
                      borderRadius: BorderRadius.circular(12),
                    ),
                    child: Text('+${streak.bonusTokens} Bonus', style: TextStyle(color: isDark ? Colors.orange.shade300 : Colors.amber.shade900, fontWeight: FontWeight.bold, fontSize: 12)),
@@ -757,9 +757,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Container(
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: isDark ? Colors.amber.withOpacity(0.1) : Colors.amber.shade50,
+                color: isDark ? Colors.amber.withValues(alpha: 0.1) : Colors.amber.shade50,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: isDark ? Colors.amber.withOpacity(0.3) : Colors.amber.shade200),
+                border: Border.all(color: isDark ? Colors.amber.withValues(alpha: 0.3) : Colors.amber.shade200),
               ),
               child: Row(
                 children: [
@@ -796,7 +796,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               color: theme.cardTheme.color,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
+                color: isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0),
               ),
             ),
             child: const Center(child: CircularProgressIndicator()),
@@ -832,13 +832,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     color: theme.cardTheme.color,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
+                      color: isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0),
                     ),
                     boxShadow: isDark
                         ? []
                         : [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.04),
+                              color: Colors.black.withValues(alpha: 0.04),
                               blurRadius: 12,
                               offset: const Offset(0, 4),
                             ),
@@ -852,7 +852,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withOpacity(0.12),
+                          color: theme.colorScheme.primary.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Icon(Icons.insights_rounded, color: theme.colorScheme.primary, size: 18),
@@ -873,9 +873,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF7F1D1D).withOpacity(0.3) : const Color(0xFFFEF2F2),
+                        color: isDark ? const Color(0xFF7F1D1D).withValues(alpha: 0.3) : const Color(0xFFFEF2F2),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.red.withOpacity(0.5)),
+                        border: Border.all(color: Colors.red.withValues(alpha: 0.5)),
                       ),
                       child: Row(
                         children: [
@@ -900,14 +900,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: (isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B)).withOpacity(0.8),
+                                    color: (isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B)).withValues(alpha: 0.8),
                                   ),
                                 ),
                                 const SizedBox(height: 6),
                                 Container(
                                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                   decoration: BoxDecoration(
-                                    color: Colors.red.withOpacity(0.2),
+                                    color: Colors.red.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
                                   child: Row(
@@ -937,9 +937,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF4B3A11).withOpacity(0.35) : const Color(0xFFFFF8E1),
+                        color: isDark ? const Color(0xFF4B3A11).withValues(alpha: 0.35) : const Color(0xFFFFF8E1),
                         borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFFF59E0B).withOpacity(0.55)),
+                        border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.55)),
                       ),
                       child: Row(
                         children: [
@@ -1004,7 +1004,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     isDark: isDark,
                     primaryColor: theme.colorScheme.primary,
                     textColor: theme.textTheme.bodySmall?.color ?? (isDark ? Colors.white70 : Colors.black54),
-                    gridColor: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
+                    gridColor: isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -1033,13 +1033,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         color: theme.cardTheme.color,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? Colors.white.withOpacity(0.10) : const Color(0xFFE2E8F0),
+          color: isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0),
         ),
         boxShadow: isDark
             ? []
             : [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.04),
+                  color: Colors.black.withValues(alpha: 0.04),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 ),
@@ -1053,7 +1053,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.amber.withOpacity(0.12),
+                  color: Colors.amber.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Icon(Icons.lock_rounded, color: Colors.amber.shade600, size: 18),
@@ -1074,11 +1074,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               color: isDark
-                  ? Colors.amber.withOpacity(0.1)
+                  ? Colors.amber.withValues(alpha: 0.1)
                   : Colors.amber.shade50,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
-                color: Colors.amber.withOpacity(0.3),
+                color: Colors.amber.withValues(alpha: 0.3),
               ),
             ),
             child: Column(
@@ -1099,7 +1099,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: (isDark ? Colors.white70 : Colors.amber.shade900).withOpacity(0.8),
+                    color: (isDark ? Colors.white70 : Colors.amber.shade900).withValues(alpha: 0.8),
                     height: 1.4,
                   ),
                 ),
@@ -1216,7 +1216,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             child: CircularProgressIndicator(
               value: progress,
               strokeWidth: 6,
-              backgroundColor: color.withOpacity(0.15),
+              backgroundColor: color.withValues(alpha: 0.15),
               valueColor: AlwaysStoppedAnimation<Color>(color),
             ),
           ),
@@ -1275,9 +1275,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: theme.colorScheme.primary.withOpacity(0.06),
+          color: theme.colorScheme.primary.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: theme.colorScheme.primary.withOpacity(0.12)),
+          border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.12)),
         ),
         child: Row(
           children: [
@@ -1497,8 +1497,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       decoration: BoxDecoration(
         color: theme.cardTheme.color,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: isDark ? [] : [BoxShadow(color: Colors.blueGrey.withOpacity(0.08), blurRadius: 24, offset: const Offset(0, 8))],
-        border: Border.all(color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.02)),
+        boxShadow: isDark ? [] : [BoxShadow(color: Colors.blueGrey.withValues(alpha: 0.08), blurRadius: 24, offset: const Offset(0, 8))],
+        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.02)),
         gradient: LinearGradient(
           colors: isDark 
             ? [const Color(0xFF1E293B), const Color(0xFF0F172A)] 
@@ -1520,7 +1520,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               boxShadow: [
                 BoxShadow(
-                  color: theme.colorScheme.primary.withOpacity(0.3),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.3),
                   blurRadius: 12,
                   offset: const Offset(0, 4),
                 )
@@ -1531,7 +1531,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
               child: CircleAvatar(
                 radius: 27,
-                backgroundColor: theme.colorScheme.primary.withOpacity(0.15),
+                backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.15),
                 child: Text(initials, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: theme.colorScheme.primary)),
               ),
             ),
@@ -1568,7 +1568,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           Container(
             decoration: BoxDecoration(
-               color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade100,
+               color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey.shade100,
                borderRadius: BorderRadius.circular(12),
             ),
             child: IconButton(
@@ -1588,16 +1588,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: isDark ? theme.colorScheme.primary.withOpacity(0.15) : theme.colorScheme.primary.withOpacity(0.08),
+        color: isDark ? theme.colorScheme.primary.withValues(alpha: 0.15) : theme.colorScheme.primary.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: theme.colorScheme.primary.withOpacity(0.2)),
+        border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2)),
       ),
       child: Text(
         label.toUpperCase(), 
         style: TextStyle(
           fontSize: 9, 
           letterSpacing: 0.5,
-          color: isDark ? theme.colorScheme.primary : theme.colorScheme.primary.withOpacity(0.9), 
+          color: isDark ? theme.colorScheme.primary : theme.colorScheme.primary.withValues(alpha: 0.9), 
           fontWeight: FontWeight.w700
         )
       ),
@@ -1617,7 +1617,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               borderRadius: BorderRadius.circular(4),
               boxShadow: [
                 BoxShadow(
-                  color: theme.colorScheme.primary.withOpacity(0.4),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.4),
                   blurRadius: 4,
                   offset: const Offset(1, 1),
                 )
@@ -1625,7 +1625,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(title.toUpperCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: theme.textTheme.titleSmall?.color?.withOpacity(0.8) ?? theme.disabledColor, letterSpacing: 1.2)),
+          Text(title.toUpperCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: theme.textTheme.titleSmall?.color?.withValues(alpha: 0.8) ?? theme.disabledColor, letterSpacing: 1.2)),
         ],
       ),
     );
@@ -1646,13 +1646,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
         color: theme.cardTheme.color ?? (isDark ? const Color(0xFF1E293B) : Colors.white),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isDark ? Colors.white.withOpacity(0.05) : Colors.black.withOpacity(0.03),
+          color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.03),
         ),
         boxShadow: isDark
             ? []
             : [
                 BoxShadow(
-                  color: Colors.blueGrey.withOpacity(0.04),
+                  color: Colors.blueGrey.withValues(alpha: 0.04),
                   blurRadius: 16,
                   offset: const Offset(0, 4),
                 )
@@ -1663,8 +1663,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(16),
-          splashColor: theme.colorScheme.primary.withOpacity(0.05),
-          highlightColor: theme.colorScheme.primary.withOpacity(0.02),
+          splashColor: theme.colorScheme.primary.withValues(alpha: 0.05),
+          highlightColor: theme.colorScheme.primary.withValues(alpha: 0.02),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
@@ -1674,14 +1674,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
-                        theme.colorScheme.primary.withOpacity(0.15),
-                        theme.colorScheme.primary.withOpacity(0.05),
+                        theme.colorScheme.primary.withValues(alpha: 0.15),
+                        theme.colorScheme.primary.withValues(alpha: 0.05),
                       ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: theme.colorScheme.primary.withOpacity(0.1)),
+                    border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.1)),
                   ),
                   child: Icon(icon, color: theme.colorScheme.primary, size: 22),
                 ),
@@ -1699,7 +1699,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 trailing ?? Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade100,
+                    color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey.shade100,
                     shape: BoxShape.circle,
                   ),
                   child: Icon(Icons.chevron_right_rounded, color: theme.disabledColor, size: 18),
@@ -1823,9 +1823,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                      Container(
                        padding: const EdgeInsets.all(10),
                        decoration: BoxDecoration(
-                         color: isStrong ? Colors.green.withOpacity(0.05) : Colors.red.withOpacity(0.03),
+                         color: isStrong ? Colors.green.withValues(alpha: 0.05) : Colors.red.withValues(alpha: 0.03),
                          borderRadius: BorderRadius.circular(8),
-                         border: Border.all(color: isStrong ? Colors.green.withOpacity(0.3) : Colors.grey.withOpacity(0.2)),
+                         border: Border.all(color: isStrong ? Colors.green.withValues(alpha: 0.3) : Colors.grey.withValues(alpha: 0.2)),
                        ),
                        child: Column(
                          crossAxisAlignment: CrossAxisAlignment.start,
@@ -1905,9 +1905,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.orange.withOpacity(0.08),
+                  color: Colors.orange.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.orange.withOpacity(0.25)),
+                  border: Border.all(color: Colors.orange.withValues(alpha: 0.25)),
                 ),
                 child: const Text(
                   '⚠️ This app is NOT affiliated with, endorsed by, or representative of any government entity including the National Health Authority (NHA), PMJAY, or any State Health Agency. This is an independent reference tool. It does not provide any healthcare services.',
@@ -2086,9 +2086,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.red.withOpacity(isDark ? 0.15 : 0.06),
+                      color: Colors.red.withValues(alpha: isDark ? 0.15 : 0.06),
                       borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.red.withOpacity(0.2)),
+                      border: Border.all(color: Colors.red.withValues(alpha: 0.2)),
                     ),
                     child: Text(
                       '⚠️ This action is PERMANENT and cannot be undone.',
@@ -2113,7 +2113,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       hintText: 'Type DELETE here',
                       hintStyle: TextStyle(color: theme.hintColor),
                       filled: true,
-                      fillColor: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.shade100,
+                      fillColor: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey.shade100,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                         borderSide: BorderSide(color: theme.dividerColor),
@@ -2335,7 +2335,7 @@ class _UsageLineChart extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
-        color: isDark ? Colors.black.withOpacity(0.15) : Colors.white,
+        color: isDark ? Colors.black.withValues(alpha: 0.15) : Colors.white,
         border: Border.all(color: gridColor),
       ),
       child: Column(
@@ -2356,7 +2356,7 @@ class _UsageLineChart extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(isTodayMode ? DateFormat('hh a').format(points.first.day) : DateFormat('dd MMM').format(points.first.day), style: TextStyle(fontSize: 10, color: textColor)),
-              Text(isTodayMode ? 'AI tokens by time' : 'Usage trend', style: TextStyle(fontSize: 10, color: textColor.withOpacity(0.85), fontWeight: FontWeight.w600)),
+              Text(isTodayMode ? 'AI tokens by time' : 'Usage trend', style: TextStyle(fontSize: 10, color: textColor.withValues(alpha: 0.85), fontWeight: FontWeight.w600)),
               Text(isTodayMode ? DateFormat('hh a').format(points.last.day) : 'Today', style: TextStyle(fontSize: 10, color: textColor, fontWeight: FontWeight.w700)),
             ],
           ),
@@ -2421,7 +2421,7 @@ class _UsageChartPainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [lineColor.withOpacity(0.35), lineColor.withOpacity(0.02)],
+        colors: [lineColor.withValues(alpha: 0.35), lineColor.withValues(alpha: 0.02)],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
       ..style = PaintingStyle.fill;
 

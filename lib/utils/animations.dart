@@ -216,7 +216,7 @@ class _TopSnackBarState extends State<_TopSnackBar> with SingleTickerProviderSta
             color: widget.isError ? Colors.red.shade600 : Colors.teal.shade700,
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
-              BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 8, offset: const Offset(0, 4)),
+              BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 8, offset: const Offset(0, 4)),
             ],
           ),
           child: Row(

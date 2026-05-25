@@ -46,7 +46,7 @@ class UpdateScreen extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.primary.withOpacity(0.1),
+                    color: theme.colorScheme.primary.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -74,7 +74,7 @@ class UpdateScreen extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 16,
-                    color: theme.textTheme.bodyMedium?.color?.withOpacity(0.8),
+                    color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.8),
                   ),
                 ),
                 const SizedBox(height: 32),
@@ -169,7 +169,7 @@ class UpdateScreen extends StatelessWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withOpacity(0.05) : Colors.grey.withOpacity(0.05),
+                      color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.grey.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: theme.dividerColor),
                     ),
@@ -191,7 +191,7 @@ class UpdateScreen extends StatelessWidget {
                           updateText,
                           style: TextStyle(
                             fontSize: 14,
-                            color: theme.textTheme.bodyMedium?.color?.withOpacity(0.9),
+                            color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.9),
                             height: 1.4,
                           ),
                         ),

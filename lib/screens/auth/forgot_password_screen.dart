@@ -71,7 +71,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.lock_reset, size: 40, color: Colors.white.withOpacity(0.9)),
+                      Icon(Icons.lock_reset, size: 40, color: Colors.white.withValues(alpha: 0.9)),
                       const SizedBox(height: 8),
                       const Text(
                         'Forgot Password?',
@@ -96,7 +96,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                        'Enter your registered email address to receive a password reset link.',
                        textAlign: TextAlign.center,
                        style: TextStyle(
-                         color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7),
+                         color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                          fontSize: 15,
                        ),
                      ),
@@ -104,9 +104,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                      Container(
                        padding: const EdgeInsets.all(12),
                        decoration: BoxDecoration(
-                         color: Colors.orange.withOpacity(isDark ? 0.15 : 0.08),
+                         color: Colors.orange.withValues(alpha: isDark ? 0.15 : 0.08),
                          borderRadius: BorderRadius.circular(12),
-                         border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                         border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
                        ),
                        child: Row(
                          crossAxisAlignment: CrossAxisAlignment.start,
@@ -176,9 +176,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                             padding: const EdgeInsets.all(12),
                             width: double.infinity,
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.error.withOpacity(0.1),
+                              color: theme.colorScheme.error.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: theme.colorScheme.error.withOpacity(0.3)),
+                              border: Border.all(color: theme.colorScheme.error.withValues(alpha: 0.3)),
                             ),
                             child: Row(
                               children: [

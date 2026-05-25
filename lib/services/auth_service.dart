@@ -580,7 +580,11 @@ class AuthService extends ChangeNotifier {
     User? user = _auth.currentUser;
     if (user == null) return false;
 
-    await user.reload(); // Important: refresh from server
+    try {
+      await user.reload(); // Important: refresh from server
+    } catch (e) {
+      AppLogger.log('⚠️ Error reloading user for email verification check: $e');
+    }
     return user.emailVerified;
   }
 

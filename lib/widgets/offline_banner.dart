@@ -168,15 +168,18 @@ class _OfflineBannerState extends State<OfflineBanner> with SingleTickerProvider
                         ],
                       ),
                     ),
-                    InkWell(
-                      onTap: _checkConnectivity,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.all(6),
-                        child: Icon(
-                          Icons.refresh_rounded,
-                          size: 20,
-                          color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(
+                        onTap: _checkConnectivity,
+                        borderRadius: BorderRadius.circular(8),
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(
+                            Icons.refresh_rounded,
+                            size: 20,
+                            color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+                          ),
                         ),
                       ),
                     ),

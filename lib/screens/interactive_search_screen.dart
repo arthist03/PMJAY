@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:share_plus/share_plus.dart';
 import '../config/app_config.dart';
 import '../services/interactive_search_service.dart';
 import '../services/cart_service.dart';
@@ -15,8 +17,10 @@ import '../services/funnel_analytics_service.dart';
 import '../models/medical_package.dart';
 import '../models/smart_search_result.dart';
 import '../services/smart_search_service.dart';
+import '../services/data_service.dart';
 import '../widgets/implant_stratification_selector.dart';
 import '../widgets/lottie_loader.dart';
+import '../widgets/smart_search_loading_widget.dart';
 import 'cart_screen.dart';
 import '../utils/app_logger.dart';
 
@@ -57,6 +61,10 @@ class InteractiveSearchScreen extends StatefulWidget {
   final String? procedure;
   final String? disease;
   final List<String>? symptoms;
+  final String? preSelectedScheme;
+  final String? preSelectedPatientType;
+  final String? preSelectedGender;
+  final int? preSelectedAge;
 
   const InteractiveSearchScreen({
     Key? key,
@@ -64,6 +72,10 @@ class InteractiveSearchScreen extends StatefulWidget {
     this.procedure,
     this.disease,
     this.symptoms,
+    this.preSelectedScheme,
+    this.preSelectedPatientType,
+    this.preSelectedGender,
+    this.preSelectedAge,
   }) : super(key: key);
 
   @override
@@ -92,6 +104,12 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   final Set<String> _expandedManualSearchItems = {};
   int? _autoWarnedStepNumber;
   final TextEditingController _keywordController = TextEditingController();
+  final TextEditingController _stepSearchController = TextEditingController();
+  String _stepSearchQuery = '';
+  final  Map<String, double> _customRates = {};
+  Map<String, String> _customPackageTypes = {};
+  bool _isDisposed = false;
+  String? _selectedScheme;
 
   /// Detect patient type from free-text input (age mentions, pediatric/adult keywords)
   String _detectPatientTypeFromInput(String text) {
@@ -601,6 +619,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       // User canceled the sub-selection modal.
       // We must undo the main package selection on the backend to keep state in sync.
       await _service.undoLastSelection();
+      _clearStepSearch();
       
       // If this was the primary package that got undone, reset the flag
       final selectedType = _resolvePackageTypeLabel(
@@ -804,6 +823,73 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
   StreamSubscription<AiLimitStatus>? _aiStatusSubscription;
 
+  void _clearStepSearch() {
+    _stepSearchController.clear();
+    _stepSearchQuery = '';
+  }
+
+  Future<void> _checkAndPromptResume() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final draftSessionId = prefs.getString('ssp_draft_session_id');
+      final draftQuery = prefs.getString('ssp_draft_query');
+      final draftStepJson = prefs.getString('ssp_draft_step');
+      
+      if (draftSessionId != null && draftSessionId.isNotEmpty && draftStepJson != null && draftQuery != null) {
+        if (!mounted) return;
+        final resume = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Resume Search?'),
+            content: Text('We found a pending search session for "$draftQuery". Would you like to resume it?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Start Fresh'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Resume'),
+              ),
+            ],
+          ),
+        );
+
+        if (resume == true) {
+          final stepMap = jsonDecode(draftStepJson) as Map<String, dynamic>;
+          final step = SearchStep.fromJson(stepMap);
+          final parsedTerms = prefs.getStringList('ssp_draft_parsed_terms') ?? [];
+          final isPro = prefs.getBool('ssp_draft_is_pro') ?? false;
+          final patientType = prefs.getString('ssp_draft_patient_type');
+          final currentScheme = prefs.getString('ssp_draft_current_scheme');
+
+          _service.restoreSession(
+            sessionId: draftSessionId,
+            queryText: draftQuery,
+            currentStep: step,
+            currentOptions: step.options,
+            parsedTerms: parsedTerms,
+            patientType: (patientType == null || patientType.isEmpty) ? null : patientType,
+            currentScheme: (currentScheme == null || currentScheme.isEmpty) ? null : currentScheme,
+            isPro: isPro,
+          );
+
+          setState(() {
+            _initialized = true;
+            unawaited(_ensureManualSearchPoolLoaded());
+          });
+          return;
+        } else {
+          await _service.clearDraftFromPrefs();
+        }
+      }
+    } catch (e) {
+      // ignore
+    }
+    _startSearch();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -825,7 +911,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       }
     });
 
-    _startSearch();
+    _checkAndPromptResume();
   }
 
 
@@ -846,12 +932,14 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     // Pre-load manual pool so we can show full package details (read more) in Step cards
     unawaited(_ensureManualSearchPoolLoaded());
 
-    String finalPatientType = 'Adult';
-    String finalScheme = 'maa';
+    final isPro = context.read<AuthService>().isPro;
+    String finalPatientType = widget.preSelectedPatientType ?? 'Adult';
+    String finalScheme = widget.preSelectedScheme ?? 'maa';
 
-    // AI Summary Interception
-    final analysis = await _service.analyzeQuery(widget.initialQuery);
-    if (analysis != null && mounted) {
+    if (!isPro) {
+      // AI Summary Interception
+      final analysis = await _service.analyzeQuery(widget.initialQuery);
+      if (analysis != null && mounted) {
       final summary = analysis['summary'] ?? '';
       final mssoInstructions = analysis['msso_instructions'] ?? '';
       final List<dynamic> kwList = analysis['keywords'] ?? [];
@@ -1385,6 +1473,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       finalPatientType = result?['patientType'] ?? 'Adult';
       finalScheme = result?['scheme'] ?? 'maa';
     }
+    }
 
     try {
       await _service.startSearch(
@@ -1394,6 +1483,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         symptoms: widget.symptoms ?? [],
         patientType: finalPatientType,
         scheme: finalScheme,
+        patientAge: widget.preSelectedAge ?? 0,
+        patientGender: widget.preSelectedGender ?? '',
+        isPro: context.read<AuthService>().isPro,
       );
       if (mounted) {
         await _autoSkipProcedureApproachStepIfNeeded();
@@ -1506,6 +1598,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             final success = await _service.undoLastSelection();
             if (!mounted) return;
             if (success) {
+              _clearStepSearch();
               final step = _service.currentStep;
               if (step != null && _isMainProcedureStep(step)) {
                 _primarySelectedInFlow = false;
@@ -1541,6 +1634,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   Navigator.of(context).pop();
                 } else if (_service.currentStep != null && _service.currentStep!.stepNumber > 1) {
                   await _service.undoLastSelection();
+                  _clearStepSearch();
                   if (!mounted) return;
                   if (_service.currentStep != null && _isMainProcedureStep(_service.currentStep!)) {
                     _primarySelectedInFlow = false;
@@ -1556,7 +1650,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           child: Consumer<InteractiveSearchService>(
           builder: (context, service, _) {
             if (service.isLoading) {
-              return const Center(child: LottieLoader(size: 150));
+              return SmartSearchLoadingWidget(size: 150, userQuery: widget.initialQuery);
             }
 
             if (service.finalRecommendation != null) {
@@ -1579,7 +1673,14 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             }
 
             final step = service.currentStep!;
-            final isPrimarySelection = !_primarySelectedInFlow && !_isAddonStep(step) && !_isImplantStep(step);
+            if (!_isMainProcedureStep(step)) {
+              _primarySelectedInFlow = true;
+              _isMainSurgicalInFlow = true;
+            } else {
+              _primarySelectedInFlow = false;
+              _isMainSurgicalInFlow = false;
+            }
+            final isPrimarySelection = !_primarySelectedInFlow;
             
             if (isPrimarySelection && _autoWarnedStepNumber != step.stepNumber) {
               final regularOptions = service.currentOptions
@@ -1946,7 +2047,57 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 24),
+
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF1E293B) : Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: isDark ? Colors.white10 : Colors.black12),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(Icons.lightbulb_outline_rounded, color: Colors.amber[700] ?? Colors.amber, size: 20),
+                        const SizedBox(width: 8),
+                        Text(
+                          'Suggested Actions / Alternatives',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: isDark ? Colors.white : Colors.black87,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    ..._getAlternativesForViolation(message).map((alt) => Padding(
+                      padding: const EdgeInsets.only(bottom: 8.0),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('• ', style: TextStyle(fontWeight: FontWeight.bold)),
+                          Expanded(
+                            child: Text(
+                              alt,
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: isDark ? Colors.grey[300] : Colors.grey[700],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )),
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 24),
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(
@@ -1984,6 +2135,31 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         ),
       ),
     );
+  }
+
+  List<String> _getAlternativesForViolation(String message) {
+    final lower = message.toLowerCase();
+    if (lower.contains('stand-alone') || lower.contains('standalone')) {
+      return [
+        'Remove other selections to keep this package as a stand-alone option.',
+        'Select a compatible multi-package procedure instead.',
+      ];
+    } else if (lower.contains('add-on') || lower.contains('addon') || lower.contains('primary package required')) {
+      return [
+        'Select a main surgical or medical procedure from the primary list first, then append this add-on.',
+        'Check if this package can be billed as a standalone procedure under a different code.',
+      ];
+    } else if (lower.contains('extended length of stay') || lower.contains('los') || lower.contains('length of stay')) {
+      return [
+        'Change the primary selection to a surgical procedure.',
+        'Choose a regular conservative management package that doesn\'t violate LOS restrictions.',
+      ];
+    } else {
+      return [
+        'Review PMJAY guidelines for compatible packages under this specialty.',
+        'Consider splitting the procedures into separate sessions if clinically appropriate.',
+      ];
+    }
   }
 
   Widget _buildErrorState(BuildContext context, String message) {
@@ -2122,6 +2298,15 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         .where((o) => !_isSkipOption(o) && !_isManualOption(o))
         .toList();
 
+    final filteredRegularOptions = regularOptions.where((o) {
+      if (_stepSearchQuery.isEmpty) return true;
+      final term = _stepSearchQuery.toLowerCase();
+      return o.label.toLowerCase().contains(term) ||
+          o.description.toLowerCase().contains(term) ||
+          (o.code ?? '').toLowerCase().contains(term) ||
+          (o.specialty ?? '').toLowerCase().contains(term);
+    }).toList();
+
     // Inject manual add-on button if addon step has no manual option
     final hasManualAddonOption = topActions.any((o) => _isManualOption(o)) ||
         service.currentOptions.any((o) => _isManualOption(o));
@@ -2143,27 +2328,64 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Step $displayStepNumber',
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: accentColor,
-                        fontWeight: FontWeight.w700,
+                if (service.isProMode)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF3A82F7), Color(0xFF2456D5)],
                       ),
+                      borderRadius: BorderRadius.circular(999),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF3A82F7).withValues(alpha: 0.3),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
                     ),
-                    Text(
-                      '$displayStepNumber of $totalDisplaySteps',
-                      style: Theme.of(context).textTheme.bodySmall,
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.auto_awesome, color: Colors.white, size: 14),
+                        SizedBox(width: 6),
+                        Text(
+                          'SmartSearch Pro AI',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  )
+                else
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        'Step $displayStepNumber',
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: accentColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        '$displayStepNumber of $totalDisplaySteps',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 6),
                 Text(
                   _stepTitleWithCount(step),
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
+                    fontSize: service.isProMode ? 24 : null,
+                    color: service.isProMode ? Theme.of(context).colorScheme.primary : null,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -2211,23 +2433,57 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
               children: [
-                if (regularOptions.isEmpty)
+                if (regularOptions.isNotEmpty && regularOptions.length > 3) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: TextField(
+                      controller: _stepSearchController,
+                      onChanged: (val) {
+                        setState(() {
+                          _stepSearchQuery = val;
+                        });
+                      },
+                      decoration: InputDecoration(
+                        hintText: 'Search/filter options by name, code or specialty...',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: _stepSearchQuery.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear),
+                                onPressed: () {
+                                  _stepSearchController.clear();
+                                  setState(() {
+                                    _stepSearchQuery = '';
+                                  });
+                                },
+                              )
+                            : null,
+                        contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                if (filteredRegularOptions.isEmpty)
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Text(
-                        topActions.isNotEmpty
-                            ? 'Use action buttons above to continue.'
-                            : 'No options were returned for this step. Please go back and try a different selection.',
+                        _stepSearchQuery.isNotEmpty
+                            ? 'No options match your search.'
+                            : (topActions.isNotEmpty
+                                ? 'Use action buttons above to continue.'
+                                : 'No options were returned for this step. Please go back and try a different selection.'),
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
                     ),
                   )
                 else
-                  for (int i = 0; i < regularOptions.length; i++)
+                  for (int i = 0; i < filteredRegularOptions.length; i++)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
-                      child: _buildOptionCard(context, service, regularOptions[i]),
+                      child: _buildOptionCard(context, service, filteredRegularOptions[i]),
                     ),
               ],
             ),
@@ -2236,6 +2492,89 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         ],
       ),
     );
+  }
+
+  Widget _buildSchemeToggle(BuildContext context, InteractiveSearchService service) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final currentScheme = _selectedScheme ?? 'maa';
+
+    return Container(
+      height: 34,
+      padding: const EdgeInsets.all(2.5),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark ? Colors.white.withValues(alpha: 0.1) : const Color(0xFFE2E8F0),
+          width: 1,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildToggleOption(
+            label: 'MAA Yojana',
+            isSelected: currentScheme == 'maa',
+            onTap: () => _updateActiveScheme(service, 'maa'),
+          ),
+          const SizedBox(width: 2),
+          _buildToggleOption(
+            label: 'PMJAY',
+            isSelected: currentScheme == 'pmjay',
+            onTap: () => _updateActiveScheme(service, 'pmjay'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildToggleOption({
+    required String label,
+    required bool isSelected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeInOut,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        decoration: BoxDecoration(
+          color: isSelected
+              ? (const Color(0xFFF59E0B)) // Premium Gold
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: isSelected
+              ? [
+                  BoxShadow(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ]
+              : [],
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? Colors.white : Colors.grey.shade500,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.25,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _updateActiveScheme(InteractiveSearchService service, String scheme) async {
+    if (_selectedScheme == scheme) return;
+    setState(() {
+      _selectedScheme = scheme;
+    });
+    
+    // Restart search with the new scheme
+    _startSearch();
   }
 
   Widget _buildQuickActionButton(
@@ -2429,10 +2768,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     const SizedBox(width: 8),
                     Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary, size: 24),
                   ],
-                  if (option.rate != null) ...[
+                  if (option.rate != null && option.rate! > 0) ...[
                     const SizedBox(width: 12),
                     Text(
-                      option.rate == 0 ? '₹____' : '₹${option.rate!.toStringAsFixed(0)}',
+                      '₹${option.rate!.toStringAsFixed(0)}',
                       style: theme.textTheme.titleMedium?.copyWith(
                         color: const Color(0xFF10B981),
                         fontWeight: FontWeight.w900,
@@ -2966,7 +3305,25 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             ),
           ],
 
-          const SizedBox(height: 8),
+          if (_service.isProMode) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: FilledButton.icon(
+                onPressed: _showAddPackageModal,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add Package'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                  foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+                  minimumSize: const Size(double.infinity, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
 
           // ── Applied Rules ─────────────────────────────────────────
           if (appliedRules.isNotEmpty) ...[
@@ -3174,8 +3531,55 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
               ),
             ),
           ),
-
           const SizedBox(height: 16),
+          
+          // ── AI Feedback (Pro Only) ────────────────────────────────
+          if (context.read<AuthService>().isPro)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.03),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      'Rate this AI recommendation',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: isDark ? Colors.white70 : Colors.black87,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          onPressed: () {
+                            context.read<InteractiveSearchService>().submitFeedback('thumbs_up');
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Thanks for your feedback!')));
+                          },
+                          icon: const Icon(Icons.thumb_up_alt_outlined, color: Colors.green),
+                        ),
+                        const SizedBox(width: 24),
+                        IconButton(
+                          onPressed: () {
+                            context.read<InteractiveSearchService>().submitFeedback('thumbs_down');
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Thanks for your feedback!')));
+                          },
+                          icon: const Icon(Icons.thumb_down_alt_outlined, color: Colors.red),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+          if (context.read<AuthService>().isPro)
+            _buildProSection(context, recommendation, mergedGroups, isDark),
 
           // ── Action buttons ─────────────────────────────────────────
           Padding(
@@ -3229,6 +3633,269 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  List<String> _generateRequiredDocuments(FinalPackageRecommendation recommendation, List<TermGroup> mergedGroups) {
+    final docs = <String>[
+      'Patient PMJAY / Ayushman / Maa Card',
+      'Patient Aadhaar Card or Government Photo ID',
+      'Signed Patient Consent Form (Pre-Auth / Treatment)',
+      'Detailed Clinical Case Summary & Doctor Prescription',
+    ];
+
+    bool hasSurgical = false;
+    bool hasImplants = false;
+    bool hasIcu = false;
+    bool hasOrthopedic = false;
+
+    void checkPkg(Map<String, dynamic>? pkg) {
+      if (pkg == null) return;
+      final name = (pkg['name'] ?? pkg['PACKAGE NAME'] ?? '').toString().toLowerCase();
+      final specialty = (pkg['specialty'] ?? pkg['SPECIALITY'] ?? '').toString().toLowerCase();
+      if (name.contains('surgical') || specialty.contains('surgery') || specialty.contains('surgical')) {
+        hasSurgical = true;
+      }
+      if (name.contains('implant') || name.contains('fixation') || name.contains('arthroplasty') || name.contains('nailing') || name.contains('plating')) {
+        hasImplants = true;
+      }
+      if (name.contains('icu') || name.contains('ventilator') || name.contains('critical care')) {
+        hasIcu = true;
+      }
+      if (specialty.contains('ortho') || specialty.contains('orthopedic')) {
+        hasOrthopedic = true;
+      }
+    }
+
+    if (recommendation.mainPackage != null) checkPkg(recommendation.mainPackage);
+    for (final pkg in recommendation.selectedPackages) {
+      checkPkg(pkg);
+    }
+    for (final group in mergedGroups) {
+      if (group.mainPackage != null) checkPkg(group.mainPackage);
+      for (final p in group.implantPackages) {
+        checkPkg(p);
+        hasImplants = true;
+      }
+      for (final p in group.stratificationPackages) {
+        checkPkg(p);
+      }
+    }
+    for (final p in recommendation.implantPackages) {
+      checkPkg(p);
+      hasImplants = true;
+    }
+    for (final p in recommendation.stratificationPackages) {
+      checkPkg(p);
+    }
+    for (final p in recommendation.addonPackages) {
+      checkPkg(p);
+    }
+
+    if (hasSurgical) {
+      docs.add('Pre-operative Clinical Photos of Patient / Surgical Site');
+      docs.add('Anesthesia Fitness Certificate & Pre-Anesthetic Evaluation Sheet');
+      docs.add('Post-operative Wound / Surgical Site Photos');
+    }
+    if (hasImplants) {
+      docs.add('Original Invoice of the Implant purchased');
+      docs.add('Implant Barcode / Sticker affixed to the Implant verification sheet');
+      docs.add('Post-operative confirmation X-Ray / CT Scan showing implant placement');
+    }
+    if (hasIcu) {
+      docs.add('Hourly ICU Monitoring Charts & Vital Sign Logs');
+      docs.add('Daily Lab Reports (ABG, CBC, Serum Electrolytes, etc.)');
+      docs.add('Ventilator Flow Sheet (if ventilator supported)');
+    }
+    if (hasOrthopedic) {
+      docs.add('Pre-operative Diagnostic X-Rays / MRI reports');
+    }
+
+    return docs;
+  }
+
+  String _buildPreAuthCaseText(FinalPackageRecommendation recommendation, List<TermGroup> mergedGroups) {
+    final buffer = StringBuffer();
+    buffer.writeln('📋 PRE-AUTH CASE FILE - SMART PACKAGE SELECTION');
+    buffer.writeln('===============================================');
+    buffer.writeln('Query: ${widget.initialQuery}');
+    buffer.writeln('Patient Type: ${_service.patientType ?? "Adult"}');
+    buffer.writeln('Scheme: ${_service.currentScheme?.toUpperCase() ?? "MAA"}');
+    buffer.writeln('AI Approval Likelihood: ${recommendation.approvalLikelihood.toUpperCase()}');
+    buffer.writeln();
+
+    if (recommendation.doctorReasoning.isNotEmpty) {
+      buffer.writeln('Clinical Justification:');
+      buffer.writeln(recommendation.doctorReasoning);
+      buffer.writeln();
+    }
+
+    buffer.writeln('Selected Packages:');
+    for (final group in mergedGroups) {
+      buffer.writeln('- Term: ${group.term}');
+      if (group.mainPackage != null) {
+        buffer.writeln('  • Main: ${group.mainPackage?['name']} (${group.mainPackage?['code']}) - ₹${group.mainPackage?['rate'] ?? 0}');
+      }
+      for (final p in group.stratificationPackages) {
+        buffer.writeln('  • Stratification: ${p['name']} (${p['code']}) - ₹${p['rate'] ?? 0}');
+      }
+      for (final p in group.implantPackages) {
+        buffer.writeln('  • Implant: ${p['name']} (${p['code']}) - ₹${p['rate'] ?? 0}');
+      }
+      buffer.writeln('  • Subtotal: ₹${group.subtotal.toStringAsFixed(0)}');
+    }
+
+    if (recommendation.addonPackages.isNotEmpty) {
+      buffer.writeln();
+      buffer.writeln('Add-On Packages:');
+      for (final p in recommendation.addonPackages) {
+        buffer.writeln('- ${p['name']} (${p['code']}) - ₹${p['rate'] ?? 0}');
+      }
+    }
+
+    final total = _computeDisplayedSelectionTotal(recommendation);
+    buffer.writeln();
+    buffer.writeln('Grand Total: ₹${total.toStringAsFixed(0)}');
+
+    buffer.writeln();
+    buffer.writeln('Required Documents Checklist:');
+    final docs = _generateRequiredDocuments(recommendation, mergedGroups);
+    for (final docItem in docs) {
+      buffer.writeln('[ ] $docItem');
+    }
+
+    return buffer.toString();
+  }
+
+  Widget _buildProSection(
+    BuildContext context,
+    FinalPackageRecommendation recommendation,
+    List<TermGroup> mergedGroups,
+    bool isDark,
+  ) {
+    final docs = _generateRequiredDocuments(recommendation, mergedGroups);
+    final likelihood = recommendation.approvalLikelihood.toUpperCase();
+    
+    Color likelihoodColor;
+    IconData likelihoodIcon;
+    String likelihoodLabel;
+    
+    if (likelihood == 'HIGH') {
+      likelihoodColor = const Color(0xFF10B981);
+      likelihoodIcon = Icons.sentiment_very_satisfied_rounded;
+      likelihoodLabel = 'High Likelihood of Claim Approval';
+    } else if (likelihood == 'MEDIUM') {
+      likelihoodColor = const Color(0xFFF59E0B);
+      likelihoodIcon = Icons.sentiment_satisfied_rounded;
+      likelihoodLabel = 'Medium Likelihood of Claim Approval';
+    } else {
+      likelihoodColor = const Color(0xFFEF4444);
+      likelihoodIcon = Icons.sentiment_dissatisfied_rounded;
+      likelihoodLabel = 'Low Likelihood of Claim Approval (Check Violations)';
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // AI Insights removed as requested
+
+        const SizedBox(height: 16),
+        
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF8FAFC),
+              border: Border.all(
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+              ),
+            ),
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.assignment_rounded, color: Color(0xFF64748B), size: 20),
+                    SizedBox(width: 8),
+                    Text(
+                      'Required Pre-Auth Documents Checklist',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ...docs.map((docItem) => Padding(
+                  padding: const EdgeInsets.only(bottom: 8.0),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.check_box_outline_blank_rounded,
+                        size: 18,
+                        color: Color(0xFF64748B),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          docItem,
+                          style: const TextStyle(fontSize: 12.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                )),
+              ],
+            ),
+          ),
+        ),
+
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    final text = _buildPreAuthCaseText(recommendation, mergedGroups);
+                    Clipboard.setData(ClipboardData(text: text));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Case summary copied to clipboard!')),
+                    );
+                  },
+                  icon: const Icon(Icons.copy_rounded, size: 18),
+                  label: const Text('Copy Case File'),
+                  style: OutlinedButton.styleFrom(
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    final text = _buildPreAuthCaseText(recommendation, mergedGroups);
+                    Share.share(text, subject: 'Pre-Auth Package Selection Summary');
+                  },
+                  icon: const Icon(Icons.share_rounded, size: 18),
+                  label: const Text('Share Case File'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF6366F1),
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -3596,6 +4263,326 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     return total;
   }
 
+  void _showAddPackageModal() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (ctx, setStateModal) {
+            String selectedAddType = 'AUTO';
+            final isDark = Theme.of(ctx).brightness == Brightness.dark;
+            final modalBg = isDark ? const Color(0xFF0F172A) : Colors.white;
+            final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+            final textSecondary = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B);
+
+            // Filter manual search pool based on query
+            final query = _stepSearchQuery.trim().toLowerCase();
+            final results = _manualSearchPool.where((pkg) {
+              if (query.isEmpty) return true;
+              return pkg.packageCode.toLowerCase().contains(query) ||
+                  pkg.packageName.toLowerCase().contains(query) ||
+                  pkg.specialityName.toLowerCase().contains(query);
+            }).take(30).toList();
+
+            return Container(
+              height: MediaQuery.of(ctx).size.height * 0.8,
+              decoration: BoxDecoration(
+                color: modalBg,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                border: Border.all(
+                  color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+                  width: 0.8,
+                ),
+              ),
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.grey[700] : Colors.grey[300],
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Search & Add Package',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      color: textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 36,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      children: ['AUTO', 'MAIN', 'IMPLANT', 'STRATIFICATION', 'ADDON'].map((type) {
+                        final isSelected = selectedAddType == type;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ChoiceChip(
+                            labelStyle: TextStyle(
+                              fontSize: 12,
+                              fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                              color: isSelected ? Colors.white : textPrimary,
+                            ),
+                            selectedColor: const Color(0xFF6366F1),
+                            backgroundColor: isDark ? Colors.grey[800] : Colors.grey[200],
+                            label: Text(type == 'AUTO' ? 'Auto-Detect' : (type == 'STRATIFICATION' ? 'Stratification' : type == 'ADDON' ? 'Add-on' : type == 'IMPLANT' ? 'Implant' : 'Main')),
+                            selected: isSelected,
+                            onSelected: (val) {
+                              if (val) setStateModal(() => selectedAddType = type);
+                            },
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    onChanged: (val) {
+                      setStateModal(() {
+                        _stepSearchQuery = val;
+                      });
+                    },
+                    decoration: InputDecoration(
+                      hintText: 'Search by name, code or specialty...',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      filled: true,
+                      fillColor: isDark ? Colors.white.withValues(alpha: 0.05) : const Color(0xFFF1F5F9),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: ListView.builder(
+                      itemCount: results.length,
+                      itemBuilder: (c, idx) {
+                        final pkg = results[idx];
+                        return ListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          title: Text(
+                            pkg.packageName,
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: textPrimary,
+                            ),
+                          ),
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const SizedBox(height: 4),
+                              Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: Text(
+                                      pkg.packageCode,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: Theme.of(context).colorScheme.primary,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    pkg.specialityName,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                          trailing: Text(
+                            '₹${pkg.rate.toStringAsFixed(0)}',
+                            style: const TextStyle(
+                              color: Color(0xFF10B981),
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                            ),
+                          ),
+                          onTap: () {
+                            Navigator.pop(dialogContext);
+                            _addPackageToRecommendation(pkg.packageCode, type: selectedAddType);
+                          },
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _addPackageToRecommendation(String code, {String? type}) {
+    if (code.isEmpty) return;
+    if (type != null && type != 'AUTO') {
+      _customPackageTypes[code] = type;
+    }
+    
+    final rec = _service.finalRecommendation;
+    if (rec == null) return;
+
+    final allCodes = <String>[];
+    for (final p in rec.selectedPackages) {
+      final c = p['code']?.toString() ?? '';
+      if (c.isNotEmpty) allCodes.add(c);
+    }
+    for (final p in rec.implantPackages) {
+      final c = p['code']?.toString() ?? '';
+      if (c.isNotEmpty) allCodes.add(c);
+    }
+    for (final p in rec.addonPackages) {
+      final c = p['code']?.toString() ?? '';
+      if (c.isNotEmpty) allCodes.add(c);
+    }
+    for (final p in rec.stratificationPackages) {
+      final c = p['code']?.toString() ?? '';
+      if (c.isNotEmpty) allCodes.add(c);
+    }
+
+    if (!allCodes.contains(code)) {
+      allCodes.add(code);
+    }
+
+    _service.recalculateProRecommendation(allCodes, customRates: _customRates, customPackageTypes: _customPackageTypes);
+  }
+
+  void _removePackage(String code) {
+    if (code.isEmpty) return;
+    final rec = _service.finalRecommendation;
+    if (rec == null) return;
+    
+    final remaining = <String>[];
+    for (final p in rec.selectedPackages) {
+      final c = p['code']?.toString() ?? '';
+      if (c != code && c.isNotEmpty) remaining.add(c);
+    }
+    for (final p in rec.implantPackages) {
+      final c = p['code']?.toString() ?? '';
+      if (c != code && c.isNotEmpty) remaining.add(c);
+    }
+    for (final p in rec.addonPackages) {
+      final c = p['code']?.toString() ?? '';
+      if (c != code && c.isNotEmpty) remaining.add(c);
+    }
+    for (final p in rec.stratificationPackages) {
+      final c = p['code']?.toString() ?? '';
+      if (c != code && c.isNotEmpty) remaining.add(c);
+    }
+    
+    setState(() {
+      _customRates.remove(code);
+      _customPackageTypes.remove(code);
+    });
+    
+    _service.recalculateProRecommendation(remaining, customRates: _customRates, customPackageTypes: _customPackageTypes);
+  }
+
+  void _editPackageRate(String code, String title, double currentRate, {bool isDaysBased = false}) {
+    if (code.isEmpty) return;
+    
+    double baseRate = currentRate;
+    final fullPkg = _getPackageByCode(code);
+    if (fullPkg != null) {
+      baseRate = fullPkg.rate.toDouble();
+    }
+    if (baseRate == 0) baseRate = 1;
+
+    int currentDays = (currentRate / baseRate).round();
+    if (currentDays < 1) currentDays = 1;
+    
+    final controller = TextEditingController(text: isDaysBased ? currentDays.toString() : currentRate.toStringAsFixed(0));
+    
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isDaysBased ? 'Enter Days: $code' : 'Edit Rate: $code'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontSize: 12, color: Colors.grey)),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.number,
+              decoration: InputDecoration(
+                labelText: isDaysBased ? 'Number of Days' : 'Custom Rate (₹)',
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final val = double.tryParse(controller.text);
+              if (val != null && val >= 0) {
+                final newRate = isDaysBased ? (baseRate * val) : val;
+                setState(() {
+                  _customRates[code] = newRate;
+                });
+                Navigator.pop(ctx);
+                
+                final rec = _service.finalRecommendation;
+                if (rec != null) {
+                  final allCodes = <String>[];
+                  for (final p in rec.selectedPackages) {
+                    final c = p['code']?.toString() ?? '';
+                    if (c.isNotEmpty) allCodes.add(c);
+                  }
+                  for (final p in rec.implantPackages) {
+                    final c = p['code']?.toString() ?? '';
+                    if (c.isNotEmpty) allCodes.add(c);
+                  }
+                  for (final p in rec.addonPackages) {
+                    final c = p['code']?.toString() ?? '';
+                    if (c.isNotEmpty) allCodes.add(c);
+                  }
+                  for (final p in rec.stratificationPackages) {
+                    final c = p['code']?.toString() ?? '';
+                    if (c.isNotEmpty) allCodes.add(c);
+                  }
+                  _service.recalculateProRecommendation(allCodes, customRates: _customRates, customPackageTypes: _customPackageTypes);
+                }
+              }
+            },
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPackageCard(
     BuildContext context,
     String label,
@@ -3763,6 +4750,29 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     fontSize: 18,
                   ),
                 ),
+                if (_service.isProMode && packageCode.isNotEmpty) ...[
+                  const SizedBox(width: 10),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    icon: const Icon(Icons.edit_rounded, color: Colors.blueAccent, size: 18),
+                    onPressed: () => _editPackageRate(
+                      packageCode, 
+                      title, 
+                      packageRate.toDouble(), 
+                      isDaysBased: label.toUpperCase().contains('STRATIFICATION') || label.toUpperCase().contains('ADD-ON'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 18),
+                    onPressed: () => _removePackage(packageCode),
+                  ),
+                ],
               ],
             ),
           ),
@@ -4287,6 +5297,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     }
 
     if (success) {
+      _clearStepSearch();
       final selectedType = selectedOption == null
           ? ''
           : _resolvePackageTypeLabel(
@@ -5133,20 +6144,26 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       return 0;
     }
 
+    String safeString(dynamic val, [String fallback = '']) {
+      if (val == null) return fallback;
+      final str = val.toString().trim();
+      return str == 'null' ? fallback : str;
+    }
+
     return MedicalPackage.fromJson({
       'SR NO': '',
-      'PACKAGE CATEGORY': (pkg['package_category'] ?? pkg['category'] ?? 'Interactive Selection').toString(),
-      'SPECIALITY': (pkg['specialty'] ?? '').toString(),
+      'PACKAGE CATEGORY': safeString(pkg['package_category'] ?? pkg['category'], 'Interactive Selection'),
+      'SPECIALITY': safeString(pkg['specialty']),
       'PACKAGE CODE': _extractPackageCode(pkg),
-      'PACKAGE NAME': (pkg['name'] ?? pkg['label'] ?? 'Selected Package').toString(),
+      'PACKAGE NAME': safeString(pkg['name'] ?? pkg['label'], 'Selected Package'),
       'RATE': parseRate(pkg['rate'] ?? pkg['RATE']),
-      'GOVT RESERVE': (pkg['govt_reserve'] ?? pkg['GOVT RESERVE'] ?? 'NO').toString(),
-      'IMPLANT': (pkg['implant'] ?? pkg['IMPLANT PACKAGE'] ?? 'NO IMPLANT').toString(),
-      'STRATIFICATION PACKAGE': (pkg['stratification'] ?? '').toString(),
-      'pre_investigations': (pkg['pre_auth_document'] ?? pkg['preAuthDocument'] ?? pkg['pre_investigations'] ?? '').toString(),
-      'post_investigations': (pkg['claim_document'] ?? pkg['claimDocument'] ?? pkg['post_investigations'] ?? '').toString(),
-      'PREAUTH REQUIRED': (pkg['preauth_required'] ?? pkg['PREAUTH REQUIRED'] ?? '').toString(),
-      'IS APPLICABLE IN STATE': (pkg['is_applicable_in_state'] ?? pkg['IS APPLICABLE IN STATE'] ?? '').toString(),
+      'GOVT RESERVE': safeString(pkg['govt_reserve'] ?? pkg['GOVT RESERVE'], 'NO'),
+      'IMPLANT': safeString(pkg['implant'] ?? pkg['IMPLANT PACKAGE'], 'NO IMPLANT'),
+      'STRATIFICATION PACKAGE': safeString(pkg['stratification']),
+      'pre_investigations': safeString(pkg['pre_auth_document'] ?? pkg['preAuthDocument'] ?? pkg['pre_investigations']),
+      'post_investigations': safeString(pkg['claim_document'] ?? pkg['claimDocument'] ?? pkg['post_investigations']),
+      'PREAUTH REQUIRED': safeString(pkg['preauth_required'] ?? pkg['PREAUTH REQUIRED']),
+      'IS APPLICABLE IN STATE': safeString(pkg['is_applicable_in_state'] ?? pkg['IS APPLICABLE IN STATE']),
       'RF PERCENTAGE': parseRate(pkg['rf_percentage'] ?? pkg['RF PERCENTAGE'] ?? 0),
       'SEARCH_TERM': searchTerm,
     });
@@ -5164,6 +6181,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     }
     _service.dispose();
     _keywordController.dispose();
+    _stepSearchController.dispose();
     super.dispose();
   }
 }

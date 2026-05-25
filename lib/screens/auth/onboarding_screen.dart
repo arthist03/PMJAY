@@ -170,7 +170,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                    'Tell us about yourself',
                    style: TextStyle(
                      fontSize: 18,
-                     color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7),
+                     color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                      fontWeight: FontWeight.w500,
                    ),
                  ),
@@ -400,7 +400,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                      color: theme.colorScheme.primary,
                                      borderRadius: BorderRadius.circular(30),
                                      boxShadow: [
-                                       BoxShadow(color: theme.colorScheme.primary.withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4)),
+                                       BoxShadow(color: theme.colorScheme.primary.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 4)),
                                      ],
                                    ),
                                    child: const Text(

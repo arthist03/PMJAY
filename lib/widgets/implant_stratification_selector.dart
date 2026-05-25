@@ -106,7 +106,7 @@ class _ImplantStratificationSelectorState
               Text(
                 'Select implants and stratifications',
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: Colors.white.withOpacity(0.85),
+                  color: Colors.white.withValues(alpha: 0.85),
                 ),
               ),
             ],
@@ -176,16 +176,16 @@ class _ImplantStratificationSelectorState
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: isDark ? Colors.green.withOpacity(0.12) : Colors.green.withOpacity(0.08),
+        color: isDark ? Colors.green.withValues(alpha: 0.12) : Colors.green.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: isDark ? Colors.green.withOpacity(0.25) : Colors.green.withOpacity(0.3)),
+        border: Border.all(color: isDark ? Colors.green.withValues(alpha: 0.25) : Colors.green.withValues(alpha: 0.3)),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             decoration: BoxDecoration(
-              color: Colors.green.withOpacity(0.2),
+              color: Colors.green.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
@@ -261,7 +261,7 @@ class _ImplantStratificationSelectorState
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.15),
+                  color: color.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
@@ -319,13 +319,13 @@ class _ImplantStratificationSelectorState
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: isSelected
-                  ? accentColor.withOpacity(0.12)
+                  ? accentColor.withValues(alpha: 0.12)
                   : Theme.of(context).cardColor,
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isSelected
                     ? accentColor
-                    : Colors.grey.withOpacity(0.3),
+                    : Colors.grey.withValues(alpha: 0.3),
                 width: isSelected ? 2 : 1,
               ),
             ),
@@ -376,7 +376,7 @@ class _ImplantStratificationSelectorState
                               color: Theme.of(context)
                                   .colorScheme
                                   .primary
-                                  .withOpacity(0.1),
+                                  .withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
@@ -480,7 +480,7 @@ class _ImplantStratificationSelectorState
                               decoration: BoxDecoration(
                                 color: Theme.of(context).scaffoldBackgroundColor,
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: Colors.grey.withOpacity(0.4)),
+                                border: Border.all(color: Colors.grey.withValues(alpha: 0.4)),
                               ),
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
@@ -600,7 +600,7 @@ class _ImplantStratificationSelectorState
         color: theme.cardColor,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.1),
+            color: Colors.black.withValues(alpha: 0.1),
             blurRadius: 10,
             offset: const Offset(0, -2),
           ),
@@ -699,8 +699,8 @@ class _ImplantStratificationSelectorState
                         ? theme.colorScheme.primary
                         : Colors.grey[700],
                     foregroundColor: Colors.white,
-                    disabledBackgroundColor: Colors.grey.withOpacity(0.12),
-                    disabledForegroundColor: Colors.grey.withOpacity(0.38),
+                    disabledBackgroundColor: Colors.grey.withValues(alpha: 0.12),
+                    disabledForegroundColor: Colors.grey.withValues(alpha: 0.38),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 24,
                       vertical: 14,

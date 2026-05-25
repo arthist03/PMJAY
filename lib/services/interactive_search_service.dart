@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 import 'ai_usage_tracker_service.dart';
 import '../utils/rate_limiter.dart';
@@ -47,6 +48,19 @@ class SearchOption {
       rank: parsedRank,
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'label': label,
+      'description': description,
+      'specialty': specialty,
+      'code': code,
+      'rate': rate,
+      'reasoning': reasoning,
+      'rank': rank,
+    };
+  }
 }
 
 class SearchStep {
@@ -79,21 +93,36 @@ class SearchStep {
       context: json['context'],
     );
   }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'step_number': stepNumber,
+      'step_name': stepName,
+      'description': description,
+      'options': options.map((o) => o.toJson()).toList(),
+      'requires_user_selection': requiresUserSelection,
+      'context': context,
+    };
+  }
 }
 
 class InteractiveSearchStartResponse {
   final String sessionId;
   final String query;
   final List<String> parsedTerms;
-  final SearchStep currentStep;
+  final SearchStep? currentStep;
   final String message;
+  final String? status;
+  final FinalPackageRecommendation? finalRecommendation;
 
   InteractiveSearchStartResponse({
     required this.sessionId,
     required this.query,
     required this.parsedTerms,
-    required this.currentStep,
+    this.currentStep,
     required this.message,
+    this.status,
+    this.finalRecommendation,
   });
 
   factory InteractiveSearchStartResponse.fromJson(Map<String, dynamic> json) {
@@ -101,8 +130,12 @@ class InteractiveSearchStartResponse {
       sessionId: json['session_id'] ?? '',
       query: json['query'] ?? '',
       parsedTerms: List<String>.from(json['parsed_terms'] ?? []),
-      currentStep: SearchStep.fromJson(json['current_step']),
+      currentStep: json['current_step'] != null ? SearchStep.fromJson(json['current_step']) : null,
       message: json['message'] ?? '',
+      status: json['status'],
+      finalRecommendation: json['final_recommendation'] != null
+          ? FinalPackageRecommendation.fromJson(json['final_recommendation'])
+          : null,
     );
   }
 }
@@ -297,6 +330,65 @@ class InteractiveSearchService extends ChangeNotifier {
   FinalPackageRecommendation? _finalRecommendation;
   String? _patientType;
   String? _currentScheme;
+  bool _isProMode = false;
+  String? _query;
+
+  String? get query => _query;
+
+  Future<void> saveDraftToPrefs() async {
+    if (_currentSessionId == null || _currentStep == null) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('ssp_draft_session_id', _currentSessionId!);
+      await prefs.setString('ssp_draft_query', _query ?? '');
+      await prefs.setString('ssp_draft_step', jsonEncode(_currentStep!.toJson()));
+      await prefs.setStringList('ssp_draft_parsed_terms', _parsedTerms);
+      await prefs.setBool('ssp_draft_is_pro', _isProMode);
+      await prefs.setString('ssp_draft_patient_type', _patientType ?? '');
+      await prefs.setString('ssp_draft_current_scheme', _currentScheme ?? '');
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  Future<void> clearDraftFromPrefs() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('ssp_draft_session_id');
+      await prefs.remove('ssp_draft_query');
+      await prefs.remove('ssp_draft_step');
+      await prefs.remove('ssp_draft_parsed_terms');
+      await prefs.remove('ssp_draft_is_pro');
+      await prefs.remove('ssp_draft_patient_type');
+      await prefs.remove('ssp_draft_current_scheme');
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  void restoreSession({
+    required String sessionId,
+    required String queryText,
+    required SearchStep currentStep,
+    required List<SearchOption> currentOptions,
+    required List<String> parsedTerms,
+    required String? patientType,
+    required String? currentScheme,
+    required bool isPro,
+  }) {
+    _currentSessionId = sessionId;
+    _query = queryText;
+    _currentStep = currentStep;
+    _currentOptions = currentOptions;
+    _parsedTerms = parsedTerms;
+    _selections = {};
+    _patientType = patientType;
+    _currentScheme = currentScheme;
+    _isProMode = isPro;
+    _finalRecommendation = null;
+    _error = null;
+    notifyListeners();
+  }
 
   // Client-side rate limiter: 6 requests/min, 30 requests/hour
   static final RateLimiter _rateLimiter = RateLimiter(maxPerMinute: 6, maxPerHour: 30);
@@ -313,6 +405,7 @@ class InteractiveSearchService extends ChangeNotifier {
   FinalPackageRecommendation? get finalRecommendation => _finalRecommendation;
   String? get patientType => _patientType;
   String? get currentScheme => _currentScheme;
+  bool get isProMode => _isProMode;
   
   void clearError() {
     _error = null;
@@ -389,12 +482,14 @@ class InteractiveSearchService extends ChangeNotifier {
     String? patientGender,
     String? patientType,
     String? scheme,
+    bool isPro = false,
   }) async {
     _isLoading = true;
     _error = null;
     _startMessage = '';
     _patientType = patientType;
     _currentScheme = scheme;
+    _isProMode = isPro;
     notifyListeners();
 
     try {
@@ -415,7 +510,8 @@ class InteractiveSearchService extends ChangeNotifier {
         return false;
       }
 
-      final url = Uri.parse('${apiBaseUrl ?? AppConfig.baseUrl}/interactive-search/start');
+      final endpoint = _isProMode ? '/pro-interactive-search/start' : '/interactive-search/start';
+      final url = Uri.parse('${apiBaseUrl ?? AppConfig.baseUrl}$endpoint');
       
       final body = {
         'query': query,
@@ -440,10 +536,15 @@ class InteractiveSearchService extends ChangeNotifier {
 
         _currentSessionId = responseData.sessionId;
         _currentStep = responseData.currentStep;
-        _currentOptions = _sortedOptions(responseData.currentStep.options);
+        if (responseData.currentStep != null) {
+          _currentOptions = _sortedOptions(responseData.currentStep!.options);
+        } else {
+          _currentOptions = [];
+        }
         _parsedTerms = responseData.parsedTerms;
         _startMessage = responseData.message;
         _selections = {};
+        _query = query;
 
         // If the start message contains a violation, set the error state
         // so the UI can show the warning screen while still having a valid session.
@@ -458,6 +559,13 @@ class InteractiveSearchService extends ChangeNotifier {
           promptTokens: promptTokens,
           completionTokens: completionTokens,
         );
+
+        if (responseData.status == 'complete' && responseData.finalRecommendation != null) {
+          _finalRecommendation = responseData.finalRecommendation;
+          await clearDraftFromPrefs();
+        } else {
+          await saveDraftToPrefs();
+        }
 
         _isLoading = false;
         notifyListeners();
@@ -495,8 +603,9 @@ class InteractiveSearchService extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final endpoint = _isProMode ? '/pro-interactive-search/$_currentSessionId/step' : '/interactive-search/$_currentSessionId/step';
       final url = Uri.parse(
-        '${apiBaseUrl ?? AppConfig.baseUrl}/interactive-search/$_currentSessionId/step',
+        '${apiBaseUrl ?? AppConfig.baseUrl}$endpoint',
       );
 
       final response = await _httpClient.get(url).timeout(const Duration(seconds: 15));
@@ -508,6 +617,7 @@ class InteractiveSearchService extends ChangeNotifier {
           _finalRecommendation = FinalPackageRecommendation.fromJson(
             data['final_recommendation'] ?? {},
           );
+          await clearDraftFromPrefs();
           _isLoading = false;
           notifyListeners();
           return true;
@@ -515,6 +625,7 @@ class InteractiveSearchService extends ChangeNotifier {
 
         _currentStep = SearchStep.fromJson(data);
         _currentOptions = _sortedOptions(_currentStep?.options ?? []);
+        await saveDraftToPrefs();
         _isLoading = false;
         notifyListeners();
         return true;
@@ -545,8 +656,9 @@ class InteractiveSearchService extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final endpoint = _isProMode ? '/pro-interactive-search/$_currentSessionId/select' : '/interactive-search/$_currentSessionId/select';
       final url = Uri.parse(
-        '${apiBaseUrl ?? AppConfig.baseUrl}/interactive-search/$_currentSessionId/select',
+        '${apiBaseUrl ?? AppConfig.baseUrl}$endpoint',
       );
 
       final body = {
@@ -579,6 +691,7 @@ class InteractiveSearchService extends ChangeNotifier {
 
         if (selectionResponse.flowComplete) {
           _finalRecommendation = selectionResponse.finalRecommendation;
+          await clearDraftFromPrefs();
           _isLoading = false;
           notifyListeners();
           return true;
@@ -587,6 +700,7 @@ class InteractiveSearchService extends ChangeNotifier {
         if (selectionResponse.nextStep != null) {
           _currentStep = selectionResponse.nextStep;
           _currentOptions = _sortedOptions(selectionResponse.nextStep!.options);
+          await saveDraftToPrefs();
         }
 
         _isLoading = false;
@@ -614,8 +728,9 @@ class InteractiveSearchService extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final endpoint = _isProMode ? '/pro-interactive-search/$_currentSessionId/undo' : '/interactive-search/$_currentSessionId/undo';
       final url = Uri.parse(
-        '${apiBaseUrl ?? AppConfig.baseUrl}/interactive-search/$_currentSessionId/undo',
+        '${apiBaseUrl ?? AppConfig.baseUrl}$endpoint',
       );
 
       final response = await _httpClient.post(
@@ -632,6 +747,7 @@ class InteractiveSearchService extends ChangeNotifier {
           // Remove from local selections
           final stepNum = _currentStep!.stepNumber - 1;
           _selections.remove('step_$stepNum');
+          await saveDraftToPrefs();
         }
         
         _isLoading = false;
@@ -656,8 +772,9 @@ class InteractiveSearchService extends ChangeNotifier {
     if (_currentSessionId == null) return null;
 
     try {
+      final endpoint = _isProMode ? '/pro-interactive-search/$_currentSessionId/status' : '/interactive-search/$_currentSessionId/status';
       final url = Uri.parse(
-        '${apiBaseUrl ?? AppConfig.baseUrl}/interactive-search/$_currentSessionId/status',
+        '${apiBaseUrl ?? AppConfig.baseUrl}$endpoint',
       );
 
       final response = await _httpClient.get(url).timeout(const Duration(seconds: 15));
@@ -671,6 +788,64 @@ class InteractiveSearchService extends ChangeNotifier {
     }
   }
 
+  /// Submit feedback for a Pro session
+  Future<bool> submitFeedback(String rating) async {
+    if (_currentSessionId == null || !_isProMode) return false;
+    try {
+      final url = Uri.parse('${apiBaseUrl ?? AppConfig.baseUrl}/pro-interactive-search/$_currentSessionId/feedback');
+      final response = await _httpClient.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'rating': rating}),
+      ).timeout(const Duration(seconds: 10));
+      return response.statusCode == 200;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /// Recalculate package details based on manual additions, removals, or edits.
+  Future<bool> recalculateProRecommendation(List<String> packageCodes, {Map<String, double>? customRates, Map<String, String>? customPackageTypes}) async {
+    if (_currentSessionId == null) return false;
+    _isLoading = true;
+    notifyListeners();
+
+    try {
+      final url = Uri.parse('${apiBaseUrl ?? AppConfig.baseUrl}/pro-interactive-search/recalculate');
+      final body = {
+        'session_id': _currentSessionId,
+        'package_codes': packageCodes,
+        'custom_rates': customRates ?? {},
+        'package_types': customPackageTypes ?? {},
+      };
+
+      final response = await _httpClient.post(
+        url,
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode(body),
+      ).timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        _finalRecommendation = FinalPackageRecommendation.fromJson(data);
+        _error = null;
+        _isLoading = false;
+        notifyListeners();
+        return true;
+      } else {
+        _error = 'Failed to recalculate: ${response.statusCode} - ${response.body}';
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+    } catch (e) {
+      _error = 'Error: $e';
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
   /// Reset the flow
   void reset() {
     _currentSessionId = null;
@@ -680,6 +855,8 @@ class InteractiveSearchService extends ChangeNotifier {
     _selections = {};
     _error = null;
     _finalRecommendation = null;
+    _query = null;
+    clearDraftFromPrefs();
     notifyListeners();
   }
 

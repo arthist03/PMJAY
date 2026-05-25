@@ -103,7 +103,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
+                              color: Colors.white.withValues(alpha: 0.2),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(Icons.mark_email_unread_outlined, size: 48, color: Colors.white),
@@ -139,7 +139,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                           borderRadius: BorderRadius.circular(24),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.05),
+                              color: Colors.black.withValues(alpha: 0.05),
                               blurRadius: 20,
                               offset: const Offset(0, 10),
                             ),
@@ -187,7 +187,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                                     style: TextStyle(
                                       fontSize: 15,
                                       height: 1.5,
-                                      color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7),
+                                      color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                                     ),
                                   ),
                                   
@@ -197,9 +197,9 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                                   Container(
                                     padding: const EdgeInsets.all(16),
                                     decoration: BoxDecoration(
-                                      color: Colors.orange.withOpacity(0.1),
+                                      color: Colors.orange.withValues(alpha: 0.1),
                                       borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: Colors.orange.withOpacity(0.3)),
+                                      border: Border.all(color: Colors.orange.withValues(alpha: 0.3)),
                                     ),
                                     child: Row(
                                       children: [
@@ -252,7 +252,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                            Navigator.pop(context); // Go back to Signup/Login
                          }
                        },
-                       child: Text('Cancel', style: TextStyle(color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7))),
+                       child: Text('Cancel', style: TextStyle(color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7))),
                      ),
                   ),
                   const SizedBox(height: 30),

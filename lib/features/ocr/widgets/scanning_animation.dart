@@ -257,7 +257,7 @@ class _OrbWidget extends StatelessWidget {
               child: Icon(
                 Icons.smart_toy_rounded,
                 size: size * 0.22,
-                color: accent.withOpacity(0.9),
+                color: accent.withValues(alpha: 0.9),
               ),
             ),
           ),
@@ -294,7 +294,7 @@ class _StepsCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: OcrTheme.bgSecondary(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accent.withOpacity(0.12), width: 1),
+        border: Border.all(color: accent.withValues(alpha: 0.12), width: 1),
         // No boxShadow — saves compositing on mobile GPU
       ),
       child: Column(
@@ -357,10 +357,10 @@ class _StepRow extends StatelessWidget {
         vertical: active ? 8 : 4,
       ),
       decoration: BoxDecoration(
-        color: active ? accent.withOpacity(0.08) : Colors.transparent,
+        color: active ? accent.withValues(alpha: 0.08) : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
         border: active
-            ? Border.all(color: accent.withOpacity(0.18), width: 1)
+            ? Border.all(color: accent.withValues(alpha: 0.18), width: 1)
             : null,
       ),
       child: Row(
@@ -382,13 +382,13 @@ class _StepRow extends StatelessWidget {
                 fontSize: active ? fontSize + 1 : fontSize,
                 fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                 color: completed
-                    ? OcrTheme.textSecondary(context).withOpacity(0.45)
+                    ? OcrTheme.textSecondary(context).withValues(alpha: 0.45)
                     : active
                         ? accent
                         : OcrTheme.textTertiary(context),
                 decoration: completed ? TextDecoration.lineThrough : null,
                 decorationColor:
-                    OcrTheme.textTertiary(context).withOpacity(0.35),
+                    OcrTheme.textTertiary(context).withValues(alpha: 0.35),
               ),
               child: Text(step.label),
             ),
@@ -444,13 +444,13 @@ class _Indicator extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: completed
-            ? accent.withOpacity(0.15)
+            ? accent.withValues(alpha: 0.15)
             : active
-                ? accent.withOpacity(0.1)
+                ? accent.withValues(alpha: 0.1)
                 : Colors.transparent,
         border: Border.all(
           color: completed || active
-              ? accent.withOpacity(completed ? 0.5 : 0.35)
+              ? accent.withValues(alpha: completed ? 0.5 : 0.35)
               : OcrTheme.border(context),
           width: 1.5,
         ),
@@ -514,7 +514,7 @@ class _PulsingDotState extends State<_PulsingDot>
           height: 7,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: widget.color.withOpacity(0.5 + _c.value * 0.5),
+            color: widget.color.withValues(alpha: 0.5 + _c.value * 0.5),
           ),
         ),
       ),
@@ -565,7 +565,7 @@ class _Footer extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: OcrTheme.body(context).copyWith(
                           fontSize: metrics.fontSize,
-                          color: accent.withOpacity(0.9),
+                          color: accent.withValues(alpha: 0.9),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -705,7 +705,7 @@ class _OrbPainter extends CustomPainter {
       ..style = PaintingStyle.stroke;
     for (int i = 0; i < 2; i++) {
       final phase = (wavePhase + i * 0.5) % 1.0;
-      _pStroke.color = accent.withOpacity((1.0 - phase) * 0.09);
+      _pStroke.color = accent.withValues(alpha: (1.0 - phase) * 0.09);
       canvas.drawCircle(c, u * (0.18 + phase * 0.3), _pStroke);
     }
   }
@@ -715,7 +715,7 @@ class _OrbPainter extends CustomPainter {
       ..shader = ui.Gradient.radial(
         c,
         u * 0.48,
-        [accent.withOpacity(glow * 0.1), accent.withOpacity(0)],
+        [accent.withValues(alpha: glow * 0.1), accent.withValues(alpha: 0)],
         [0.25, 1.0],
       );
     canvas.drawCircle(c, u * 0.48, _pFill);
@@ -729,9 +729,9 @@ class _OrbPainter extends CustomPainter {
         c,
         r,
         [
-          accent.withOpacity(0.2),
-          accent.withOpacity(0.04),
-          bgColor.withOpacity(0),
+          accent.withValues(alpha: 0.2),
+          accent.withValues(alpha: 0.04),
+          bgColor.withValues(alpha: 0),
         ],
         [0.0, 0.6, 1.0],
       );
@@ -739,7 +739,7 @@ class _OrbPainter extends CustomPainter {
     _pFill.shader = null;
 
     _pStroke
-      ..color = accent.withOpacity(0.16 + glow * 0.1)
+      ..color = accent.withValues(alpha: 0.16 + glow * 0.1)
       ..strokeWidth = 0.8;
     canvas.drawCircle(c, r * 0.85, _pStroke);
   }
@@ -749,7 +749,7 @@ class _OrbPainter extends CustomPainter {
       ..strokeWidth = 0.5
       ..style = PaintingStyle.stroke;
     for (final f in [0.22, 0.33, 0.42]) {
-      _pStroke.color = accent.withOpacity(0.045);
+      _pStroke.color = accent.withValues(alpha: 0.045);
       canvas.drawCircle(c, u * f, _pStroke);
     }
   }
@@ -777,16 +777,16 @@ class _OrbPainter extends CustomPainter {
         positions.add(pos);
 
         // Node dot
-        _pFill.color = accent.withOpacity(0.75);
+        _pFill.color = accent.withValues(alpha: 0.75);
         canvas.drawCircle(pos, ns, _pFill);
 
         // Soft halo (cheaper than boxShadow)
-        _pFill.color = accent.withOpacity(0.1);
+        _pFill.color = accent.withValues(alpha: 0.1);
         canvas.drawCircle(pos, ns * 2, _pFill);
       }
 
       // Connection lines
-      _pStroke.color = accent.withOpacity(0.06);
+      _pStroke.color = accent.withValues(alpha: 0.06);
       for (int i = 0; i < positions.length; i++) {
         for (int j = i + 1; j < positions.length; j++) {
           canvas.drawLine(positions[i], positions[j], _pStroke);
@@ -806,7 +806,7 @@ class _OrbPainter extends CustomPainter {
           );
       final flicker =
           0.35 + 0.65 * ((sin(particlePhase * 4 * pi + p.phase) + 1) / 2);
-      _pFill.color = nodeColor.withOpacity(0.1 * flicker);
+      _pFill.color = nodeColor.withValues(alpha: 0.1 * flicker);
       canvas.drawCircle(pos, u * p.size * flicker, _pFill);
     }
   }
@@ -819,13 +819,13 @@ class _OrbPainter extends CustomPainter {
 
     // Track
     _pStroke
-      ..color = accent.withOpacity(0.05)
+      ..color = accent.withValues(alpha: 0.05)
       ..strokeWidth = 2.0
       ..strokeCap = StrokeCap.round;
     canvas.drawArc(rect, -pi / 2, 2 * pi, false, _pStroke);
 
     // Fill arc
-    _pStroke.color = accent.withOpacity(0.5 + glow * 0.25);
+    _pStroke.color = accent.withValues(alpha: 0.5 + glow * 0.25);
     canvas.drawArc(rect, -pi / 2, sweep, false, _pStroke);
 
     // Leading dot
@@ -833,7 +833,7 @@ class _OrbPainter extends CustomPainter {
     final dp = c + Offset(cos(da) * r, sin(da) * r);
     _pFill.color = accent;
     canvas.drawCircle(dp, u * 0.02, _pFill);
-    _pFill.color = accent.withOpacity(0.18);
+    _pFill.color = accent.withValues(alpha: 0.18);
     canvas.drawCircle(dp, u * 0.038, _pFill);
   }
 

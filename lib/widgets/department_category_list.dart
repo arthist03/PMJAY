@@ -91,13 +91,13 @@ class DepartmentCategoryList extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: isSelected ? theme.colorScheme.primary.withOpacity(0.3) : theme.shadowColor.withOpacity(0.05),
+            color: isSelected ? theme.colorScheme.primary.withValues(alpha: 0.3) : theme.shadowColor.withValues(alpha: 0.05),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
         ],
         border: Border.all(
-          color: isSelected ? Colors.transparent : theme.dividerColor.withOpacity(0.5),
+          color: isSelected ? Colors.transparent : theme.dividerColor.withValues(alpha: 0.5),
         ),
       ),
       child: Material(
@@ -118,8 +118,8 @@ class DepartmentCategoryList extends StatelessWidget {
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
                     color: isSelected 
-                        ? Colors.white.withOpacity(0.2) 
-                        : theme.colorScheme.primary.withOpacity(0.1),
+                        ? Colors.white.withValues(alpha: 0.2) 
+                        : theme.colorScheme.primary.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(
@@ -145,7 +145,7 @@ class DepartmentCategoryList extends StatelessWidget {
                   '$count Packages',
                   style: TextStyle(
                     fontSize: 11,
-                    color: isSelected ? Colors.white.withOpacity(0.8) : theme.disabledColor,
+                    color: isSelected ? Colors.white.withValues(alpha: 0.8) : theme.disabledColor,
                     fontWeight: FontWeight.w500,
                   ),
                 ),

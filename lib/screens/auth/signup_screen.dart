@@ -131,7 +131,7 @@ class _SignupScreenState extends State<SignupScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
+                              color: Colors.white.withValues(alpha: 0.2),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(Icons.person_add_alt_1, size: 48, color: Colors.white),
@@ -159,7 +159,7 @@ class _SignupScreenState extends State<SignupScreen> {
                             'Join MediPackages',
                             style: TextStyle(
                               fontSize: 13,
-                              color: Colors.white.withOpacity(0.6),
+                              color: Colors.white.withValues(alpha: 0.6),
                               letterSpacing: 0.5,
                             ),
                           ),
@@ -179,7 +179,7 @@ class _SignupScreenState extends State<SignupScreen> {
                           borderRadius: BorderRadius.circular(24),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.05),
+                              color: Colors.black.withValues(alpha: 0.05),
                               blurRadius: 20,
                               offset: const Offset(0, 10),
                             ),
@@ -202,7 +202,7 @@ class _SignupScreenState extends State<SignupScreen> {
                               'Create a new account',
                               style: TextStyle(
                                 fontSize: 13,
-                                color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7),
+                                color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7),
                               ),
                             ),
                             const SizedBox(height: 24),
@@ -292,13 +292,13 @@ class _SignupScreenState extends State<SignupScreen> {
                                   padding: const EdgeInsets.all(14),
                                   decoration: BoxDecoration(
                                     color: _isPasswordStrong
-                                        ? Colors.green.withOpacity(0.05)
-                                        : theme.colorScheme.error.withOpacity(0.03),
+                                        ? Colors.green.withValues(alpha: 0.05)
+                                        : theme.colorScheme.error.withValues(alpha: 0.03),
                                     borderRadius: BorderRadius.circular(12),
                                     border: Border.all(
                                       color: _isPasswordStrong
-                                          ? Colors.green.withOpacity(0.3)
-                                          : theme.dividerColor.withOpacity(0.3),
+                                          ? Colors.green.withValues(alpha: 0.3)
+                                          : theme.dividerColor.withValues(alpha: 0.3),
                                     ),
                                   ),
                                   child: Column(
@@ -385,9 +385,9 @@ class _SignupScreenState extends State<SignupScreen> {
                                   padding: const EdgeInsets.all(12),
                                   width: double.infinity,
                                   decoration: BoxDecoration(
-                                    color: theme.colorScheme.error.withOpacity(0.1),
+                                    color: theme.colorScheme.error.withValues(alpha: 0.1),
                                     borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(color: theme.colorScheme.error.withOpacity(0.3)),
+                                    border: Border.all(color: theme.colorScheme.error.withValues(alpha: 0.3)),
                                   ),
                                   child: Row(
                                     children: [
@@ -412,7 +412,7 @@ class _SignupScreenState extends State<SignupScreen> {
                      child: Row(
                        mainAxisAlignment: MainAxisAlignment.center,
                        children: [
-                         Text("Already have an account?", style: TextStyle(color: theme.textTheme.bodyMedium?.color?.withOpacity(0.7))),
+                         Text("Already have an account?", style: TextStyle(color: theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.7))),
                          TextButton(
                            onPressed: () {
                              Navigator.pop(context); // Back to Login
@@ -450,7 +450,7 @@ class _SignupScreenState extends State<SignupScreen> {
               fontSize: 12,
               color: isMet
                   ? Colors.green
-                  : theme.textTheme.bodyMedium?.color?.withOpacity(0.6),
+                  : theme.textTheme.bodyMedium?.color?.withValues(alpha: 0.6),
               fontWeight: isMet ? FontWeight.w600 : FontWeight.normal,
               decoration: isMet ? TextDecoration.lineThrough : null,
             ),

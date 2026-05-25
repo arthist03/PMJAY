@@ -127,7 +127,7 @@ const AIUsage = () => {
       return;
     }
 
-    const val = window.prompt("Enter the new AI limit for ALL users (e.g., 15000):", "15000");
+    const val = window.prompt("Enter the new AI limit for ALL users (e.g., 10000):", "10000");
     if (!val) return;
 
     const newLimit = parseInt(val, 10);

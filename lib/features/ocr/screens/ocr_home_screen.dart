@@ -356,7 +356,7 @@ class OcrHomeScreen extends StatelessWidget {
                 background: Container(
                   alignment: Alignment.centerRight,
                   padding: const EdgeInsets.only(right: 24),
-                  color: OcrTheme.textPrimary(context).withOpacity(0.05),
+                  color: OcrTheme.textPrimary(context).withValues(alpha: 0.05),
                   child: Icon(Icons.delete_outline, color: OcrTheme.textPrimary(context)),
                 ),
                 child: Padding(
@@ -432,7 +432,7 @@ class OcrHomeScreen extends StatelessWidget {
                   border: Border.all(color: OcrTheme.border(context)),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
+                      color: Colors.black.withValues(alpha: 0.05),
                       blurRadius: 10,
                       offset: const Offset(0, 4),
                     ),
@@ -454,7 +454,7 @@ class OcrHomeScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(100),
                     boxShadow: [
                       BoxShadow(
-                        color: OcrTheme.accent(context).withOpacity(0.2),
+                        color: OcrTheme.accent(context).withValues(alpha: 0.2),
                         blurRadius: 12,
                         offset: const Offset(0, 4),
                       ),

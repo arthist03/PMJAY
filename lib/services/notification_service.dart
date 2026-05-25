@@ -215,14 +215,41 @@ class NotificationService {
 
     // Configure foreground FCM message handler
     FirebaseMessaging.onMessage.listen(_handleForegroundMessage);
+
+    // Handle notification taps when app was in background
+    FirebaseMessaging.onMessageOpenedApp.listen(_handleNotificationTap);
+
+    // Handle notification tap that launched a terminated app
+    final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
+    if (initialMessage != null) {
+      _handleNotificationTap(initialMessage);
+    }
+
+    // Log FCM token on startup for testing
+    final token = await getFcmToken();
+    AppLogger.log('🔔 FCM Token: $token');
   }
 
   /// Web-specific initialization for FCM and browser notifications
   Future<void> _initializeWeb() async {
     try {
-      // We skip requesting permission on web automatically on startup to avoid
-      // browser blocks and Uncaught Errors. Only listen if permission was already granted.
-      // (The user can manually grant permission later if needed).
+      // Listen for foreground FCM messages on web
+      FirebaseMessaging.onMessage.listen(_handleWebForegroundMessage);
+
+      // Handle notification taps when web app was in background tab
+      FirebaseMessaging.onMessageOpenedApp.listen(_handleNotificationTap);
+
+      // Handle notification tap that launched the web app
+      final initialMessage = await FirebaseMessaging.instance.getInitialMessage();
+      if (initialMessage != null) {
+        _handleNotificationTap(initialMessage);
+      }
+
+      // Log FCM token on startup for testing
+      final token = await getFcmToken();
+      if (token != null) {
+        AppLogger.log('🔔 Web FCM Token: $token');
+      }
     } catch (e) {
       AppLogger.log('Web notification init error: $e');
     }
@@ -241,14 +268,23 @@ class NotificationService {
     // Add any in-app UI updates here if needed.
   }
 
+  /// Handle foreground FCM messages on native (Android + iOS).
+  /// Shows a local notification so the user sees it while the app is open.
   void _handleForegroundMessage(RemoteMessage message) {
-    if (message.notification != null && defaultTargetPlatform == TargetPlatform.android) {
+    if (message.notification != null) {
       _showLocalNotification(
         id: message.messageId.hashCode,
         title: message.notification!.title ?? '',
         body: message.notification!.body ?? '',
       );
     }
+  }
+
+  /// Handle user tapping a notification that arrived while app was in background/terminated.
+  void _handleNotificationTap(RemoteMessage message) {
+    AppLogger.log('🔔 Notification tapped: ${message.notification?.title ?? message.data.toString()}');
+    // Navigate or perform action based on message.data here if needed.
+    // e.g. if (message.data['screen'] == 'settings') { ... }
   }
 
   Future<void> _showLocalNotification({required int id, required String title, required String body}) async {

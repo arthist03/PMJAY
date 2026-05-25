@@ -218,12 +218,12 @@ class ChecklistScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         colors: [
-                          theme.colorScheme.primary.withOpacity(0.08),
-                          theme.colorScheme.primary.withOpacity(0.02),
+                          theme.colorScheme.primary.withValues(alpha: 0.08),
+                          theme.colorScheme.primary.withValues(alpha: 0.02),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: theme.colorScheme.primary.withOpacity(0.2)),
+                      border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2)),
                     ),
                     child: Row(
                       children: [
@@ -365,7 +365,7 @@ class ChecklistScreen extends StatelessWidget {
                             child: LinearProgressIndicator(
                               value: totalDocs > 0 ? checkedDocs / totalDocs : 0,
                               minHeight: 6,
-                              backgroundColor: theme.dividerColor.withOpacity(0.3),
+                              backgroundColor: theme.dividerColor.withValues(alpha: 0.3),
                               valueColor: AlwaysStoppedAnimation<Color>(
                                 allChecked ? Colors.green : theme.colorScheme.primary,
                               ),
@@ -435,10 +435,10 @@ class ChecklistScreen extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       decoration: BoxDecoration(
-        color: isChecked ? color.withOpacity(0.06) : theme.cardColor,
+        color: isChecked ? color.withValues(alpha: 0.06) : theme.cardColor,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: isChecked ? color.withOpacity(0.3) : theme.dividerColor.withOpacity(0.3),
+          color: isChecked ? color.withValues(alpha: 0.3) : theme.dividerColor.withValues(alpha: 0.3),
         ),
       ),
       child: CheckboxListTile(
@@ -453,7 +453,7 @@ class ChecklistScreen extends StatelessWidget {
             color: isChecked
                 ? theme.hintColor
                 : !isEnabled
-                    ? theme.hintColor.withOpacity(0.5)
+                    ? theme.hintColor.withValues(alpha: 0.5)
                     : theme.colorScheme.onSurface,
           ),
         ),
@@ -549,19 +549,19 @@ class ChecklistScreen extends StatelessWidget {
           decoration: BoxDecoration(
             gradient: LinearGradient(
               colors: [
-                theme.colorScheme.primary.withOpacity(0.12),
-                theme.colorScheme.primary.withOpacity(0.04),
+                theme.colorScheme.primary.withValues(alpha: 0.12),
+                theme.colorScheme.primary.withValues(alpha: 0.04),
               ],
             ),
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: theme.colorScheme.primary.withOpacity(0.2)),
+            border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.2)),
           ),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withOpacity(0.15),
+                  color: theme.colorScheme.primary.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
@@ -664,16 +664,16 @@ class ChecklistScreen extends StatelessWidget {
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: pkgComplete
-                ? Colors.green.withOpacity(0.4)
+                ? Colors.green.withValues(alpha: 0.4)
                 : isCurrentPackage
-                    ? theme.colorScheme.primary.withOpacity(0.4)
-                    : theme.dividerColor.withOpacity(0.2),
+                    ? theme.colorScheme.primary.withValues(alpha: 0.4)
+                    : theme.dividerColor.withValues(alpha: 0.2),
             width: isCurrentPackage ? 1.5 : 1,
           ),
           boxShadow: [
             if (isCurrentPackage)
               BoxShadow(
-                color: theme.colorScheme.primary.withOpacity(0.08),
+                color: theme.colorScheme.primary.withValues(alpha: 0.08),
                 blurRadius: 16,
                 offset: const Offset(0, 4),
               ),
@@ -689,10 +689,10 @@ class ChecklistScreen extends StatelessWidget {
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: pkgComplete
-                      ? [Colors.green.withOpacity(0.08), Colors.green.withOpacity(0.02)]
+                      ? [Colors.green.withValues(alpha: 0.08), Colors.green.withValues(alpha: 0.02)]
                       : isCurrentPackage
-                          ? [theme.colorScheme.primary.withOpacity(0.06), theme.colorScheme.primary.withOpacity(0.01)]
-                          : [Colors.grey.withOpacity(0.04), Colors.grey.withOpacity(0.01)],
+                          ? [theme.colorScheme.primary.withValues(alpha: 0.06), theme.colorScheme.primary.withValues(alpha: 0.01)]
+                          : [Colors.grey.withValues(alpha: 0.04), Colors.grey.withValues(alpha: 0.01)],
                 ),
                 borderRadius: BorderRadius.vertical(
                   top: const Radius.circular(20),
@@ -706,10 +706,10 @@ class ChecklistScreen extends StatelessWidget {
                     height: 36,
                     decoration: BoxDecoration(
                       color: pkgComplete
-                          ? Colors.green.withOpacity(0.15)
+                          ? Colors.green.withValues(alpha: 0.15)
                           : isLocked
-                              ? Colors.grey.withOpacity(0.1)
-                              : theme.colorScheme.primary.withOpacity(0.12),
+                              ? Colors.grey.withValues(alpha: 0.1)
+                              : theme.colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Center(
@@ -768,7 +768,7 @@ class ChecklistScreen extends StatelessWidget {
                           CircularProgressIndicator(
                             value: pkgTotal > 0 ? pkgChecked / pkgTotal : 0,
                             strokeWidth: 3.5,
-                            backgroundColor: theme.dividerColor.withOpacity(0.2),
+                            backgroundColor: theme.dividerColor.withValues(alpha: 0.2),
                             valueColor: AlwaysStoppedAnimation<Color>(
                               pkgComplete ? Colors.green : theme.colorScheme.primary,
                             ),
