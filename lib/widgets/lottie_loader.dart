@@ -51,9 +51,9 @@ class _LottieLoaderState extends State<LottieLoader>
     final isDark = theme.brightness == Brightness.dark;
     
     // High-tech AI neon color scheme: Clinical Amber & Electric Indigo & Cyan
-    final primaryGlow = const Color(0xFFF59E0B);   // Premium Amber/Gold
-    final secondaryGlow = const Color(0xFF6366F1); // Indigo
-    final tertiaryGlow = const Color(0xFF06B6D4);  // Cyan
+    const primaryGlow = Color(0xFFF59E0B);   // Premium Amber/Gold
+    const secondaryGlow = Color(0xFF6366F1); // Indigo
+    const tertiaryGlow = Color(0xFF06B6D4);  // Cyan
 
     return SizedBox(
       width: widget.size,
@@ -130,7 +130,7 @@ class _LottieLoaderState extends State<LottieLoader>
                     child: Container(
                       width: 6,
                       height: 6,
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         shape: BoxShape.circle,
                         color: tertiaryGlow,
                         boxShadow: [
@@ -173,7 +173,7 @@ class _LottieLoaderState extends State<LottieLoader>
                     child: Container(
                       width: 5,
                       height: 5,
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         shape: BoxShape.circle,
                         color: primaryGlow,
                         boxShadow: [
@@ -229,7 +229,7 @@ class _DashedCirclePainter extends CustomPainter {
 
     final radius = size.width / 2;
     final center = Offset(size.width / 2, size.height / 2);
-    final totalAngle = 2 * math.pi;
+    const totalAngle = 2 * math.pi;
     final dashAngle = totalAngle / (dashCount * 2);
 
     for (int i = 0; i < dashCount; i++) {

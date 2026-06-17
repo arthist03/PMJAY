@@ -8,11 +8,11 @@ class StaggeredFadeSlide extends StatefulWidget {
   final Offset slideOffset;
 
   const StaggeredFadeSlide({
-    Key? key,
+    super.key,
     required this.child,
     required this.index,
     this.slideOffset = const Offset(0, 0.12),
-  }) : super(key: key);
+  });
 
   @override
   State<StaggeredFadeSlide> createState() => _StaggeredFadeSlideState();
@@ -70,10 +70,10 @@ class ScaleIn extends StatefulWidget {
   final Duration delay;
 
   const ScaleIn({
-    Key? key,
+    super.key,
     required this.child,
     this.delay = Duration.zero,
-  }) : super(key: key);
+  });
 
   @override
   State<ScaleIn> createState() => _ScaleInState();
@@ -123,7 +123,7 @@ class _ScaleInState extends State<ScaleIn> with SingleTickerProviderStateMixin {
 class FloatingWidget extends StatefulWidget {
   final Widget child;
 
-  const FloatingWidget({Key? key, required this.child}) : super(key: key);
+  const FloatingWidget({super.key, required this.child});
 
   @override
   State<FloatingWidget> createState() => _FloatingWidgetState();
@@ -177,12 +177,12 @@ class TapScale extends StatefulWidget {
   final double scaleDown;
 
   const TapScale({
-    Key? key,
+    super.key,
     required this.child,
     this.onTap,
     this.onLongPress,
     this.scaleDown = 0.95,
-  }) : super(key: key);
+  });
 
   @override
   State<TapScale> createState() => _TapScaleState();
@@ -255,8 +255,7 @@ class AnimatedCounter extends StatelessWidget {
   final int value;
   final TextStyle? style;
 
-  const AnimatedCounter({Key? key, required this.value, this.style})
-      : super(key: key);
+  const AnimatedCounter({super.key, required this.value, this.style});
 
   @override
   Widget build(BuildContext context) {

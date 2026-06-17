@@ -229,13 +229,17 @@ class FinalPackageRecommendation {
       total += asRate(mainPackage);
     }
     if (implantPackages.isNotEmpty) {
-      for (var pkg in implantPackages) total += asRate(pkg);
+      for (var pkg in implantPackages) {
+        total += asRate(pkg);
+      }
     } else if (implantPackage != null) {
       total += asRate(implantPackage);
     }
 
     if (stratificationPackages.isNotEmpty) {
-      for (var pkg in stratificationPackages) total += asRate(pkg);
+      for (var pkg in stratificationPackages) {
+        total += asRate(pkg);
+      }
     } else if (stratificationPackage != null) {
       total += asRate(stratificationPackage);
     }
@@ -406,6 +410,8 @@ class InteractiveSearchService extends ChangeNotifier {
   String? get patientType => _patientType;
   String? get currentScheme => _currentScheme;
   bool get isProMode => _isProMode;
+  bool get isComplete => _finalRecommendation != null;
+  bool get hasError => _error != null && _error!.isNotEmpty;
   
   void clearError() {
     _error = null;
@@ -801,6 +807,27 @@ class InteractiveSearchService extends ChangeNotifier {
       return response.statusCode == 200;
     } catch (e) {
       return false;
+    }
+  }
+
+  /// Ask the backend AI what it would choose for the current step (Pro Auto Pilot)
+  Future<List<String>?> getProStepChoice() async {
+    if (_currentSessionId == null || !_isProMode) return null;
+
+    try {
+      final url = Uri.parse('${apiBaseUrl ?? AppConfig.baseUrl}/pro-interactive-search/$_currentSessionId/pro_auto_step');
+      final response = await _httpClient.get(url).timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        final list = data['selected_option_ids'] as List<dynamic>?;
+        if (list != null) {
+          return list.map((e) => e.toString()).toList();
+        }
+      }
+      return null;
+    } catch (e) {
+      return null;
     }
   }
 

@@ -124,18 +124,18 @@ class _SmartSearchLoadingWidgetState extends State<SmartSearchLoadingWidget> {
                   width: 1,
                 ),
               ),
-              child: Row(
+              child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.auto_awesome_rounded,
                     size: 12,
                     color: Color(0xFFF59E0B),
                   ),
-                  const SizedBox(width: 6),
+                  SizedBox(width: 6),
                   Text(
                     'AI CLINICAL ENGINE',
-                    style: const TextStyle(
+                    style: TextStyle(
                       color: Color(0xFFF59E0B),
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
@@ -222,14 +222,14 @@ class _SmartSearchLoadingWidgetState extends State<SmartSearchLoadingWidget> {
                       child: Stack(
                         alignment: Alignment.center,
                         children: [
-                          CircularProgressIndicator(
+                          const CircularProgressIndicator(
                             strokeWidth: 2,
                             valueColor: AlwaysStoppedAnimation<Color>(accentColor),
                           ),
                           Container(
                             width: 6,
                             height: 6,
-                            decoration: BoxDecoration(
+                            decoration: const BoxDecoration(
                               shape: BoxShape.circle,
                               color: accentColor,
                             ),
@@ -288,19 +288,15 @@ class _SmartSearchLoadingWidgetState extends State<SmartSearchLoadingWidget> {
                         Expanded(
                           child: Padding(
                             padding: const EdgeInsets.only(bottom: 18.0),
-                            child: AnimatedOpacity(
-                              duration: const Duration(milliseconds: 300),
-                              opacity: isPending ? 0.35 : 1.0,
-                              child: AnimatedDefaultTextStyle(
-                                duration: const Duration(milliseconds: 250),
-                                style: TextStyle(
-                                  color: itemColor,
-                                  fontSize: 13.5,
-                                  fontWeight: weight,
-                                  fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
-                                ),
-                                child: Text(_steps[index]),
+                            child: AnimatedDefaultTextStyle(
+                              duration: const Duration(milliseconds: 250),
+                              style: TextStyle(
+                                color: isPending ? itemColor.withValues(alpha: 0.35) : itemColor,
+                                fontSize: 13.5,
+                                fontWeight: weight,
+                                fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
                               ),
+                              child: Text(_steps[index]),
                             ),
                           ),
                         ),

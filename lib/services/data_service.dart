@@ -5,9 +5,7 @@ import '../models/medical_package.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:csv/csv.dart';
 import 'package:excel/excel.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:universal_io/io.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:fuzzy_bolt/fuzzy_bolt.dart';
 import '../utils/app_logger.dart';
@@ -33,7 +31,7 @@ List<MedicalPackage> parsePackages(ParseArgs args) {
 
     // 2. Fix trailing comma inside the array (e.g. "...,]")
     if (jsonString.endsWith(',]')) {
-      jsonString = jsonString.substring(0, jsonString.length - 2) + ']';
+      jsonString = '${jsonString.substring(0, jsonString.length - 2)}]';
     }
     
     final List<dynamic> parsed = jsonDecode(jsonString);
@@ -55,7 +53,7 @@ class DataService extends ChangeNotifier {
   List<String>? _cachedVocabulary;
   List<MedicalPackage> _filteredData = [];
   String _currentDataset = 'packages';
-  String _lastActiveDataset = 'packages'; // Track the user's selected tab
+  final String _lastActiveDataset = 'packages'; // Track the user's selected tab
   String _searchQuery = '';
   String? _correctedSearchQuery; // Track if fuzzy matching corrected the query
   final Map<String, Set<String>> _activeFilters = {};
@@ -67,7 +65,7 @@ class DataService extends ChangeNotifier {
   bool _isLoading = false;
   
   // Changed from singular _uploadedData list to list of files
-  List<UploadedFile> _uploadedFiles = [];
+  final List<UploadedFile> _uploadedFiles = [];
   
   int _totalRows = 0;
   int _totalPages = 0;
@@ -478,8 +476,9 @@ class DataService extends ChangeNotifier {
            if (values.isEmpty) continue;
            
            String? pkgVal;
-           if (field == 'category') pkgVal = _normalizeCategoryBucket(pkg);
-           else if (field == 'speciality') pkgVal = pkg.speciality;
+           if (field == 'category') {
+             pkgVal = _normalizeCategoryBucket(pkg);
+           } else if (field == 'speciality') pkgVal = pkg.speciality;
            else if (field == 'implant') {
              // Normalize implant for filter matching
              final isNoImplant = pkg.implant.isEmpty || pkg.implant.toUpperCase() == 'NO IMPLANT' || pkg.implant.toUpperCase() == 'NO';
@@ -669,8 +668,9 @@ class DataService extends ChangeNotifier {
     _filteredData = filtered;
     _totalRows = _filteredData.length;
     _totalPages = (_totalRows / _pageSize).ceil();
-    if (_totalPages == 0) _currentPage = 1;
-    else if (_currentPage > _totalPages) _currentPage = _totalPages;
+    if (_totalPages == 0) {
+      _currentPage = 1;
+    } else if (_currentPage > _totalPages) _currentPage = _totalPages;
   }
 
   List<MedicalPackage> get _currentTabPackages {

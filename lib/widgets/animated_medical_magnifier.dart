@@ -61,7 +61,7 @@ class _MedicalMagnifierPainter extends CustomPainter {
     // Radius is 16. 16/sqrt(2) approx 11.3
     handlePath.moveTo(54 + 11.3, 54 + 11.3);
     handlePath.lineTo(54 + 25, 54 + 25);
-    handlePath.arcToPoint(Offset(54 + 19, 54 + 31), radius: const Radius.circular(4.2), clockwise: true);
+    handlePath.arcToPoint(const Offset(54 + 19, 54 + 31), radius: const Radius.circular(4.2), clockwise: true);
     handlePath.lineTo(54 + 5.3, 54 + 17.3);
     handlePath.close();
     canvas.drawPath(handlePath, whitePaint);

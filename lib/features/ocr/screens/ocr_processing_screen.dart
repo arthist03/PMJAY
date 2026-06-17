@@ -9,7 +9,7 @@ import 'ocr_result_screen.dart';
 import 'ocr_page_detail_screen.dart';
 
 class OcrProcessingScreen extends StatefulWidget {
-  const OcrProcessingScreen({Key? key}) : super(key: key);
+  const OcrProcessingScreen({super.key});
 
   @override
   State<OcrProcessingScreen> createState() => _OcrProcessingScreenState();

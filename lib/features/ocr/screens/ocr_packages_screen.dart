@@ -12,7 +12,7 @@ class OcrPackagesScreen extends StatelessWidget {
   /// Structured result: { primary_packages, addon_packages, implant_packages, warnings, ... }
   final Map<String, dynamic> packagesData;
 
-  const OcrPackagesScreen({Key? key, required this.packagesData}) : super(key: key);
+  const OcrPackagesScreen({super.key, required this.packagesData});
 
   List<dynamic> get _primary => (packagesData['primary_packages'] as List<dynamic>?) ?? [];
   List<dynamic> get _addons => (packagesData['addon_packages'] as List<dynamic>?) ?? [];
@@ -130,28 +130,28 @@ class OcrPackagesScreen extends StatelessWidget {
                         ),
                       ),
                     );
-                  }).toList(),
+                  }),
                   const SizedBox(height: 8),
                 ],
 
                 // ── Primary Packages ─────────────────────────────
                 if (_primary.isNotEmpty) ...[
                   _sectionHeader(context, '🏥 Primary Packages', _primary.length, Colors.blue),
-                  ..._primary.asMap().entries.map((e) => _buildPackageCard(context, e.value, e.key, 'primary')).toList(),
+                  ..._primary.asMap().entries.map((e) => _buildPackageCard(context, e.value, e.key, 'primary')),
                 ],
 
                 // ── Add-on Packages ──────────────────────────────
                 if (_addons.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   _sectionHeader(context, '➕ Add-on Packages', _addons.length, Colors.teal),
-                  ..._addons.asMap().entries.map((e) => _buildPackageCard(context, e.value, e.key + _primary.length, 'addon')).toList(),
+                  ..._addons.asMap().entries.map((e) => _buildPackageCard(context, e.value, e.key + _primary.length, 'addon')),
                 ],
 
                 // ── Implant Packages ─────────────────────────────
                 if (_implants.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   _sectionHeader(context, '🔗 Implant Packages', _implants.length, Colors.deepPurple),
-                  ..._implants.asMap().entries.map((e) => _buildPackageCard(context, e.value, e.key + _primary.length + _addons.length, 'implant')).toList(),
+                  ..._implants.asMap().entries.map((e) => _buildPackageCard(context, e.value, e.key + _primary.length + _addons.length, 'implant')),
                 ],
 
                 const SizedBox(height: 80),

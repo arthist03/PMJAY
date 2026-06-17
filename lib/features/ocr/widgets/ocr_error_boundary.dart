@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import '../utils/ocr_theme.dart';
-import 'package:provider/provider.dart';
-import '../providers/ocr_provider.dart';
 import '../../../utils/app_logger.dart';
 
 class OcrErrorBoundary extends StatefulWidget {
   final Widget child;
 
-  const OcrErrorBoundary({Key? key, required this.child}) : super(key: key);
+  const OcrErrorBoundary({super.key, required this.child});
 
   @override
   State<OcrErrorBoundary> createState() => _OcrErrorBoundaryState();

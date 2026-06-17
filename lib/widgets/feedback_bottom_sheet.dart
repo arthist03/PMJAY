@@ -114,8 +114,9 @@ class _FeedbackBottomSheetState extends State<FeedbackBottomSheet> {
 
   Widget _buildEmojiReaction() {
     String emoji = '';
-    if (_rating >= 1 && _rating <= 2) emoji = '😟';
-    else if (_rating == 3) emoji = '😐';
+    if (_rating >= 1 && _rating <= 2) {
+      emoji = '😟';
+    } else if (_rating == 3) emoji = '😐';
     else if (_rating >= 4) emoji = '😊';
 
     if (emoji.isEmpty) return const SizedBox(height: 24); // Placeholder height

@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter/material.dart';
 
 import 'pwa_js_stub.dart' if (dart.library.js_interop) 'pwa_js_web.dart';
 
@@ -65,7 +64,7 @@ class PwaService {
       return false;
     }
 
-    debugPrint('[PWA] hasUserDismissedPrompt: true (dismissed ${elapsed.inDays} days ago, cooldown ${_cooldownDays} days)');
+    debugPrint('[PWA] hasUserDismissedPrompt: true (dismissed ${elapsed.inDays} days ago, cooldown $_cooldownDays days)');
     return true;
   }
 

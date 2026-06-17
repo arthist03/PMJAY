@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 class AppLogger {
-  static bool _enabled = kDebugMode;
+  static const bool _enabled = kDebugMode;
 
   static void log(String message) {
     if (_enabled) {

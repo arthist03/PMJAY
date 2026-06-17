@@ -13,7 +13,7 @@ import 'ocr_processing_screen.dart';
 import '../../../utils/app_logger.dart';
 
 class OcrHomeScreen extends StatelessWidget {
-  const OcrHomeScreen({Key? key}) : super(key: key);
+  const OcrHomeScreen({super.key});
 
   Future<void> _handleAddAction(BuildContext context, OcrProvider provider) async {
     final source = await ImageSourceBottomSheet.show(context);

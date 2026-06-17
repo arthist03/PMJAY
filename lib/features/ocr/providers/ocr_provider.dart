@@ -38,8 +38,9 @@ class OcrProvider extends ChangeNotifier {
     double stepFraction = 0.0;
     final status = _pipelineStatus.toLowerCase();
     
-    if (status.contains("pre-processing")) stepFraction = 0.1;
-    else if (status.contains("ocr") || status.contains("text")) stepFraction = 0.3;
+    if (status.contains("pre-processing")) {
+      stepFraction = 0.1;
+    } else if (status.contains("ocr") || status.contains("text")) stepFraction = 0.3;
     else if (status.contains("extraction") || status.contains("vision")) stepFraction = 0.5;
     else if (status.contains("validat")) stepFraction = 0.7;
     else if (status.contains("matching") || status.contains("package")) stepFraction = 0.9;

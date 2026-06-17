@@ -37,7 +37,7 @@ class ParsedPackageReference {
 
 class SmartSearchService extends ChangeNotifier {
   // Server URL for AI-powered search
-  static const String _defaultBaseUrl = AppConfig.baseUrl;
+  static final String _defaultBaseUrl = AppConfig.baseUrl;
 
   /// Static flag for session conflict — set by AuthService when another device is active.
   /// When true, Smart Search is completely blocked.
@@ -70,7 +70,7 @@ class SmartSearchService extends ChangeNotifier {
   bool _isSearching = false;
   SmartSearchResult? _result;
   SearchMode _searchMode = SearchMode.normal;
-  List<String> _symptoms = [];
+  final List<String> _symptoms = [];
   String _error = '';
   String _baseUrl;
   late final http.Client _httpClient;
@@ -488,8 +488,9 @@ class SmartSearchService extends ChangeNotifier {
       final isSecondary = secondaryTerms.contains(term);
       final weightBoost = isPrimary ? 2 : (isSecondary ? 1 : 0);
 
-      if (name.contains(term)) score += 28 + (12 * weightBoost);
-      else if (speciality.contains(term) || category.contains(term)) score += 18 + (8 * weightBoost);
+      if (name.contains(term)) {
+        score += 28 + (12 * weightBoost);
+      } else if (speciality.contains(term) || category.contains(term)) score += 18 + (8 * weightBoost);
       else if (searchableText.contains(term)) score += 10 + (5 * weightBoost);
 
       if (_hasPrefixTokenMatch(name, term)) score += 10 + (4 * weightBoost);
@@ -559,8 +560,9 @@ class SmartSearchService extends ChangeNotifier {
     for (final term in baseTerms) {
       if (term.endsWith('ies') && term.length > 4) expanded.add('${term.substring(0, term.length - 3)}y');
       if (term.endsWith('es') && term.length > 4) expanded.add(term.substring(0, term.length - 2));
-      if (term.endsWith('s') && term.length > 4) expanded.add(term.substring(0, term.length - 1));
-      else if (term.length > 2) expanded.add('${term}s');
+      if (term.endsWith('s') && term.length > 4) {
+        expanded.add(term.substring(0, term.length - 1));
+      } else if (term.length > 2) expanded.add('${term}s');
     }
     return expanded;
   }
@@ -603,8 +605,12 @@ class SmartSearchService extends ChangeNotifier {
 
   List<RawPackage> _mergeRawPackages(List<RawPackage> primary, List<RawPackage> secondary, String query) {
     final byCode = <String, RawPackage>{};
-    for (final item in primary) byCode[item.code] = item;
-    for (final item in secondary) byCode.putIfAbsent(item.code, () => item);
+    for (final item in primary) {
+      byCode[item.code] = item;
+    }
+    for (final item in secondary) {
+      byCode.putIfAbsent(item.code, () => item);
+    }
     final merged = byCode.values.toList();
     final queryLower = query.toLowerCase().trim();
     merged.sort((a, b) {
@@ -833,8 +839,11 @@ class SmartSearchService extends ChangeNotifier {
       if (main == null) continue;
       if (pType['isAddon'] == true) {
         final err = _validatePackageCombination(mainType!, pType, code);
-        if (err == null) addons.add(PackageResult(packageCode: code, packageName: name, rate: rateNum, speciality: '', category: '', isAddon: true, source: source));
-        else blocked.add(err);
+        if (err == null) {
+          addons.add(PackageResult(packageCode: code, packageName: name, rate: rateNum, speciality: '', category: '', isAddon: true, source: source));
+        } else {
+          blocked.add(err);
+        }
       }
     }
 
@@ -882,10 +891,10 @@ class SmartSearchService extends ChangeNotifier {
     }
 
     if (hasDistinctSurgicalTerm && hasDistinctMedicalTerm) {
-      final medicalCode = raw.firstWhere((p) => 
+            final medicalPkg = raw.where((p) => 
         _identifyPackageType(p.name, p.rate.toDouble(), '', p.source)['isMedicalManagement'] == true && p.rate == 0,
-        orElse: () => raw.first,
-      ).code;
+      ).firstOrNull ?? raw.firstOrNull;
+      final medicalCode = medicalPkg?.code ?? '';
       blocked.add('Rule 1 Violation: Found both Surgical and ₹____ Medical Management packages ($medicalCode). These cannot be used together.');
     }
 

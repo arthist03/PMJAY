@@ -18,6 +18,8 @@ class _ErrorBoundaryState extends State<ErrorBoundary> {
   Widget build(BuildContext context) {
     // Override Flutter's default red-screen error widget
     ErrorWidget.builder = (FlutterErrorDetails details) {
+      debugPrint('🚨 WIDGET BUILD ERROR: ${details.exception}');
+      debugPrint('Stack trace:\n${details.stack}');
       return _ErrorFallbackWidget(details: details);
     };
 

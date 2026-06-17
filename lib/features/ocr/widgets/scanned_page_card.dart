@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../../utils/share_utils.dart';
 import '../models/ocr_result.dart';
 import '../utils/ocr_theme.dart';
 import '../utils/ocr_animations.dart';
@@ -10,10 +11,10 @@ class ScannedPageCard extends StatefulWidget {
   final VoidCallback onTap;
 
   const ScannedPageCard({
-    Key? key,
+    super.key,
     required this.result,
     required this.onTap,
-  }) : super(key: key);
+  });
 
   @override
   State<ScannedPageCard> createState() => _ScannedPageCardState();
@@ -23,7 +24,7 @@ class _ScannedPageCardState extends State<ScannedPageCard> {
   bool _isCopied = false;
 
   void _handleCopy() {
-    Clipboard.setData(ClipboardData(text: widget.result.structuredText));
+    Clipboard.setData(ClipboardData(text: ShareUtils.appendBranding(widget.result.structuredText)));
     HapticFeedback.lightImpact();
     setState(() => _isCopied = true);
     Future.delayed(const Duration(seconds: 2), () {

@@ -6,6 +6,7 @@ import '../../services/auth_service.dart';
 import 'package:intl/intl.dart';
 import 'package:excel/excel.dart' hide Border;
 import 'package:share_plus/share_plus.dart';
+import '../../utils/share_utils.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:universal_io/io.dart';
 import 'package:path_provider/path_provider.dart';
@@ -673,7 +674,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
         final directory = await getApplicationDocumentsDirectory();
         final file = File('${directory.path}/users_export.xlsx');
         await file.writeAsBytes(fileBytes);
-        await Share.shareXFiles([XFile(file.path)], text: 'Users Export');
+        await ShareUtils.shareFiles([XFile(file.path)], text: 'Users Export');
       }
     }
   }
@@ -715,7 +716,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
         final directory = await getApplicationDocumentsDirectory();
         final file = File('${directory.path}/feedback_export.xlsx');
         await file.writeAsBytes(fileBytes);
-        await Share.shareXFiles([XFile(file.path)], text: 'Feedback Export');
+        await ShareUtils.shareFiles([XFile(file.path)], text: 'Feedback Export');
       }
     }
   }

@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
+import '../../../utils/share_utils.dart';
 
 import '../models/ocr_result.dart';
 import '../providers/ocr_provider.dart';
@@ -15,18 +15,18 @@ class OcrPageDetailScreen extends StatelessWidget {
   final OcrProvider provider;
 
   const OcrPageDetailScreen({
-    Key? key,
+    super.key,
     required this.result,
     required this.provider,
-  }) : super(key: key);
+  });
 
   void _handleCopyAll() {
-    Clipboard.setData(ClipboardData(text: result.structuredText));
+    Clipboard.setData(ClipboardData(text: ShareUtils.appendBranding(result.structuredText)));
     HapticFeedback.lightImpact();
   }
 
   void _handleShareAll() {
-    Share.share(result.structuredText, subject: 'OCR Scanned Page ${result.pageIndex}');
+    ShareUtils.shareText(result.structuredText, subject: 'OCR Scanned Page ${result.pageIndex}');
   }
 
   @override
@@ -46,7 +46,7 @@ class OcrPageDetailScreen extends StatelessWidget {
           IconButton(
             icon: const Icon(Icons.copy_outlined),
             onPressed: () {
-              Clipboard.setData(ClipboardData(text: result.structuredText));
+              Clipboard.setData(ClipboardData(text: ShareUtils.appendBranding(result.structuredText)));
               HapticFeedback.lightImpact();
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(content: Text('Summary copied to clipboard')),
@@ -86,7 +86,7 @@ class OcrPageDetailScreen extends StatelessWidget {
 class _MedicalCardsTab extends StatelessWidget {
   final OcrPageResult result;
 
-  const _MedicalCardsTab({Key? key, required this.result}) : super(key: key);
+  const _MedicalCardsTab({required this.result});
 
   @override
   Widget build(BuildContext context) {
@@ -384,7 +384,7 @@ class _MedicalCardsTab extends StatelessWidget {
       accentColor: Colors.teal,
       child: Row(
         children: [
-          Icon(Icons.calendar_today_outlined, size: 18, color: Colors.teal),
+          const Icon(Icons.calendar_today_outlined, size: 18, color: Colors.teal),
           const SizedBox(width: 8),
           Text(result.followUpDate!, style: OcrTheme.body(context).copyWith(fontSize: 15, fontWeight: FontWeight.w600)),
         ],
@@ -597,7 +597,7 @@ class _CardContainer extends StatelessWidget {
 class _RawTextTab extends StatelessWidget {
   final String text;
 
-  const _RawTextTab({Key? key, required this.text}) : super(key: key);
+  const _RawTextTab({required this.text});
 
   @override
   Widget build(BuildContext context) {
@@ -674,9 +674,9 @@ class _VerificationButtonsState extends State<_VerificationButtons> {
             MaterialPageRoute(
               builder: (context) => OcrPackagesScreen(packagesData: {
                 'primary_packages': bestPkgs,
-                'addon_packages': [],
-                'implant_packages': [],
-                'warnings': [],
+                'addon_packages': const [],
+                'implant_packages': const [],
+                'warnings': const [],
               }),
             ),
           );

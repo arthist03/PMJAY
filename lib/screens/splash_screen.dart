@@ -13,7 +13,6 @@ import 'auth/onboarding_screen.dart';
 import 'disclaimer_screen.dart';
 import 'auth/login_screen.dart';
 import '../utils/app_logger.dart';
-import '../widgets/pwa_install_dialog.dart';
 // animated_medical_magnifier import removed — unused in this file
 
 class SplashScreen extends StatefulWidget {
@@ -65,7 +64,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
     // Main sequencer – faster on web since HTML splash already showed branding
     _mainController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: kIsWeb ? 800 : 3000),
+      duration: const Duration(milliseconds: kIsWeb ? 800 : 3000),
     );
 
     // Pulse for root icon (matches pulse.xml: 1850ms)
@@ -341,61 +340,61 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                           // Outer rotating ring
                           Transform.rotate(
                             angle: _rotateController.value * 2 * math.pi,
-                            child: Opacity(
-                              opacity: _ring3Scale.value.clamp(0.0, 0.15),
-                              child: Transform.scale(
-                                scale: _ring3Scale.value,
-                                child: Container(
-                                  width: 220,
-                                  height: 220,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white,
-                                      width: 1,
-                                      strokeAlign: BorderSide.strokeAlignOutside,
-                                    ),
+                            child: Transform.scale(
+                              scale: _ring3Scale.value,
+                              child: Container(
+                                width: 220,
+                                height: 220,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white.withValues(alpha: _ring3Scale.value.clamp(0.0, 0.15)),
+                                    width: 1,
+                                    strokeAlign: BorderSide.strokeAlignOutside,
                                   ),
-                                  child: CustomPaint(painter: _DashedCirclePainter()),
+                                ),
+                                child: CustomPaint(
+                                  painter: _DashedCirclePainter(
+                                    opacity: _ring3Scale.value.clamp(0.0, 0.15),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
 
                           // Middle ring
-                          Opacity(
-                            opacity: (_ring2Scale.value * 0.3).clamp(0.0, 0.2),
-                            child: Transform.scale(
-                              scale: _ring2Scale.value,
-                              child: Container(
-                                width: 170,
-                                height: 170,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white, width: 1.5),
+                          Transform.scale(
+                            scale: _ring2Scale.value,
+                            child: Container(
+                              width: 170,
+                              height: 170,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: (_ring2Scale.value * 0.3).clamp(0.0, 0.2)),
+                                  width: 1.5,
                                 ),
                               ),
                             ),
                           ),
 
                           // Inner glow ring (pulses)
-                          Opacity(
-                            opacity: (_glowOpacity.value * (0.2 + _pulseController.value * 0.15)).clamp(0.0, 0.35),
-                            child: Transform.scale(
-                              scale: _ring1Scale.value * (1.0 + _pulseController.value * 0.05),
-                              child: Container(
-                                width: 140,
-                                height: 140,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.white.withValues(alpha: 0.3),
-                                      blurRadius: 30,
-                                      spreadRadius: 10,
+                          Transform.scale(
+                            scale: _ring1Scale.value * (1.0 + _pulseController.value * 0.05),
+                            child: Container(
+                              width: 140,
+                              height: 140,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.white.withValues(
+                                      alpha: 0.3 * (_glowOpacity.value * (0.2 + _pulseController.value * 0.15)).clamp(0.0, 0.35),
                                     ),
-                                  ],
-                                ),
+                                    blurRadius: 30,
+                                    spreadRadius: 10,
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -455,21 +454,21 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                     // App name
                     SlideTransition(
                       position: _titleSlide,
-                      child: Opacity(
-                        opacity: _titleOpacity.value,
-                        child: ShaderMask(
-                          shaderCallback: (bounds) => const LinearGradient(
-                            colors: [Colors.white, Color(0xFFE0F7FA)],
-                          ).createShader(bounds),
-                          child: const Text(
-                            'MediPackages',
-                            style: TextStyle(
-                              fontSize: 34,
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white,
-                              letterSpacing: 1.5,
-                              height: 1.1,
-                            ),
+                      child: ShaderMask(
+                        shaderCallback: (bounds) => LinearGradient(
+                          colors: [
+                            Colors.white.withValues(alpha: _titleOpacity.value),
+                            const Color(0xFFE0F7FA).withValues(alpha: _titleOpacity.value),
+                          ],
+                        ).createShader(bounds),
+                        child: const Text(
+                          'MediPackages',
+                          style: TextStyle(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w900,
+                            color: Colors.white,
+                            letterSpacing: 1.5,
+                            height: 1.1,
                           ),
                         ),
                       ),
@@ -478,20 +477,17 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                     const SizedBox(height: 12),
 
                     // Animated line
-                    Opacity(
-                      opacity: _subtitleOpacity.value,
-                      child: Container(
-                        height: 2.5,
-                        width: _lineWidth.value,
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(2),
-                          gradient: LinearGradient(
-                            colors: [
-                              Colors.white.withValues(alpha: 0),
-                              Colors.white.withValues(alpha: 0.8),
-                              Colors.white.withValues(alpha: 0),
-                            ],
-                          ),
+                    Container(
+                      height: 2.5,
+                      width: _lineWidth.value,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(2),
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.white.withValues(alpha: 0),
+                            Colors.white.withValues(alpha: 0.8 * _subtitleOpacity.value),
+                            Colors.white.withValues(alpha: 0),
+                          ],
                         ),
                       ),
                     ),
@@ -499,44 +495,38 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                     const SizedBox(height: 16),
 
                     // Subtitle
-                    Opacity(
-                      opacity: _subtitleOpacity.value,
-                      child: Column(
-                        children: [
-                          Text(
-                            'Your Package Reference Guide',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: Colors.white.withValues(alpha: 0.85),
-                              letterSpacing: 0.8,
-                            ),
+                    Column(
+                      children: [
+                        Text(
+                          'Your Package Reference Guide',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                            color: Colors.white.withValues(alpha: 0.85 * _subtitleOpacity.value),
+                            letterSpacing: 0.8,
                           ),
-                          const SizedBox(height: 4),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(height: 4),
+                      ],
                     ),
 
                     const SizedBox(height: 8),
 
                     // Tagline
-                    Opacity(
-                      opacity: _taglineOpacity.value,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
-                        ),
-                        child: Text(
-                          '✦ Search · Select · Verify ✦',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white.withValues(alpha: 0.9),
-                            letterSpacing: 1.5,
-                          ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12 * _taglineOpacity.value),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.15 * _taglineOpacity.value)),
+                      ),
+                      child: Text(
+                        '✦ Search · Select · Verify ✦',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white.withValues(alpha: 0.9 * _taglineOpacity.value),
+                          letterSpacing: 1.5,
                         ),
                       ),
                     ),
@@ -544,40 +534,34 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                     const Spacer(flex: 2),
 
                     // Loading dots
-                    Opacity(
-                      opacity: _dotsOpacity.value,
-                      child: const _PulsingDots(),
-                    ),
+                    _PulsingDots(opacity: _dotsOpacity.value),
 
                     const SizedBox(height: 40),
 
                     // Bottom branding
-                    Opacity(
-                      opacity: _taglineOpacity.value,
-                      child: Padding(
-                        padding: const EdgeInsets.only(bottom: 30),
-                        child: Column(
-                          children: [
-                            Text(
-                              'Developed by',
-                              style: TextStyle(
-                                fontSize: 10,
-                                color: Colors.white.withValues(alpha: 0.4),
-                                letterSpacing: 1,
-                              ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 30),
+                      child: Column(
+                        children: [
+                          Text(
+                            'Developed by',
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: Colors.white.withValues(alpha: 0.4 * _taglineOpacity.value),
+                              letterSpacing: 1,
                             ),
-                            const SizedBox(height: 2),
-                            Text(
-                              AppConfig.institutionName,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white.withValues(alpha: 0.6),
-                                letterSpacing: 1.2,
-                              ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            AppConfig.institutionName,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white.withValues(alpha: 0.6 * _taglineOpacity.value),
+                              letterSpacing: 1.2,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ],
@@ -592,24 +576,22 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
 
   List<Widget> _buildParticles(Size screenSize) {
     return _particles.map((p) {
+      final double particleOpacity = ((_pulseController.value + p.delay) % 1.0 * 0.4).clamp(0.05, 0.25);
       return Positioned(
         left: p.dx * screenSize.width,
         top: p.dy * screenSize.height,
-        child: Opacity(
-          opacity: ((_pulseController.value + p.delay) % 1.0 * 0.4).clamp(0.05, 0.25),
-          child: Container(
-            width: p.size,
-            height: p.size,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.white.withValues(alpha: 0.3),
-                  blurRadius: 6,
-                ),
-              ],
-            ),
+        child: Container(
+          width: p.size,
+          height: p.size,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: particleOpacity),
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.white.withValues(alpha: 0.3 * particleOpacity),
+                blurRadius: 6,
+              ),
+            ],
           ),
         ),
       );
@@ -633,10 +615,13 @@ class _ParticleSpec {
 
 // Dashed circle painter for the outer ring
 class _DashedCirclePainter extends CustomPainter {
+  final double opacity;
+  _DashedCirclePainter({required this.opacity});
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.15)
+      ..color = Colors.white.withValues(alpha: opacity)
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
 
@@ -661,11 +646,13 @@ class _DashedCirclePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _DashedCirclePainter oldDelegate) =>
+      oldDelegate.opacity != opacity;
 }
 
 class _PulsingDots extends StatefulWidget {
-  const _PulsingDots();
+  final double opacity;
+  const _PulsingDots({this.opacity = 1.0});
 
   @override
   State<_PulsingDots> createState() => _PulsingDotsState();
@@ -706,11 +693,11 @@ class _PulsingDotsState extends State<_PulsingDots> with SingleTickerProviderSta
                 width: 10,
                 height: 10,
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.7 + 0.3 * scale),
+                  color: Colors.white.withValues(alpha: (0.7 + 0.3 * scale) * widget.opacity),
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.3 * scale),
+                      color: Colors.white.withValues(alpha: 0.3 * scale * widget.opacity),
                       blurRadius: 8,
                       spreadRadius: 2,
                     ),

@@ -121,7 +121,7 @@ class MedicalPackage {
       final cleanedItems = <String>[];
       for (var item in rawItems) {
         var cleanItem = item.replaceAll(RegExp(r'\s+'), ' ').trim();
-        cleanItem = cleanItem.replaceFirst(RegExp(r'^[^a-zA-Z0-9\(\[\{<"' + "'" + r']+'), '').trim();
+        cleanItem = cleanItem.replaceFirst(RegExp(r'^[^a-zA-Z0-9\(\[\{<"' "'" r']+'), '').trim();
         
         if (cleanItem.isNotEmpty) {
           cleanedItems.add(cleanItem.toUpperCase());

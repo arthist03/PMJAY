@@ -15,13 +15,13 @@ class ImplantStratificationSelector extends StatefulWidget {
   final VoidCallback? onCancel;
 
   const ImplantStratificationSelector({
-    Key? key,
+    super.key,
     required this.mainPackage,
     required this.implantOptions,
     required this.stratificationOptions,
     required this.onConfirm,
     this.onCancel,
-  }) : super(key: key);
+  });
 
   /// Show the selector as a full screen route
   static Future<void> show({

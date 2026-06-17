@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
+import '../../../utils/share_utils.dart';
 
 import '../providers/ocr_provider.dart';
 import '../utils/ocr_theme.dart';
@@ -10,7 +10,7 @@ import '../widgets/scanned_page_card.dart';
 import 'ocr_page_detail_screen.dart';
 
 class OcrResultScreen extends StatefulWidget {
-  const OcrResultScreen({Key? key}) : super(key: key);
+  const OcrResultScreen({super.key});
 
   @override
   State<OcrResultScreen> createState() => _OcrResultScreenState();
@@ -19,10 +19,10 @@ class OcrResultScreen extends StatefulWidget {
 class _OcrResultScreenState extends State<OcrResultScreen> {
   bool _isCopied = false;
 
-  void _handleCopyAll(OcrProvider provider) {
+  void _handleCopyAll(BuildContext context, OcrProvider provider) {
     if (provider.allText.isEmpty) return;
 
-    Clipboard.setData(ClipboardData(text: provider.allText));
+    ShareUtils.copyToClipboard(context, provider.allText, snackMessage: 'OCR text copied to clipboard');
     HapticFeedback.lightImpact();
 
     setState(() => _isCopied = true);
@@ -33,7 +33,7 @@ class _OcrResultScreenState extends State<OcrResultScreen> {
 
   void _handleShareAll(OcrProvider provider) {
     if (provider.allText.isEmpty) return;
-    Share.share(provider.allText, subject: 'OCR Scanned Document');
+    ShareUtils.shareText(provider.allText, subject: 'OCR Scanned Document');
   }
 
   @override
@@ -62,7 +62,7 @@ class _OcrResultScreenState extends State<OcrResultScreen> {
                     key: ValueKey(_isCopied),
                   ),
                 ),
-                onPressed: () => _handleCopyAll(provider),
+                onPressed: () => _handleCopyAll(context, provider),
               ),
               IconButton(
                 icon: const Icon(Icons.share_outlined),

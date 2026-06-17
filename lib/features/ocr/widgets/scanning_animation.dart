@@ -13,12 +13,12 @@ class ScanningAnimation extends StatefulWidget {
   final String? pipelineStatus;
 
   const ScanningAnimation({
-    Key? key,
+    super.key,
     required this.currentPage,
     required this.totalPages,
     required this.progress,
     this.pipelineStatus,
-  }) : super(key: key);
+  });
 
   @override
   State<ScanningAnimation> createState() => _ScanningAnimationState();
@@ -712,7 +712,7 @@ class _OrbPainter extends CustomPainter {
 
   void _drawGlowHalo(Canvas canvas, Offset c, double u) {
     _pFill
-      ..shader = ui.Gradient.radial(
+      .shader = ui.Gradient.radial(
         c,
         u * 0.48,
         [accent.withValues(alpha: glow * 0.1), accent.withValues(alpha: 0)],
@@ -725,7 +725,7 @@ class _OrbPainter extends CustomPainter {
   void _drawCoreCircle(Canvas canvas, Offset c, double u) {
     final r = u * 0.23 * pulse;
     _pFill
-      ..shader = ui.Gradient.radial(
+      .shader = ui.Gradient.radial(
         c,
         r,
         [

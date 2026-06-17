@@ -144,7 +144,7 @@ class _CartScreenState extends State<CartScreen> {
                       style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 8),
-                    Text(
+                    const Text(
                       'Add a package from the home screen\nand a list will be created automatically!',
                       textAlign: TextAlign.center,
                     ),

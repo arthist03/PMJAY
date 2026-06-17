@@ -284,11 +284,10 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
     return AnimatedBuilder(
       animation: _pulseAnimation,
       builder: (context, child) {
-        return Opacity(
-          opacity: 0.03 + (_pulseAnimation.value * 0.02),
-          child: CustomPaint(
-            size: MediaQuery.of(context).size,
-            painter: _GridPainter(),
+        return CustomPaint(
+          size: MediaQuery.of(context).size,
+          painter: _GridPainter(
+            opacity: 0.03 + (_pulseAnimation.value * 0.02),
           ),
         );
       },
@@ -306,22 +305,20 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
         child: AnimatedBuilder(
           animation: _pulseAnimation,
           builder: (context, child) {
-            return Opacity(
-              opacity: (_pulseAnimation.value * 0.4).clamp(0.0, 1.0),
-              child: Container(
-                width: size,
-                height: size,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.white.withValues(alpha: 0.3),
-                      blurRadius: 6,
-                      spreadRadius: 1,
-                    ),
-                  ],
-                ),
+            final double particleOpacity = (_pulseAnimation.value * 0.4).clamp(0.0, 1.0);
+            return Container(
+              width: size,
+              height: size,
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: particleOpacity),
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.white.withValues(alpha: 0.3 * particleOpacity),
+                    blurRadius: 6,
+                    spreadRadius: 1,
+                  ),
+                ],
               ),
             );
           },
@@ -378,17 +375,14 @@ class _ComingSoonScreenState extends State<ComingSoonScreen>
             final opacity = ((_pulseAnimation.value * 0.15) + 0.05).clamp(0.0, 1.0);
             return Transform.rotate(
               angle: rotation,
-              child: Opacity(
-                opacity: opacity,
-                child: Text(
-                  text,
-                  style: TextStyle(
-                    color: Colors.cyan.withValues(alpha: 0.8),
-                    fontSize: size,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.0,
-                    fontFamily: 'monospace',
-                  ),
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: Colors.cyan.withValues(alpha: 0.8 * opacity),
+                  fontSize: size,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.0,
+                  fontFamily: 'monospace',
                 ),
               ),
             );
@@ -598,10 +592,13 @@ class _OcrHologramPainter extends CustomPainter {
 }
 
 class _GridPainter extends CustomPainter {
+  final double opacity;
+  _GridPainter({required this.opacity});
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white
+      ..color = Colors.white.withValues(alpha: opacity)
       ..strokeWidth = 0.5;
 
     const spacing = 40.0;
@@ -614,5 +611,6 @@ class _GridPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _GridPainter oldDelegate) =>
+      oldDelegate.opacity != opacity;
 }

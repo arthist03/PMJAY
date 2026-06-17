@@ -139,7 +139,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                _buildLabel('Gender', theme),
                DropdownButtonFormField<String>(
-                 value: _selectedGender,
+                 initialValue: _selectedGender,
                  decoration: InputDecoration(
                    hintText: 'Select Gender',
                    prefixIcon: Icon(Icons.people, color: theme.iconTheme.color),
@@ -162,7 +162,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                _buildLabel('State', theme),
                DropdownButtonFormField<String>(
-                 value: _selectedState,
+                 initialValue: _selectedState,
                  decoration: InputDecoration(
                    hintText: 'Select State',
                    prefixIcon: Icon(Icons.map, color: theme.iconTheme.color),

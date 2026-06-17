@@ -1,11 +1,10 @@
 import '../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:share_plus/share_plus.dart';
+import '../utils/share_utils.dart';
 import 'package:animate_do/animate_do.dart';
 import '../models/medical_package.dart';
 import '../models/smart_search_result.dart';
-import '../utils/animations.dart';
 import '../widgets/custom_snackbar.dart';
 import '../widgets/implant_stratification_selector.dart';
 import 'package:provider/provider.dart';
@@ -21,13 +20,12 @@ class DetailScreen extends StatelessWidget {
 
   void _copyToClipboard(BuildContext context) {
     final text = _getPackageAsText();
-    Clipboard.setData(ClipboardData(text: text));
-    CustomSnackBar.show(context, 'Copied to clipboard');
+    ShareUtils.copyToClipboard(context, text);
   }
 
   void _sharePackage(BuildContext context) {
     final text = _getPackageAsText();
-    Share.share(text, subject: 'MAA YOJANA Package: ${package.packageCode}');
+    ShareUtils.shareText(text, subject: 'MAA YOJANA Package: ${package.packageCode}');
   }
 
   String _getPackageAsText() {
@@ -498,7 +496,7 @@ ${package.claimDocument}
                             ),
                           ],
                         ),
-                      )).toList(),
+                      )),
                     ],
                     if (footerText != null) ...[
                       const SizedBox(height: 10),
@@ -573,12 +571,15 @@ ${package.claimDocument}
     rows.add(_InfoRowData('SR NO', package.srNo, Icons.numbers));
 
     // PMJAY-specific fields
-    if (package.preauthRequired.isNotEmpty)
+    if (package.preauthRequired.isNotEmpty) {
       rows.add(_InfoRowData('PREAUTH REQUIRED', package.preauthRequired, Icons.verified_user_outlined));
-    if (package.isApplicableInState.isNotEmpty)
+    }
+    if (package.isApplicableInState.isNotEmpty) {
       rows.add(_InfoRowData('APPLICABLE IN STATE', package.isApplicableInState, Icons.location_on_outlined));
-    if (package.rfPercentage > 0)
+    }
+    if (package.rfPercentage > 0) {
       rows.add(_InfoRowData('RF PERCENTAGE', '${package.rfPercentage}%', Icons.percent_outlined));
+    }
 
     return Container(
       width: double.infinity,
@@ -694,7 +695,7 @@ ${package.claimDocument}
   }) {
     final items = content.split('\n').map((e) {
       var c = e.trim();
-      c = c.replaceFirst(RegExp(r'^[^a-zA-Z0-9\(\[\{<"' + "'" + r']+'), '').trim();
+      c = c.replaceFirst(RegExp(r'^[^a-zA-Z0-9\(\[\{<"' "'" r']+'), '').trim();
       return c;
     }).where((e) => e.isNotEmpty).toList();
 

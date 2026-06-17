@@ -152,15 +152,26 @@ class NotificationService {
     {'title': 'Holiday Tip ✨', 'body': 'Happy holiday, {name}! Did you know the app works offline for basic references?'},
   ];
 
+  static const List<Map<String, String>> _subscriptionPromoMessages = [
+    {'title': 'Unlock MediPackages Pro 🚀', 'body': '{name}, get unlimited smart searches, OCR invoice scanner, and PDF exports. Upgrade today!'},
+    {'title': 'Level Up Your PMJAY Billing 💼', 'body': '{name}, upgrade to Pro for real-time scheme validation and advanced case combination tools.'},
+    {'title': 'Need Offline Support or PDF Export? 🩺', 'body': 'MediPackages Pro unlocks direct PDF sharing and priority AI case configuration. Upgrade now, {name}!'},
+    {'title': 'Go Pro for Advanced Cases ⚡', 'body': 'Pro users get real-time validation and PDF sharing. Tap to upgrade, {name}.'},
+    {'title': 'Verify Claims Instantly ✅', 'body': '{name}, use the AI-guided interactive flow with full Pro benefits. Try it now!'},
+  ];
+
   /// Deterministic message selector — ensures different message per user per day
-  Map<String, String> _selectMessage(String fullName, DateTime date) {
+  Map<String, String> _selectMessage(String fullName, DateTime date, {bool isPro = false, int indexOffset = 0}) {
     // Day of year (1-366) ensures daily rotation
     final dayOfYear = date.difference(DateTime(date.year, 1, 1)).inDays + 1;
     // Combine with user's name hash for per-user variation
     final seed = (dayOfYear + fullName.hashCode).abs();
 
     List<Map<String, String>> pool;
-    if (_isHoliday(date)) {
+    // Inject subscription promotions for non-Pro users on specific days (e.g. indexOffset == 2 or 5)
+    if (!isPro && (indexOffset == 2 || indexOffset == 5)) {
+      pool = _subscriptionPromoMessages;
+    } else if (_isHoliday(date)) {
       pool = _holidayMessages;
     } else if (date.weekday == DateTime.saturday) {
       pool = _weekendMessages;
@@ -301,7 +312,7 @@ class NotificationService {
     await _localNotifications.show(id: id, title: title, body: body, notificationDetails: details);
   }
 
-  Future<void> scheduleDailyMotivation(String fullName) async {
+  Future<void> scheduleDailyMotivation(String fullName, {bool isPro = false}) async {
     // Schedule notifications for the next 7 days in advance
     final location = tz.getLocation('Asia/Kolkata');
     final now = tz.TZDateTime.now(location);
@@ -315,7 +326,7 @@ class NotificationService {
         if (scheduleTime.weekday == DateTime.sunday) continue;
 
         // Smart message selection — different per user, per day
-        final message = _selectMessage(fullName, scheduleTime);
+        final message = _selectMessage(fullName, scheduleTime, isPro: isPro, indexOffset: i);
 
         await _localNotifications.zonedSchedule(
             id: scheduleTime.weekday + (i * 10), // Unique ID per scheduled day

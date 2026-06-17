@@ -1,6 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import '../utils/app_logger.dart';
 
 /// Subscription status data class — immutable snapshot of user's plan.

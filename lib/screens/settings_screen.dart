@@ -6,7 +6,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/auth_service.dart';
-import '../services/data_service.dart';
 import 'auth/login_screen.dart';
 import '../utils/page_transitions.dart';
 import 'edit_profile_screen.dart';
@@ -15,10 +14,8 @@ import '../services/update_service.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../providers/theme_provider.dart';
 import '../services/ai_usage_tracker_service.dart';
-import '../services/smart_search_service.dart';
 import '../services/funnel_analytics_service.dart';
 import '../services/streak_service.dart';
-import '../services/subscription_service.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -338,7 +335,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
                           ),
                           const SizedBox(width: 6),
-                          Text('Active', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: const Color(0xFF10B981))),
+                          const Text('Active', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Color(0xFF10B981))),
                         ],
                       ),
                     ],
@@ -910,9 +907,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     color: Colors.red.withValues(alpha: 0.2),
                                     borderRadius: BorderRadius.circular(6),
                                   ),
-                                  child: Row(
+                                  child: const Row(
                                     mainAxisSize: MainAxisSize.min,
-                                    children: const [
+                                    children: [
                                       Text(
                                         'Time Remaining: ',
                                         style: TextStyle(
@@ -1119,12 +1116,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   borderRadius: BorderRadius.circular(12),
                 ),
               ),
-              child: Row(
+              child: const Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.mail_outline_rounded, size: 18),
-                  const SizedBox(width: 8),
-                  const Text(
+                  Icon(Icons.mail_outline_rounded, size: 18),
+                  SizedBox(width: 8),
+                  Text(
                     'Send Mail to MediPackages',
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
                   ),

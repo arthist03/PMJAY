@@ -3,7 +3,7 @@ import '../utils/ocr_theme.dart';
 import '../utils/ocr_animations.dart';
 
 class ImageSourceBottomSheet extends StatelessWidget {
-  const ImageSourceBottomSheet({Key? key}) : super(key: key);
+  const ImageSourceBottomSheet({super.key});
 
   static Future<String?> show(BuildContext context) {
     return showModalBottomSheet<String>(

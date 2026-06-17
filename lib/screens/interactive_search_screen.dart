@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:share_plus/share_plus.dart';
+import '../utils/share_utils.dart';
 import '../config/app_config.dart';
 import '../services/interactive_search_service.dart';
 import '../services/cart_service.dart';
@@ -17,10 +18,11 @@ import '../services/funnel_analytics_service.dart';
 import '../models/medical_package.dart';
 import '../models/smart_search_result.dart';
 import '../services/smart_search_service.dart';
-import '../services/data_service.dart';
 import '../widgets/implant_stratification_selector.dart';
 import '../widgets/lottie_loader.dart';
 import '../widgets/smart_search_loading_widget.dart';
+import '../widgets/custom_snackbar.dart';
+import '../widgets/pro_locked_overlay.dart';
 import 'cart_screen.dart';
 import '../utils/app_logger.dart';
 
@@ -67,7 +69,7 @@ class InteractiveSearchScreen extends StatefulWidget {
   final int? preSelectedAge;
 
   const InteractiveSearchScreen({
-    Key? key,
+    super.key,
     required this.initialQuery,
     this.procedure,
     this.disease,
@@ -76,7 +78,7 @@ class InteractiveSearchScreen extends StatefulWidget {
     this.preSelectedPatientType,
     this.preSelectedGender,
     this.preSelectedAge,
-  }) : super(key: key);
+  });
 
   @override
   State<InteractiveSearchScreen> createState() => _InteractiveSearchScreenState();
@@ -88,8 +90,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   bool _aiAccessDenied = false;  // ← AI access gate flag
   List<MedicalPackage> _manualSearchPool = [];
   bool _manualSearchLoaded = false;
-  List<Map<String, dynamic>> _selectedImplantsInFlow = [];
-  List<Map<String, dynamic>> _selectedStratificationsInFlow = [];
+  final List<Map<String, dynamic>> _selectedImplantsInFlow = [];
+  final List<Map<String, dynamic>> _selectedStratificationsInFlow = [];
   /// Maps main package CODE → its selected stratification packages.
   /// Used so each term group gets the right stratifications on the result screen.
   final Map<String, List<Map<String, dynamic>>> _stratificationsByMainCode = {};
@@ -97,6 +99,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   bool _standaloneSelectedInFlow = false;
   bool _primarySelectedInFlow = false;
   bool _isMainSurgicalInFlow = false;
+  bool _autoPilotActive = false;
+  List<String>? _autoPilotHighlightedOptionIds;
   bool _flowCompleted = false;
   final Set<String> _shownRuleViolationMessages = <String>{};
   final Set<String> _expandedOptionDescriptions = {};
@@ -107,8 +111,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   final TextEditingController _stepSearchController = TextEditingController();
   String _stepSearchQuery = '';
   final  Map<String, double> _customRates = {};
-  Map<String, String> _customPackageTypes = {};
-  bool _isDisposed = false;
+  final Map<String, String> _customPackageTypes = {};
+  final bool _isDisposed = false;
   String? _selectedScheme;
 
   /// Detect patient type from free-text input (age mentions, pediatric/adult keywords)
@@ -725,12 +729,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           );
       
       // If the user's inline selection did not contain anything for this step, auto-skip it. 
-      if (option == null) {
-        option = currentOptions.cast<SearchOption?>().firstWhere(
+      option ??= currentOptions.cast<SearchOption?>().firstWhere(
               (o) => o != null && _isSkipOption(o),
               orElse: () => null,
             );
-      }
 
       if (option == null) break;
 
@@ -1434,12 +1436,12 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                                         elevation: 0,
                                       ),
-                                      child: Row(
+                                      child: const Row(
                                         mainAxisAlignment: MainAxisAlignment.center,
                                         children: [
-                                          const Icon(Icons.search_rounded, size: 18),
-                                          const SizedBox(width: 8),
-                                          const Text('Continue to Search', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                                          Icon(Icons.search_rounded, size: 18),
+                                          SizedBox(width: 8),
+                                          Text('Continue to Search', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                                         ],
                                       ),
                                     ),
@@ -1489,6 +1491,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       );
       if (mounted) {
         await _autoSkipProcedureApproachStepIfNeeded();
+        if (context.read<AuthService>().isPro) {
+          _startAutoPilotLoop();
+        }
       }
     } catch (e) {
       if (mounted) {
@@ -1497,6 +1502,46 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
         );
       }
     }
+  }
+
+  Future<void> _startAutoPilotLoop() async {
+    if (_autoPilotActive) return;
+    _autoPilotActive = true;
+    
+    while (mounted && !_service.isComplete && !_service.hasError) {
+      if (_service.currentStep == null) {
+        await Future.delayed(const Duration(milliseconds: 500));
+        continue;
+      }
+      
+      // Let user read the prompt and options
+      await Future.delayed(const Duration(milliseconds: 1200));
+      
+      final choices = await _service.getProStepChoice();
+      if (choices != null && choices.isNotEmpty) {
+        // Highlight AI's intended choice in the UI
+        if (mounted) {
+          setState(() {
+            _autoPilotHighlightedOptionIds = choices;
+          });
+        }
+        
+        // Brief pause to visualize the click
+        await Future.delayed(const Duration(milliseconds: 600));
+        
+        // Execute the click
+        if (mounted) {
+          await _service.submitSelection(choices.first); // Submit the primary choice
+          setState(() {
+            _autoPilotHighlightedOptionIds = null;
+          });
+        }
+      } else {
+        // Fallback if AI has no choices
+        break;
+      }
+    }
+    _autoPilotActive = false;
   }
 
   Future<void> _ensureManualSearchPoolLoaded() async {
@@ -1654,6 +1699,13 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             }
 
             if (service.finalRecommendation != null) {
+              if (service.error != null && service.error!.isNotEmpty) {
+                final err = service.error!;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  CustomSnackBar.show(context, err, isError: true);
+                  service.clearError();
+                });
+              }
               return _buildFinalRecommendation(context, service.finalRecommendation!);
             }
 
@@ -2395,6 +2447,10 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     color: Colors.grey[700],
                   ),
                 ),
+                if (!service.isProMode) ...[
+                  const SizedBox(height: 12),
+                  _buildInteractiveProPromo(context),
+                ],
               ],
             ),
           ),
@@ -3533,51 +3589,6 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
           ),
           const SizedBox(height: 16),
           
-          // ── AI Feedback (Pro Only) ────────────────────────────────
-          if (context.read<AuthService>().isPro)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.03),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Column(
-                  children: [
-                    Text(
-                      'Rate this AI recommendation',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: isDark ? Colors.white70 : Colors.black87,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        IconButton(
-                          onPressed: () {
-                            context.read<InteractiveSearchService>().submitFeedback('thumbs_up');
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Thanks for your feedback!')));
-                          },
-                          icon: const Icon(Icons.thumb_up_alt_outlined, color: Colors.green),
-                        ),
-                        const SizedBox(width: 24),
-                        IconButton(
-                          onPressed: () {
-                            context.read<InteractiveSearchService>().submitFeedback('thumbs_down');
-                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Thanks for your feedback!')));
-                          },
-                          icon: const Icon(Icons.thumb_down_alt_outlined, color: Colors.red),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
           if (context.read<AuthService>().isPro)
             _buildProSection(context, recommendation, mergedGroups, isDark),
 
@@ -3774,25 +3785,6 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     bool isDark,
   ) {
     final docs = _generateRequiredDocuments(recommendation, mergedGroups);
-    final likelihood = recommendation.approvalLikelihood.toUpperCase();
-    
-    Color likelihoodColor;
-    IconData likelihoodIcon;
-    String likelihoodLabel;
-    
-    if (likelihood == 'HIGH') {
-      likelihoodColor = const Color(0xFF10B981);
-      likelihoodIcon = Icons.sentiment_very_satisfied_rounded;
-      likelihoodLabel = 'High Likelihood of Claim Approval';
-    } else if (likelihood == 'MEDIUM') {
-      likelihoodColor = const Color(0xFFF59E0B);
-      likelihoodIcon = Icons.sentiment_satisfied_rounded;
-      likelihoodLabel = 'Medium Likelihood of Claim Approval';
-    } else {
-      likelihoodColor = const Color(0xFFEF4444);
-      likelihoodIcon = Icons.sentiment_dissatisfied_rounded;
-      likelihoodLabel = 'Low Likelihood of Claim Approval (Check Violations)';
-    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3862,10 +3854,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 child: OutlinedButton.icon(
                   onPressed: () {
                     final text = _buildPreAuthCaseText(recommendation, mergedGroups);
-                    Clipboard.setData(ClipboardData(text: text));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Case summary copied to clipboard!')),
-                    );
+                    ShareUtils.copyToClipboard(context, text, snackMessage: 'Case summary copied to clipboard!');
                   },
                   icon: const Icon(Icons.copy_rounded, size: 18),
                   label: const Text('Copy Case File'),
@@ -3880,7 +3869,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 child: ElevatedButton.icon(
                   onPressed: () {
                     final text = _buildPreAuthCaseText(recommendation, mergedGroups);
-                    Share.share(text, subject: 'Pre-Auth Package Selection Summary');
+                    ShareUtils.shareText(text, subject: 'Pre-Auth Package Selection Summary');
                   },
                   icon: const Icon(Icons.share_rounded, size: 18),
                   label: const Text('Share Case File'),
@@ -3895,31 +3884,90 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             ],
           ),
         ),
+
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF1F5F9),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.shield_rounded, color: Color(0xFF10B981), size: 20),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Data Privacy Guarantee',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w900,
+                          color: isDark ? Colors.white : Colors.black87,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'We do not store any patient data. Your searches and selections are strictly processed locally or ephemerally and are never shared with third parties.',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: isDark ? Colors.grey[400] : Colors.grey[600],
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
 
-  /// Builds a clean section header with icon, used in the flat layout.
+  /// Builds a premium section header with icon, used in the flat layout.
   Widget _buildSectionHeader(BuildContext context, String title, IconData icon, Color color, bool isDark) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 8),
-          Text(
-            title,
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-              color: color,
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: color.withValues(alpha: 0.3)),
             ),
+            child: Icon(icon, size: 16, color: color),
           ),
           const SizedBox(width: 10),
+          Text(
+            title.toUpperCase(),
+            style: TextStyle(
+              fontWeight: FontWeight.w900,
+              fontSize: 13,
+              letterSpacing: 0.8,
+              color: isDark ? Colors.white : Colors.black87,
+            ),
+          ),
+          const SizedBox(width: 12),
           Expanded(
             child: Container(
-              height: 1,
-              color: color.withValues(alpha: 0.20),
+              height: 1.5,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [color.withValues(alpha: 0.4), color.withValues(alpha: 0.0)],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+              ),
             ),
           ),
         ],
@@ -4082,8 +4130,8 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                     const SizedBox(width: 6),
                     Text(
                       'Stratification Packages (${group.stratificationPackages.length})',
-                      style: TextStyle(
-                        color: const Color(0xFF7C3AED),
+                      style: const TextStyle(
+                        color: Color(0xFF7C3AED),
                         fontWeight: FontWeight.w700,
                         fontSize: 11,
                         letterSpacing: 0.2,
@@ -4224,8 +4272,12 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   ) {
     double total = 0;
     if (mainPackage != null) total += _rateFromPackageMap(mainPackage);
-    for (final p in strats) total += _rateFromPackageMap(p);
-    for (final p in implants) total += _rateFromPackageMap(p);
+    for (final p in strats) {
+      total += _rateFromPackageMap(p);
+    }
+    for (final p in implants) {
+      total += _rateFromPackageMap(p);
+    }
     return total;
   }
 
@@ -4269,9 +4321,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (dialogContext) {
+        String selectedAddType = 'AUTO';
         return StatefulBuilder(
           builder: (ctx, setStateModal) {
-            String selectedAddType = 'AUTO';
             final isDark = Theme.of(ctx).brightness == Brightness.dark;
             final modalBg = isDark ? const Color(0xFF0F172A) : Colors.white;
             final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
@@ -4438,6 +4490,31 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     );
   }
 
+  List<String> _getAllCurrentPackageCodes(FinalPackageRecommendation rec) {
+    final codes = <String>{};
+    void addCode(Map<String, dynamic>? p) {
+      if (p == null) return;
+      final c = p['code']?.toString() ?? '';
+      if (c.isNotEmpty) codes.add(c);
+    }
+    
+    addCode(rec.mainPackage);
+    for (final p in rec.selectedPackages) addCode(p);
+    addCode(rec.implantPackage);
+    for (final p in rec.implantPackages) addCode(p);
+    addCode(rec.stratificationPackage);
+    for (final p in rec.stratificationPackages) addCode(p);
+    for (final p in rec.addonPackages) addCode(p);
+    
+    for (final g in rec.termGroups) {
+      addCode(g.mainPackage);
+      for (final p in g.implantPackages) addCode(p);
+      for (final p in g.stratificationPackages) addCode(p);
+    }
+    
+    return codes.toList();
+  }
+
   void _addPackageToRecommendation(String code, {String? type}) {
     if (code.isEmpty) return;
     if (type != null && type != 'AUTO') {
@@ -4447,29 +4524,84 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     final rec = _service.finalRecommendation;
     if (rec == null) return;
 
-    final allCodes = <String>[];
-    for (final p in rec.selectedPackages) {
-      final c = p['code']?.toString() ?? '';
-      if (c.isNotEmpty) allCodes.add(c);
-    }
-    for (final p in rec.implantPackages) {
-      final c = p['code']?.toString() ?? '';
-      if (c.isNotEmpty) allCodes.add(c);
-    }
-    for (final p in rec.addonPackages) {
-      final c = p['code']?.toString() ?? '';
-      if (c.isNotEmpty) allCodes.add(c);
-    }
-    for (final p in rec.stratificationPackages) {
-      final c = p['code']?.toString() ?? '';
-      if (c.isNotEmpty) allCodes.add(c);
-    }
-
-    if (!allCodes.contains(code)) {
-      allCodes.add(code);
-    }
+    final allCodes = _getAllCurrentPackageCodes(rec);
+    if (!allCodes.contains(code)) allCodes.add(code);
 
     _service.recalculateProRecommendation(allCodes, customRates: _customRates, customPackageTypes: _customPackageTypes);
+  }
+
+  Future<void> _editPackageConfiguration(
+    BuildContext context,
+    SearchOption selectedOption,
+  ) async {
+    final mainCode = (selectedOption.code ?? '').trim().isNotEmpty
+        ? (selectedOption.code ?? '').trim()
+        : _codeFromOptionId(selectedOption.id);
+    if (mainCode.isEmpty) return;
+
+    final smartSearchService = context.read<SmartSearchService>();
+    await smartSearchService.loadPackages();
+    if (!mounted) return;
+
+    final resolved = smartSearchService.resolveImplantsAndStratifications(mainCode);
+    final implantOptions = resolved['implants'] ?? const <PackageResult>[];
+    final stratificationOptions = resolved['stratifications'] ?? const <PackageResult>[];
+    if (implantOptions.isEmpty && stratificationOptions.isEmpty) return;
+
+    bool confirmed = false;
+    final selectedImplantPackages = <PackageResult>[];
+    final selectedStratificationPackages = <PackageResult>[];
+
+    await ImplantStratificationSelector.show(
+      context: context,
+      mainPackage: _toPackageResult(selectedOption, isMain: true),
+      implantOptions: implantOptions,
+      stratificationOptions: stratificationOptions,
+      onConfirm: (_, selectedImplants, selectedStratifications) {
+        confirmed = true;
+        selectedImplantPackages.addAll(selectedImplants);
+        selectedStratificationPackages.addAll(selectedStratifications);
+      },
+    );
+
+    if (!mounted || !confirmed) return;
+
+    final rec = _service.finalRecommendation;
+    if (rec == null) return;
+
+    final allCodes = _getAllCurrentPackageCodes(rec);
+    
+    final oldSubCodesToRemove = <String>{};
+    for (final g in rec.termGroups) {
+      if ((g.mainPackage?['code']?.toString() ?? '') == mainCode) {
+        for (final p in g.implantPackages) oldSubCodesToRemove.add(p['code']?.toString() ?? '');
+        for (final p in g.stratificationPackages) oldSubCodesToRemove.add(p['code']?.toString() ?? '');
+      }
+    }
+    
+    allCodes.removeWhere((c) => oldSubCodesToRemove.contains(c));
+    for (final p in selectedImplantPackages) allCodes.add(p.packageCode);
+    for (final p in selectedStratificationPackages) allCodes.add(p.packageCode);
+
+    setState(() {
+      final oldImplantCodes = (_implantsByMainCode[mainCode] ?? []).map((p) => (p['code'] ?? '').toString().toUpperCase()).toSet();
+      final oldStratCodes = (_stratificationsByMainCode[mainCode] ?? []).map((p) => (p['code'] ?? '').toString().toUpperCase()).toSet();
+
+      _selectedImplantsInFlow.removeWhere((p) => oldImplantCodes.contains((p['code'] ?? '').toString().toUpperCase()));
+      _selectedStratificationsInFlow.removeWhere((p) => oldStratCodes.contains((p['code'] ?? '').toString().toUpperCase()));
+
+      _implantsByMainCode[mainCode] = selectedImplantPackages.map((p) => _packageResultToSummaryMap(p, categoryLabel: 'Implant')).toList();
+      _stratificationsByMainCode[mainCode] = selectedStratificationPackages.map((p) => _packageResultToSummaryMap(p, categoryLabel: 'Stratification')).toList();
+
+      _selectedImplantsInFlow.addAll(_implantsByMainCode[mainCode]!);
+      _selectedStratificationsInFlow.addAll(_stratificationsByMainCode[mainCode]!);
+    });
+
+    _service.recalculateProRecommendation(
+      allCodes, 
+      customRates: _customRates, 
+      customPackageTypes: _customPackageTypes
+    );
   }
 
   void _removePackage(String code) {
@@ -4477,30 +4609,47 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     final rec = _service.finalRecommendation;
     if (rec == null) return;
     
-    final remaining = <String>[];
-    for (final p in rec.selectedPackages) {
-      final c = p['code']?.toString() ?? '';
-      if (c != code && c.isNotEmpty) remaining.add(c);
-    }
-    for (final p in rec.implantPackages) {
-      final c = p['code']?.toString() ?? '';
-      if (c != code && c.isNotEmpty) remaining.add(c);
-    }
-    for (final p in rec.addonPackages) {
-      final c = p['code']?.toString() ?? '';
-      if (c != code && c.isNotEmpty) remaining.add(c);
-    }
-    for (final p in rec.stratificationPackages) {
-      final c = p['code']?.toString() ?? '';
-      if (c != code && c.isNotEmpty) remaining.add(c);
-    }
+    final allCodes = _getAllCurrentPackageCodes(rec);
+    allCodes.remove(code);
     
     setState(() {
       _customRates.remove(code);
       _customPackageTypes.remove(code);
+
+      // Clean up local lists so client-side merge doesn't add deleted packages back
+      final codeUpper = code.toUpperCase();
+      _selectedImplantsInFlow.removeWhere((p) => (p['code'] ?? '').toString().toUpperCase() == codeUpper);
+      _selectedStratificationsInFlow.removeWhere((p) => (p['code'] ?? '').toString().toUpperCase() == codeUpper);
+      
+      _implantsByMainCode.forEach((mainCode, list) {
+        list.removeWhere((p) => (p['code'] ?? '').toString().toUpperCase() == codeUpper);
+      });
+      _stratificationsByMainCode.forEach((mainCode, list) {
+        list.removeWhere((p) => (p['code'] ?? '').toString().toUpperCase() == codeUpper);
+      });
+
+      // Implement cascade deletion if parent main package is removed
+      if (_implantsByMainCode.containsKey(code)) {
+        final childImplants = _implantsByMainCode[code] ?? [];
+        for (final child in childImplants) {
+          final childCode = (child['code'] ?? '').toString().toUpperCase();
+          _selectedImplantsInFlow.removeWhere((p) => (p['code'] ?? '').toString().toUpperCase() == childCode);
+          allCodes.removeWhere((c) => c.toUpperCase() == childCode);
+        }
+        _implantsByMainCode.remove(code);
+      }
+      if (_stratificationsByMainCode.containsKey(code)) {
+        final childStrats = _stratificationsByMainCode[code] ?? [];
+        for (final child in childStrats) {
+          final childCode = (child['code'] ?? '').toString().toUpperCase();
+          _selectedStratificationsInFlow.removeWhere((p) => (p['code'] ?? '').toString().toUpperCase() == childCode);
+          allCodes.removeWhere((c) => c.toUpperCase() == childCode);
+        }
+        _stratificationsByMainCode.remove(code);
+      }
     });
     
-    _service.recalculateProRecommendation(remaining, customRates: _customRates, customPackageTypes: _customPackageTypes);
+    _service.recalculateProRecommendation(allCodes, customRates: _customRates, customPackageTypes: _customPackageTypes);
   }
 
   void _editPackageRate(String code, String title, double currentRate, {bool isDaysBased = false}) {
@@ -4555,23 +4704,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                 
                 final rec = _service.finalRecommendation;
                 if (rec != null) {
-                  final allCodes = <String>[];
-                  for (final p in rec.selectedPackages) {
-                    final c = p['code']?.toString() ?? '';
-                    if (c.isNotEmpty) allCodes.add(c);
-                  }
-                  for (final p in rec.implantPackages) {
-                    final c = p['code']?.toString() ?? '';
-                    if (c.isNotEmpty) allCodes.add(c);
-                  }
-                  for (final p in rec.addonPackages) {
-                    final c = p['code']?.toString() ?? '';
-                    if (c.isNotEmpty) allCodes.add(c);
-                  }
-                  for (final p in rec.stratificationPackages) {
-                    final c = p['code']?.toString() ?? '';
-                    if (c.isNotEmpty) allCodes.add(c);
-                  }
+                  final allCodes = _getAllCurrentPackageCodes(rec);
                   _service.recalculateProRecommendation(allCodes, customRates: _customRates, customPackageTypes: _customPackageTypes);
                 }
               }
@@ -4672,110 +4805,139 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       tags.add(_TagData(packageType, packageTypeColor, hasBorder: true));
     }
     if (isGovtReserved) {
-      tags.add(_TagData('GOVT RESERVED', Colors.orange, hasBorder: true));
+      tags.add(const _TagData('GOVT RESERVED', Colors.orange, hasBorder: true));
     }
     if (showStandaloneTag && packageType != 'Stand Alone') {
-      tags.add(_TagData('Stand Alone', Colors.orange, hasBorder: true));
+      tags.add(const _TagData('Stand Alone', Colors.orange, hasBorder: true));
     }
     if (normalizedCategoryTag.isNotEmpty) {
       tags.add(_TagData(normalizedCategoryTag.toUpperCase(), isDark ? Colors.grey[400]! : Colors.grey[700]!));
     }
 
+    final smartSearchService = context.read<SmartSearchService>();
+    final resolvedOptions = smartSearchService.resolveImplantsAndStratifications(packageCode);
+    final bool hasConfigOptions = (resolvedOptions['implants']?.isNotEmpty ?? false) || (resolvedOptions['stratifications']?.isNotEmpty ?? false);
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        color: isDark ? const Color(0xFF1E293B) : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        color: isDark ? const Color(0xFF1E293B).withValues(alpha: 0.7) : Colors.white,
         border: Border.all(
-          color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
-          width: 0.8,
+          color: isDark ? accentColor.withValues(alpha: 0.3) : accentColor.withValues(alpha: 0.15),
+          width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
+            color: accentColor.withValues(alpha: isDark ? 0.08 : 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // ── Header Row: Code Chip + Rate ──
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-            child: Row(
-              children: [
-                if (packageCode.isNotEmpty)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.08),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.2)),
-                    ),
-                    child: Text(
-                      packageCode,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.primary,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  )
-                else
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: accentColor.withValues(alpha: isDark ? 0.20 : 0.12),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        color: accentColor,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                const Spacer(),
-                Text(
-                  packageRate == 0 ? '₹____' : '₹${packageRate.toStringAsFixed(0)}',
-                  style: const TextStyle(
-                    color: Color(0xFF10B981), // Solid emerald for price
-                    fontWeight: FontWeight.w900,
-                    fontSize: 18,
-                  ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Top Highlight Bar ──
+            Container(
+              height: 4,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [accentColor.withValues(alpha: 0.6), accentColor],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
                 ),
-                if (_service.isProMode && packageCode.isNotEmpty) ...[
-                  const SizedBox(width: 10),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    icon: const Icon(Icons.edit_rounded, color: Colors.blueAccent, size: 18),
-                    onPressed: () => _editPackageRate(
-                      packageCode, 
-                      title, 
-                      packageRate.toDouble(), 
-                      isDaysBased: label.toUpperCase().contains('STRATIFICATION') || label.toUpperCase().contains('ADD-ON'),
+              ),
+            ),
+            // ── Header Row: Code Chip + Rate ──
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              child: Row(
+                children: [
+                  if (packageCode.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF0F172A) : accentColor.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: accentColor.withValues(alpha: 0.3)),
+                      ),
+                      child: Text(
+                        packageCode,
+                        style: TextStyle(
+                          color: isDark ? accentColor : accentColor.withValues(alpha: 0.9),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    )
+                  else
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: isDark ? 0.20 : 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          color: accentColor,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
+                  Text(
+                    packageRate == 0 ? '₹____' : '₹${packageRate.toStringAsFixed(0)}',
+                    style: const TextStyle(
+                      color: Color(0xFF10B981), // Solid emerald for price
+                      fontWeight: FontWeight.w900,
+                      fontSize: 19,
+                      letterSpacing: -0.5,
                     ),
                   ),
-                  const SizedBox(width: 10),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 18),
-                    onPressed: () => _removePackage(packageCode),
-                  ),
+                  if (_service.isProMode && packageCode.isNotEmpty) ...[
+                    if (hasConfigOptions) ...[
+                      const SizedBox(width: 12),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: accentColor.withValues(alpha: 0.1),
+                          shape: BoxShape.circle,
+                        ),
+                        child: IconButton(
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(Icons.tune_rounded, color: accentColor, size: 20),
+                          tooltip: 'Configure Package',
+                          onPressed: () {
+                            final option = SearchOption(id: packageCode, label: title, description: '', code: packageCode, reasoning: '');
+                            _editPackageConfiguration(context, option);
+                          },
+                        ),
+                      ),
+                    ],
+                    const SizedBox(width: 8),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: Colors.redAccent.withValues(alpha: 0.1),
+                        shape: BoxShape.circle,
+                      ),
+                      child: IconButton(
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 20),
+                        tooltip: 'Remove Package',
+                        onPressed: () => _removePackage(packageCode),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          ),
 
           // ── Title Expandable ──
           Builder(
@@ -5007,23 +5169,9 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             ),
           ),
 
-          if (rank > 0) 
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
-              child: Text(
-                'Top-ranked match #$rank for selected approach',
-                style: const TextStyle(
-                  color: Colors.orange,
-                  fontStyle: FontStyle.italic,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-
-
           const SizedBox(height: 12),
         ],
+      ),
       ),
     );
   }
@@ -6167,6 +6315,83 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       'RF PERCENTAGE': parseRate(pkg['rf_percentage'] ?? pkg['RF PERCENTAGE'] ?? 0),
       'SEARCH_TERM': searchTerm,
     });
+  }
+
+  Widget _buildInteractiveProPromo(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    return GestureDetector(
+      onTap: () => ProLockedOverlay.show(context, featureName: 'AI Autopilot'),
+      child: Container(
+        margin: const EdgeInsets.only(top: 8, bottom: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: isDark
+                ? [
+                    const Color(0xFF6366F1).withValues(alpha: 0.12),
+                    const Color(0xFF8B5CF6).withValues(alpha: 0.12),
+                  ]
+                : [
+                    const Color(0xFFEEF2FF),
+                    const Color(0xFFF5F3FF),
+                  ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: const Color(0xFF6366F1).withValues(alpha: isDark ? 0.35 : 0.22),
+            width: 1,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.auto_awesome,
+                color: Color(0xFF6366F1),
+                size: 16,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Unlock AI Autopilot ⚡',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF6366F1),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Automatically select packages & resolve claim rules in 1-tap.',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: isDark ? Colors.white70 : const Color(0xFF475569),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 12,
+              color: Color(0xFF6366F1),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override

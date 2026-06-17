@@ -1,6 +1,5 @@
 import '../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/gestures.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:animate_do/animate_do.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -63,42 +62,44 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                   child: Column(
                     children: [
                       Container(
-                        width: 56,
-                        height: 56,
+                        width: 64,
+                        height: 64,
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
-                            colors: [Color(0xFF0080FF), Color(0xFF6366F1)],
+                            colors: [Color(0xFF2563EB), Color(0xFF4F46E5)],
                             begin: Alignment.topLeft,
                             end: Alignment.bottomRight,
                           ),
-                          borderRadius: BorderRadius.circular(16),
+                          shape: BoxShape.circle,
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF0080FF).withValues(alpha: 0.25),
-                              blurRadius: 16,
-                              offset: const Offset(0, 6),
+                              color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
                             ),
                           ],
                         ),
-                        child: const Icon(Icons.verified_user_rounded, color: Colors.white, size: 28),
+                        child: const Icon(Icons.security_rounded, color: Colors.white, size: 32),
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 20),
                       Text(
-                        'Before You Begin',
+                        'Terms & Conditions',
                         style: TextStyle(
-                          fontSize: 26,
+                          fontSize: 28,
                           fontWeight: FontWeight.w900,
                           color: headingColor,
                           letterSpacing: -0.5,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Text(
-                        'Please read the following carefully',
+                        'Please review the following legal stipulations carefully',
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 14,
-                          color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                          color: isDark ? Colors.white70 : const Color(0xFF475569),
                           fontWeight: FontWeight.w500,
+                          letterSpacing: 0.2,
                         ),
                       ),
                     ],
@@ -117,90 +118,91 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                         children: [
                           // ── 1. Government Non-Affiliation ──
                           _buildSection(
-                            icon: Icons.warning_amber_rounded,
+                            icon: Icons.gavel_rounded,
                             iconColor: const Color(0xFFF59E0B),
                             iconBg: const Color(0xFFFFF7ED),
-                            borderColor: const Color(0xFFF97316).withValues(alpha: 0.3),
+                            borderColor: const Color(0xFFF59E0B).withValues(alpha: 0.3),
                             bgColor: isDark ? const Color(0xFF1C1A10) : const Color(0xFFFFF7ED),
-                            title: 'Not a Government App',
+                            title: '1.0 Declaration of Non-Affiliation',
                             titleColor: isDark ? const Color(0xFFFBBF24) : const Color(0xFF92400E),
                             children: [
                               _buildBullet(
-                                'This app is NOT affiliated with, endorsed by, or connected to any government body — including the National Health Authority (NHA), PMJAY, Ayushman Bharat, or any State Health Agency.',
+                                'This application operates strictly as an independent, third-party utility. It holds NO affiliation, endorsement, sponsorship, or formal connection with any government entity, including but not limited to the National Health Authority (NHA), PMJAY, Ayushman Bharat, or any State Health Agency.',
                                 textColor: isDark ? const Color(0xFFE2C78A) : Colors.orange.shade900,
                                 bold: true,
                               ),
                               const SizedBox(height: 8),
                               _buildBullet(
-                                'MediPackages is an independent, privately developed reference tool built for healthcare professionals.',
+                                'MediPackages is engineered exclusively as a reference instrument for healthcare professionals and administrative personnel.',
                                 textColor: isDark ? const Color(0xFFE2C78A) : Colors.orange.shade900,
                               ),
                               const SizedBox(height: 8),
                               _buildBullet(
-                                'This app does NOT provide any government services, insurance enrollment, or patient registration.',
+                                'This platform absolutely does not facilitate official government services, health insurance enrollment, or formal patient registration procedures.',
                                 textColor: isDark ? const Color(0xFFE2C78A) : Colors.orange.shade900,
                               ),
                             ],
                           ),
                           const SizedBox(height: 14),
 
-                          // ── 2. What This App Does ──
+                          // ── 2. End-User Verification Obligation ──
                           _buildSection(
-                            icon: Icons.auto_awesome_rounded,
-                            iconColor: const Color(0xFF6366F1),
-                            iconBg: isDark ? const Color(0xFF1E1B2E) : const Color(0xFFEEF2FF),
-                            borderColor: const Color(0xFF6366F1).withValues(alpha: isDark ? 0.25 : 0.15),
-                            bgColor: isDark ? const Color(0xFF1E1B2E) : const Color(0xFFEEF2FF),
-                            title: 'What This App Does',
-                            titleColor: isDark ? const Color(0xFFA5B4FC) : const Color(0xFF3730A3),
-                            children: [
-                              _buildBullet(
-                                'Provides a searchable index of published PMJAY & MAA Yojana healthcare package codes, rates, and procedure details.',
-                                textColor: textColor,
-                              ),
-                              const SizedBox(height: 6),
-                              _buildBullet(
-                                'Offers AI-powered Smart Search that extracts clinical keywords from patient histories to suggest matching package codes.',
-                                textColor: textColor,
-                              ),
-                              const SizedBox(height: 6),
-                              _buildBullet(
-                                'Includes OCR scanning to read medical reports and suggest relevant package codes automatically.',
-                                textColor: textColor,
-                              ),
-                              const SizedBox(height: 6),
-                              _buildBullet(
-                                'Helps you build and validate case packages with booking rule checks before submission.',
-                                textColor: textColor,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-
-                          // ── 3. AI Accuracy Warning ──
-                          _buildSection(
-                            icon: Icons.psychology_alt_rounded,
+                            icon: Icons.warning_rounded,
                             iconColor: const Color(0xFFEF4444),
                             iconBg: isDark ? const Color(0xFF1C1010) : const Color(0xFFFEF2F2),
-                            borderColor: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.25 : 0.15),
+                            borderColor: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.4 : 0.3),
                             bgColor: isDark ? const Color(0xFF1C1010) : const Color(0xFFFEF2F2),
-                            title: 'AI Accuracy Disclaimer',
+                            title: '2.0 Absolute Verification Obligation',
                             titleColor: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
                             children: [
                               _buildBullet(
-                                'AI suggestions are for reference assistance only. They may not always be correct.',
+                                'CRITICAL REQUIREMENT: The end-user bears the absolute and unequivocal responsibility to independently verify all information retrieved via this application.',
                                 textColor: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF7F1D1D),
                                 bold: true,
                               ),
                               const SizedBox(height: 8),
                               _buildBullet(
-                                'Always verify AI-suggested package codes against official NHA/PMJAY guidelines and your own clinical judgment before use.',
+                                'Artificial Intelligence (AI) suggestions, optical character recognition (OCR) transcriptions, and generalized rule validations are inherently susceptible to inaccuracies, omissions, and contextual misinterpretations.',
                                 textColor: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF7F1D1D),
                               ),
                               const SizedBox(height: 8),
                               _buildBullet(
-                                'This app does NOT provide medical diagnoses, treatment plans, or clinical recommendations.',
+                                'You MUST cross-reference all suggested package codes, tariffs, and clinical data against the current, authoritative NHA/PMJAY guidelines and exercise independent professional clinical judgment prior to formal submission or utilization.',
                                 textColor: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF7F1D1D),
+                                bold: true,
+                              ),
+                              const SizedBox(height: 8),
+                              _buildBullet(
+                                'Under no circumstances does this application render medical diagnoses, dictate treatment protocols, or provide binding clinical recommendations.',
+                                textColor: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF7F1D1D),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 14),
+
+                          // ── 3. Scope of Functionality ──
+                          _buildSection(
+                            icon: Icons.account_tree_rounded,
+                            iconColor: const Color(0xFF6366F1),
+                            iconBg: isDark ? const Color(0xFF1E1B2E) : const Color(0xFFEEF2FF),
+                            borderColor: const Color(0xFF6366F1).withValues(alpha: isDark ? 0.3 : 0.2),
+                            bgColor: isDark ? const Color(0xFF1E1B2E) : const Color(0xFFEEF2FF),
+                            title: '3.0 Scope of Functionality',
+                            titleColor: isDark ? const Color(0xFFA5B4FC) : const Color(0xFF3730A3),
+                            children: [
+                              _buildBullet(
+                                'Provides an aggregated, searchable repository of publicly disseminated PMJAY & MAA Yojana healthcare package codes and corresponding financial tariffs.',
+                                textColor: textColor,
+                              ),
+                              const SizedBox(height: 6),
+                              _buildBullet(
+                                'Leverages algorithmic processing to extract clinical terminology from unstructured text to propose potential package correlations.',
+                                textColor: textColor,
+                              ),
+                              const SizedBox(height: 6),
+                              _buildBullet(
+                                'Assists in the preliminary formulation and structural validation of case packages against generalized administrative heuristics.',
+                                textColor: textColor,
                               ),
                             ],
                           ),
@@ -208,28 +210,29 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
 
                           // ── 4. Privacy & Data ──
                           _buildSection(
-                            icon: Icons.shield_rounded,
-                            iconColor: const Color(0xFF0080FF),
-                            iconBg: isDark ? const Color(0xFF0F1A2E) : const Color(0xFFF0F7FF),
-                            borderColor: const Color(0xFF0080FF).withValues(alpha: isDark ? 0.2 : 0.1),
-                            bgColor: isDark ? const Color(0xFF0F1A2E) : const Color(0xFFF0F7FF),
-                            title: 'Your Privacy',
-                            titleColor: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
+                            icon: Icons.privacy_tip_rounded,
+                            iconColor: const Color(0xFF0ea5e9),
+                            iconBg: isDark ? const Color(0xFF0F1A2E) : const Color(0xFFF0F9FF),
+                            borderColor: const Color(0xFF0ea5e9).withValues(alpha: isDark ? 0.3 : 0.2),
+                            bgColor: isDark ? const Color(0xFF0F1A2E) : const Color(0xFFF0F9FF),
+                            title: '4.0 Data Privacy & Security Policies',
+                            titleColor: isDark ? const Color(0xFF7dd3fc) : const Color(0xFF0369a1),
                             children: [
                               _buildBullet(
-                                'We do NOT collect, store, or share any personal patient data.',
+                                'Absolute Patient Data Guarantee: This application fundamentally DOES NOT store, log, or persist any patient-specific data or medical records on our servers or databases.',
                                 textColor: textColor,
                                 bold: true,
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 8),
                               _buildBullet(
-                                'Search queries are processed on secure servers for AI features and are not permanently stored.',
+                                'Analytical search queries and OCR images are processed transiently on secure infrastructure exclusively for feature execution and are instantaneously and permanently purged.',
                                 textColor: textColor,
                               ),
-                              const SizedBox(height: 6),
+                              const SizedBox(height: 8),
                               _buildBullet(
-                                'Your account is protected with Firebase Authentication and industry-standard encryption.',
+                                'User Data Confidentiality: Your personal account information and usage metrics are strictly confidential. We unconditionally guarantee that your user data will NEVER be sold, rented, transferred, or shared with any third-party entities, data brokers, or external organizations under any circumstances.',
                                 textColor: textColor,
+                                bold: true,
                               ),
                             ],
                           ),
@@ -242,11 +245,11 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                             iconBg: isDark ? const Color(0xFF0F1C14) : const Color(0xFFF0FDF4),
                             borderColor: const Color(0xFF22C55E).withValues(alpha: isDark ? 0.2 : 0.15),
                             bgColor: isDark ? const Color(0xFF0F1C14) : const Color(0xFFF0FDF4),
-                            title: 'Official Data Sources',
+                            title: '5.0 Authoritative Data Repositories',
                             titleColor: isDark ? const Color(0xFF86EFAC) : const Color(0xFF14532D),
                             children: [
                               Text(
-                                'All package data is sourced from publicly available government datasets:',
+                                'Information aggregated within this application is derived exclusively from the following public domain repositories:',
                                 style: TextStyle(fontSize: 13, height: 1.5, color: textColor),
                               ),
                               const SizedBox(height: 12),
@@ -269,10 +272,10 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                               ),
                               const SizedBox(height: 10),
                               Text(
-                                'Always verify with these sources for the latest official guidelines.',
+                                'It is imperative to consult these authoritative sources for binding and contemporaneous directives.',
                                 style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
                                   color: isDark ? const Color(0xFF86EFAC) : const Color(0xFF166534),
                                   fontStyle: FontStyle.italic,
                                 ),
@@ -335,11 +338,12 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
-                                  'I have read and understood all of the above disclaimers',
+                                  'I hereby acknowledge that I have thoroughly read, comprehended, and unconditionally agree to the aforementioned terms and liability disclaimers.',
                                   style: TextStyle(
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
                                     color: headingColor,
+                                    height: 1.4,
                                   ),
                                 ),
                               ),
@@ -381,13 +385,13 @@ class _DisclaimerScreenState extends State<DisclaimerScreen> {
                               Icon(Icons.check_circle_rounded, color: Colors.white, size: 20),
                               SizedBox(width: 8),
                               Text(
-                                'I Understand & Accept',
+                                'Acknowledge & Proceed',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                   color: Colors.white,
-                                  letterSpacing: 0.3,
+                                  letterSpacing: 0.5,
                                 ),
                               ),
                             ],

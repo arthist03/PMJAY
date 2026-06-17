@@ -92,7 +92,8 @@ class CartService extends ChangeNotifier {
 
   /// Rename a cart.
   Future<void> renameCart(String cartId, String newName) async {
-    final cart = _carts.firstWhere((c) => c.id == cartId);
+    final cart = _carts.where((c) => c.id == cartId).firstOrNull;
+    if (cart == null) return;
     cart.number = newName;
     await _save();
     notifyListeners();
@@ -100,7 +101,8 @@ class CartService extends ChangeNotifier {
 
   /// Attach the initial search query to track for memory.
   Future<void> setCartSearchQuery(String cartId, String query) async {
-    final cart = _carts.firstWhere((c) => c.id == cartId);
+    final cart = _carts.where((c) => c.id == cartId).firstOrNull;
+    if (cart == null) return;
     if (cart.searchQuery == null && query.trim().isNotEmpty) {
       cart.searchQuery = query;
       await _save();
@@ -109,7 +111,8 @@ class CartService extends ChangeNotifier {
 
   /// Attach the patient type selected during interactive search
   Future<void> setCartPatientType(String cartId, String type) async {
-    final cart = _carts.firstWhere((c) => c.id == cartId);
+    final cart = _carts.where((c) => c.id == cartId).firstOrNull;
+    if (cart == null) return;
     cart.patientType = type;
     await _save();
   }
@@ -232,7 +235,8 @@ class CartService extends ChangeNotifier {
 
   /// Remove a package from a cart.
   Future<void> removePackageFromCart(String cartId, String packageCode) async {
-    final cart = _carts.firstWhere((c) => c.id == cartId);
+    final cart = _carts.where((c) => c.id == cartId).firstOrNull;
+    if (cart == null) return;
     cart.packages.removeWhere((p) => p.packageCode == packageCode);
     await _save();
     notifyListeners();
@@ -254,7 +258,8 @@ class CartService extends ChangeNotifier {
 
   /// Generate checklist – moves cart status to checklistGenerated.
   Future<void> generateChecklist(String cartId) async {
-    final cart = _carts.firstWhere((c) => c.id == cartId);
+    final cart = _carts.where((c) => c.id == cartId).firstOrNull;
+    if (cart == null) return;
     cart.status = CartStatus.checklistGenerated;
     await _save();
     notifyListeners();
@@ -267,7 +272,8 @@ class CartService extends ChangeNotifier {
 
   /// Toggle multiple pre-auth docs as a single synced action.
   void togglePreAuthDocs(String cartId, Iterable<String> docLines) {
-    final cart = _carts.firstWhere((c) => c.id == cartId);
+    final cart = _carts.where((c) => c.id == cartId).firstOrNull;
+    if (cart == null) return;
     if (cart.isChecklistDone) return;
 
     final keys = docLines.toSet();
@@ -290,7 +296,8 @@ class CartService extends ChangeNotifier {
 
   /// Toggle multiple claim docs as a single synced action.
   void toggleClaimDocs(String cartId, Iterable<String> docLines) {
-    final cart = _carts.firstWhere((c) => c.id == cartId);
+    final cart = _carts.where((c) => c.id == cartId).firstOrNull;
+    if (cart == null) return;
     if (cart.isChecklistDone) return;
 
     final keys = docLines.toSet();
@@ -308,7 +315,8 @@ class CartService extends ChangeNotifier {
 
   /// Mark checklist as done – no more changes allowed.
   Future<void> markChecklistDone(String cartId) async {
-    final cart = _carts.firstWhere((c) => c.id == cartId);
+    final cart = _carts.where((c) => c.id == cartId).firstOrNull;
+    if (cart == null) return;
     cart.status = CartStatus.done;
     await _save();
     notifyListeners();

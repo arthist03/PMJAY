@@ -6,8 +6,6 @@ import '../../services/auth_service.dart';
 import '../../utils/page_transitions.dart';
 import '../../widgets/custom_snackbar.dart';
 import '../../widgets/scale_button.dart';
-import '../disclaimer_screen.dart';
-import '../home_screen.dart';
 import '../splash_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -231,7 +229,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                            // State Dropdown
                            DropdownButtonFormField<String>(
-                             value: _selectedState,
+                             initialValue: _selectedState,
                              isExpanded: true,
                              dropdownColor: theme.cardTheme.color,
                              style: TextStyle(color: theme.textTheme.bodyLarge?.color, fontSize: 14),
@@ -251,7 +249,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                            // Gender Dropdown
                            DropdownButtonFormField<String>(
-                             value: _selectedGender,
+                             initialValue: _selectedGender,
                              isExpanded: true,
                              dropdownColor: theme.cardTheme.color,
                              style: TextStyle(color: theme.textTheme.bodyLarge?.color, fontSize: 14),
@@ -290,7 +288,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
                            // Speciality Dropdown
                            DropdownButtonFormField<String>(
-                             value: _selectedDepartment,
+                             initialValue: _selectedDepartment,
                              isExpanded: true,
                              dropdownColor: theme.cardTheme.color,
                              style: TextStyle(color: theme.textTheme.bodyLarge?.color, fontSize: 14),
@@ -329,7 +327,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 
                            // Position Dropdown
                            DropdownButtonFormField<String>(
-                             value: _selectedPosition,
+                             initialValue: _selectedPosition,
                              isExpanded: true,
                              dropdownColor: theme.cardTheme.color,
                              style: TextStyle(color: theme.textTheme.bodyLarge?.color, fontSize: 14),

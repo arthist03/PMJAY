@@ -394,8 +394,9 @@ class AuthService extends ChangeNotifier {
       return false;
     } on FirebaseException catch (e) {
       String msg = 'An unknown error occurred.';
-      if (e.code == 'weak-password') msg = 'The password provided is too weak.';
-      else if (e.code == 'email-already-in-use') msg = 'The account already exists for that email.';
+      if (e.code == 'weak-password') {
+        msg = 'The password provided is too weak.';
+      } else if (e.code == 'email-already-in-use') msg = 'The account already exists for that email.';
       else if (e.code == 'invalid-email') msg = 'The email address is invalid.';
       
       _setError(msg);
@@ -426,8 +427,9 @@ class AuthService extends ChangeNotifier {
     } on FirebaseException catch (e) {
       // Use generic message for invalid credentials to avoid user enumeration
       String msg = 'Invalid email or password.';
-      if (e.code == 'invalid-email') msg = 'The email address is invalid.';
-      else if (e.code == 'user-disabled') msg = 'This user account has been disabled.';
+      if (e.code == 'invalid-email') {
+        msg = 'The email address is invalid.';
+      } else if (e.code == 'user-disabled') msg = 'This user account has been disabled.';
       else if (e.code == 'too-many-requests') msg = 'Too many attempts. Please try again later.';
       
       _setError(msg);
@@ -518,8 +520,9 @@ class AuthService extends ChangeNotifier {
       // Success is just completing without error
     } on FirebaseAuthException catch (e) {
       String msg = 'Error sending reset email.';
-      if (e.code == 'user-not-found') msg = 'No user found with this email.';
-      else if (e.code == 'invalid-email') msg = 'Invalid email address.';
+      if (e.code == 'user-not-found') {
+        msg = 'No user found with this email.';
+      } else if (e.code == 'invalid-email') msg = 'Invalid email address.';
       _setError(msg);
       rethrow; // Let UI handle nice message if successful vs error
     } catch (e) {
@@ -561,8 +564,9 @@ class AuthService extends ChangeNotifier {
       return true;
     } on FirebaseAuthException catch (e) {
       String msg = 'An error occurred.';
-      if (e.code == 'wrong-password') msg = 'The current password is incorrect.';
-      else if (e.code == 'weak-password') msg = 'The new password is too weak.';
+      if (e.code == 'wrong-password') {
+        msg = 'The current password is incorrect.';
+      } else if (e.code == 'weak-password') msg = 'The new password is too weak.';
       else if (e.code == 'requires-recent-login') msg = 'Please log in again before changing your password.';
       
       _setError(msg);
@@ -733,7 +737,7 @@ class AuthService extends ChangeNotifier {
                   if (token != null) {
                     await _firestore.collection('users').doc(_auth.currentUser!.uid).update({'fcmToken': token});
                   }
-                  await NotificationService().scheduleDailyMotivation(_userName!);
+                  await NotificationService().scheduleDailyMotivation(_userName!, isPro: _subscriptionStatus.isPro);
                 }
             } catch(e) {
                 AppLogger.log('Notification setup error: $e');

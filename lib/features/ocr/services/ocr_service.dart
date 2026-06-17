@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import 'package:flutter/foundation.dart';
 import '../models/ocr_result.dart';
 import '../../../services/ai_usage_tracker_service.dart';
 import '../../../config/app_config.dart';

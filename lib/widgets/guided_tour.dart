@@ -84,12 +84,28 @@ class _GuidedTourOverlayState extends State<GuidedTourOverlay>
   // Custom tooltip height approximation
   static const double _tooltipApproxHeight = 175.0;
 
+  late AnimationController _glowController;
+  late Animation<double> _glowAnimation;
+
   @override
   void initState() {
     super.initState();
+    _glowController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1500),
+    )..repeat(reverse: true);
+    _glowAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _glowController, curve: Curves.easeInOutSine),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _updateTargetRect();
     });
+  }
+
+  @override
+  void dispose() {
+    _glowController.dispose();
+    super.dispose();
   }
 
   void _updateTargetRect() {
@@ -168,15 +184,21 @@ class _GuidedTourOverlayState extends State<GuidedTourOverlay>
             builder: (context, animRect, child) {
               final activeRect = animRect ?? defaultRect;
               return RepaintBoundary(
-                child: CustomPaint(
-                  size: Size(screenWidth, screenHeight),
-                  painter: SpotlightPainter(
-                    spotlightRect: activeRect,
-                    barrierOpacity: 0.65,
-                    barrierColor: const Color(0xFF0F172A), // Premium dark slate overlay
-                    glowColor: step.themeColor,
-                    hasSpotlight: _currentRect != null,
-                  ),
+                child: AnimatedBuilder(
+                  animation: _glowAnimation,
+                  builder: (context, child) {
+                    return CustomPaint(
+                      size: Size(screenWidth, screenHeight),
+                      painter: SpotlightPainter(
+                        spotlightRect: activeRect,
+                        barrierOpacity: 0.65,
+                        barrierColor: const Color(0xFF0F172A), // Premium dark slate overlay
+                        glowColor: step.themeColor,
+                        hasSpotlight: _currentRect != null,
+                        glowPulseValue: _glowAnimation.value,
+                      ),
+                    );
+                  },
                 ),
               );
             },
@@ -240,7 +262,6 @@ class _GuidedTourOverlayState extends State<GuidedTourOverlay>
   }
 
   Widget _buildTooltipCard(BuildContext context, GuidedTourStep step) {
-    final theme = Theme.of(context);
     final isLastStep = _currentStepIndex == widget.steps.length - 1;
 
     return Container(
@@ -268,151 +289,167 @@ class _GuidedTourOverlayState extends State<GuidedTourOverlay>
         borderRadius: BorderRadius.circular(20),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-          child: Padding(
-            padding: const EdgeInsets.all(18.0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header (Icon & Title & Step count)
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: step.themeColor.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        step.icon,
-                        color: step.themeColor,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        step.title,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                          letterSpacing: -0.3,
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        '${_currentStepIndex + 1}/${widget.steps.length}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.white70,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 300),
+            transitionBuilder: (Widget child, Animation<double> animation) {
+              return FadeTransition(
+                opacity: animation,
+                child: SlideTransition(
+                  position: Tween<Offset>(
+                    begin: const Offset(0.0, 0.05),
+                    end: Offset.zero,
+                  ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOut)),
+                  child: child,
                 ),
-                const SizedBox(height: 12),
-
-                // Description
-                Text(
-                  step.description,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    height: 1.45,
-                    color: Color(0xFFCBD5E1), // Slate 300
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // Footer (Buttons & Dots)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Skip button or Dots indicators
-                    _currentStepIndex == 0
-                        ? TextButton(
-                            onPressed: widget.onSkip,
-                            style: TextButton.styleFrom(
-                              foregroundColor: Colors.white60,
-                              padding: EdgeInsets.zero,
-                              minimumSize: const Size(50, 30),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: const Text(
-                              'Skip Tour',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                            ),
-                          )
-                        : TextButton.icon(
-                            onPressed: _prevStep,
-                            icon: const Icon(Icons.arrow_back_rounded, size: 14),
-                            label: const Text('Back'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: Colors.white70,
-                              padding: EdgeInsets.zero,
-                              minimumSize: const Size(60, 30),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
-                            ),
-                          ),
-
-                    // Page Indicator Dots
-                    Row(
-                      children: List.generate(
-                        widget.steps.length,
-                        (index) => AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          width: index == _currentStepIndex ? 14 : 6,
-                          height: 6,
-                          decoration: BoxDecoration(
-                            color: index == _currentStepIndex
-                                ? step.themeColor
-                                : Colors.white24,
-                            borderRadius: BorderRadius.circular(3),
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Next/Finish button
-                    ElevatedButton(
-                      onPressed: _nextStep,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: step.themeColor,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                        shape: RoundedRectangleBorder(
+              );
+            },
+            child: Padding(
+              key: ValueKey<int>(_currentStepIndex),
+              padding: const EdgeInsets.all(18.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Header (Icon & Title & Step count)
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: step.themeColor.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        textStyle: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
+                        child: Icon(
+                          step.icon,
+                          color: step.themeColor,
+                          size: 20,
                         ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(isLastStep ? 'Get Started' : 'Next'),
-                          if (!isLastStep) ...[
-                            const SizedBox(width: 4),
-                            const Icon(Icons.arrow_forward_rounded, size: 14),
-                          ],
-                        ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          step.title,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
                       ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${_currentStepIndex + 1}/${widget.steps.length}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.white70,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Description
+                  Text(
+                    step.description,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: Color(0xFFCBD5E1), // Slate 300
+                      fontWeight: FontWeight.w400,
                     ),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Footer (Buttons & Dots)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      // Skip button or Dots indicators
+                      _currentStepIndex == 0
+                          ? TextButton(
+                              onPressed: widget.onSkip,
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.white60,
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(50, 30),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: const Text(
+                                'Skip Tour',
+                                style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                            )
+                          : TextButton.icon(
+                              onPressed: _prevStep,
+                              icon: const Icon(Icons.arrow_back_rounded, size: 14),
+                              label: const Text('Back'),
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.white70,
+                                padding: EdgeInsets.zero,
+                                minimumSize: const Size(60, 30),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                              ),
+                            ),
+
+                      // Page Indicator Dots
+                      Row(
+                        children: List.generate(
+                          widget.steps.length,
+                          (index) => AnimatedContainer(
+                            duration: const Duration(milliseconds: 200),
+                            margin: const EdgeInsets.symmetric(horizontal: 3),
+                            width: index == _currentStepIndex ? 14 : 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: index == _currentStepIndex
+                                  ? step.themeColor
+                                  : Colors.white24,
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                        ),
+                      ),
+
+                      // Next/Finish button
+                      ElevatedButton(
+                        onPressed: _nextStep,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: step.themeColor,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          textStyle: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(isLastStep ? 'Get Started' : 'Next'),
+                            if (!isLastStep) ...[
+                              const SizedBox(width: 4),
+                              const Icon(Icons.arrow_forward_rounded, size: 14),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -427,6 +464,7 @@ class SpotlightPainter extends CustomPainter {
   final Color barrierColor;
   final Color glowColor;
   final bool hasSpotlight;
+  final double glowPulseValue;
 
   SpotlightPainter({
     required this.spotlightRect,
@@ -434,6 +472,7 @@ class SpotlightPainter extends CustomPainter {
     required this.barrierColor,
     required this.glowColor,
     required this.hasSpotlight,
+    this.glowPulseValue = 0.0,
   });
 
   @override
@@ -459,11 +498,13 @@ class SpotlightPainter extends CustomPainter {
     final combinedPath = Path.combine(PathOperation.difference, backgroundPath, spotlightPath);
     canvas.drawPath(combinedPath, paint);
 
-    // Draw glowing border around spotlight
+    // Draw glowing border around spotlight with breathing animation
+    final opacity = 0.35 + (glowPulseValue * 0.45);
+    final strokeWidth = 1.5 + (glowPulseValue * 2.5);
     final glowPaint = Paint()
-      ..color = glowColor.withValues(alpha: 0.6)
+      ..color = glowColor.withValues(alpha: opacity)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
+      ..strokeWidth = strokeWidth;
 
     canvas.drawRRect(
       RRect.fromRectAndRadius(
@@ -480,6 +521,7 @@ class SpotlightPainter extends CustomPainter {
         oldDelegate.barrierOpacity != barrierOpacity ||
         oldDelegate.barrierColor != barrierColor ||
         oldDelegate.glowColor != glowColor ||
-        oldDelegate.hasSpotlight != hasSpotlight;
+        oldDelegate.hasSpotlight != hasSpotlight ||
+        oldDelegate.glowPulseValue != glowPulseValue;
   }
 }

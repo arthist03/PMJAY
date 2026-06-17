@@ -98,13 +98,21 @@ void main() async {
   
   
   // [PRODUCTION] Route all fatal/non-fatal Flutter errors to Crashlytics (native only)
-  if (!kIsWeb) {
-    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
-    PlatformDispatcher.instance.onError = (error, stack) {
+  FlutterError.onError = (FlutterErrorDetails details) {
+    debugPrint('🚨 FLUTTER ERROR: ${details.exception}');
+    debugPrint('Stack trace:\n${details.stack}');
+    if (!kIsWeb) {
+      FirebaseCrashlytics.instance.recordFlutterFatalError(details);
+    }
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('🚨 PLATFORM ERROR: $error');
+    debugPrint('Stack trace:\n$stack');
+    if (!kIsWeb) {
       FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-      return true;
-    };
-  }
+    }
+    return true;
+  };
   
   // [SECURITY] and [NOTIFICATIONS] initialization
   // Run these tasks in parallel to speed up app startup
@@ -222,9 +230,7 @@ class MyApp extends StatelessWidget {
                 primary: Color(0xFF3B82F6), // Lighter Blue for Dark Mode
                 onPrimary: Colors.white,
                 secondary: Color(0xFF10B981), // Lighter Green
-                surface: Color(0xFF1E293B), // Dark Slate Cards
-                background: Color(0xFF0F172A), // Deep Navy Bg
-                onBackground: Color(0xFFE2E8F0), // Light Grey Text
+                surface: Color(0xFF1E293B), // Light Grey Text
                 onSurface: Color(0xFFE2E8F0),
                 error: Color(0xFFEF4444),
               ),

@@ -1,9 +1,7 @@
 import '../utils/responsive_utils.dart';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:animate_do/animate_do.dart';
-import 'package:shimmer/shimmer.dart';
 import '../services/cart_service.dart';
 import '../services/data_service.dart';
 import '../models/cart_item_model.dart';
