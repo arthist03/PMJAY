@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/cart_item_model.dart';
 import '../models/medical_package.dart';
 import '../utils/app_logger.dart';
+import 'interaction_intelligence_service.dart';
 
 class CartService extends ChangeNotifier {
   static const String _storageKey = 'medi_carts';
@@ -141,6 +142,13 @@ class CartService extends ChangeNotifier {
 
     cart.packages.add(pkg);
     await _save();
+    
+    // 🧠 AI Learning: Record cart add signal
+    InteractionIntelligenceService.recordCartAdd(
+      packageCode: pkg.packageCode,
+      searchQuery: cart.searchQuery,
+    );
+    
     notifyListeners();
     return true;
   }
@@ -159,6 +167,13 @@ class CartService extends ChangeNotifier {
 
     cart.packages.add(pkg);
     await _save();
+    
+    // 🧠 AI Learning: Record cart add signal (forced)
+    InteractionIntelligenceService.recordCartAdd(
+      packageCode: pkg.packageCode,
+      searchQuery: cart.searchQuery,
+    );
+    
     notifyListeners();
     return true;
   }
@@ -239,6 +254,13 @@ class CartService extends ChangeNotifier {
     if (cart == null) return;
     cart.packages.removeWhere((p) => p.packageCode == packageCode);
     await _save();
+    
+    // 🧠 AI Learning: Record cart remove signal
+    InteractionIntelligenceService.recordCartRemove(
+      packageCode: packageCode,
+      searchQuery: cart.searchQuery,
+    );
+    
     notifyListeners();
   }
 

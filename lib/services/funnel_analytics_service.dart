@@ -56,7 +56,7 @@ class FunnelAnalyticsService with WidgetsBindingObserver {
       if (metadata != null && metadata.isNotEmpty) 'metadata': metadata,
     };
 
-    _events.add(doc).catchError((e) {
+    _events.add(doc).then((_) {}, onError: (e) {
       AppLogger.log('⚡ Funnel event write failed: $e');
     });
   }

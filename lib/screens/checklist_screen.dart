@@ -7,6 +7,7 @@ import '../services/data_service.dart';
 import '../models/cart_item_model.dart';
 import '../models/medical_package.dart';
 import '../services/memory_service.dart';
+import '../services/interaction_intelligence_service.dart';
 
 class ChecklistScreen extends StatelessWidget {
   final String cartId;
@@ -504,6 +505,13 @@ class ChecklistScreen extends StatelessWidget {
       searchQuery: query,
       selectedPackages: packages,
       completedProcess: true,
+      patientType: patientType,
+    );
+
+    // 🧠 AI Learning: Record richer session completion signal
+    InteractionIntelligenceService.recordChecklistComplete(
+      searchQuery: query,
+      finalPackageCodes: packages,
       patientType: patientType,
     );
 

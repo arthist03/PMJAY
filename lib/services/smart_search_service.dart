@@ -6,6 +6,8 @@ import 'package:fuzzy_bolt/fuzzy_bolt.dart';
 import '../models/smart_search_result.dart';
 import '../config/app_config.dart';
 import 'ai_usage_tracker_service.dart';
+import 'interaction_intelligence_service.dart';
+import 'intelligence_cache.dart';
 import '../utils/dev_http_client.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/app_logger.dart';
@@ -300,7 +302,6 @@ class SmartSearchService extends ChangeNotifier {
       case SearchMode.smart:
         return 'smart';
     }
-    return 'normal';
   }
 
   /// Main search method - routes to local or AI based on mode
@@ -360,6 +361,8 @@ class SmartSearchService extends ChangeNotifier {
         'disease': _disease,
         'symptoms': _symptoms,
         'limit': _aiResultsLimit,
+        // 🧠 AI Learning: Attach popular package codes from intelligence cache
+        'popular_codes': IntelligenceCache.getPopularCodes(query),
       };
 
       final response = await _httpClient.post(
@@ -387,7 +390,16 @@ class SmartSearchService extends ChangeNotifier {
           completionTokens: completionTokens,
         );
 
-        return SmartSearchResult.fromJson(data);
+        final aiResult = SmartSearchResult.fromJson(data);
+
+        // 🧠 AI Learning: Record what AI suggested
+        final suggestedCodes = aiResult.rawPackages.map((p) => p.code).toList();
+        InteractionIntelligenceService.recordSmartSearchSuggestion(
+          query: query,
+          suggestedCodes: suggestedCodes,
+        );
+
+        return aiResult;
       } else {
         _error = 'Server error: ${response.statusCode} - ${response.body}';
         return null;
@@ -495,6 +507,20 @@ class SmartSearchService extends ChangeNotifier {
 
       if (_hasPrefixTokenMatch(name, term)) score += 10 + (4 * weightBoost);
     }
+
+    // 🧠 AI Learning: Boost from intelligence cache
+    final pkgCode = (pkg['PACKAGE CODE'] ?? '').toString();
+    if (pkgCode.isNotEmpty) {
+      final boosts = IntelligenceCache.getBoosts(query);
+      for (final boost in boosts) {
+        if (boost.code == pkgCode) {
+          // Add a proportional boost based on popularity score
+          score += (boost.score * 3).round().clamp(0, 80);
+          break;
+        }
+      }
+    }
+
     return score;
   }
 
@@ -675,9 +701,9 @@ class SmartSearchService extends ChangeNotifier {
   ParsedPackageReference? _parseSingleReference(String entry) {
     if (entry.isEmpty) return null;
     final normalized = entry.replaceAll(RegExp(r'\s+'), ' ').trim();
-    final codeMatch = RegExp(r'^(\d{4}\s*-\s*[A-Z0-9]+\s*-\s*(?:IMP|STR)\s*-?\s*\d+)', caseSensitive: false).firstMatch(normalized);
+    final codeMatch = RegExp(r'^([A-Z0-9\s\-]+(?:IMP|STR)\s*-?\s*\d+)', caseSensitive: false).firstMatch(normalized);
     if (codeMatch == null) return null;
-    final code = codeMatch.group(1)!.toUpperCase().replaceAll(' ', '');
+    final code = codeMatch.group(1)!.toUpperCase().replaceAll(RegExp(r'^[- ]+|[- ]+$'), '').replaceAll(' ', '');
     final segments = normalized.substring(codeMatch.end).split('|').map((s) => s.trim()).toList();
     double rate = 0.0;
     int? maxQ;

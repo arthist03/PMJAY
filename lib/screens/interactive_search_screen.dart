@@ -25,6 +25,7 @@ import '../widgets/custom_snackbar.dart';
 import '../widgets/pro_locked_overlay.dart';
 import 'cart_screen.dart';
 import '../utils/app_logger.dart';
+import '../services/interaction_intelligence_service.dart';
 
 class _Debouncer {
   final Duration duration;
@@ -48,7 +49,115 @@ List<MedicalPackage> _parseManualPackages(List<Map<String, String>> sources) {
     for (final row in decoded) {
       if (row is Map<String, dynamic>) {
         try {
-          out.add(MedicalPackage.fromJson(row, packageList: listType));
+          final parentPkg = MedicalPackage.fromJson(row, packageList: listType);
+          out.add(parentPkg);
+          
+          if (listType == 'Standard') {
+            final stratField = (row['PACKAGE STRATIFICATION'] ?? row['STRATIFICATION PACKAGE'] ?? '').toString();
+            final implantField = (row['IMPLANT'] ?? row['IMPLANT PACKAGE'] ?? '').toString();
+            
+            void parseEmbedded(String fieldText, String type) {
+              if (fieldText.isEmpty ||
+                  fieldText.toUpperCase() == 'NO' ||
+                  fieldText.toUpperCase() == 'NO IMPLANT' ||
+                  fieldText.toUpperCase() == 'NO STRATIFICATION') return;
+                  
+              final items = fieldText.split(';');
+              for (var item in items) {
+                item = item.replaceAll('\r', ' ').replaceAll('\n', ' ').trim();
+                if (item.isEmpty) continue;
+                
+                final parts = item.split('|').map((p) => p.trim()).toList();
+                if (parts.isEmpty) continue;
+                
+                final firstPart = parts[0];
+                final parentCode = parentPkg.packageCode.trim();
+                
+                final regExp = RegExp(
+                  '(${RegExp.escape(parentCode)})\\s*-\\s*(STR\\d+|IMP\\d+|[A-Z0-9]+)',
+                  caseSensitive: false,
+                );
+                final match = regExp.firstMatch(firstPart);
+                String extractedCode;
+                if (match != null) {
+                  extractedCode = '${match.group(1)}-${match.group(2)}'.replaceAll(' ', '').toUpperCase();
+                } else {
+                  final matchAny = RegExp(r'([A-Z0-9\-]+(?:STR|IMP)\d+)', caseSensitive: false).firstMatch(firstPart);
+                  if (matchAny != null) {
+                    extractedCode = matchAny.group(1)!.toUpperCase();
+                  } else {
+                    extractedCode = firstPart.split(' ').first.trim();
+                  }
+                }
+                extractedCode = extractedCode.replaceAll(RegExp(r'^[- ]+|[- ]+$'), '').replaceAll(' ', '');
+                if (extractedCode.isEmpty) continue;
+                
+                var cleanFirst = firstPart;
+                if (match != null) {
+                  cleanFirst = firstPart.substring(match.end).replaceAll(RegExp(r'^[- ]+|[- ]+$'), '').trim();
+                } else if (cleanFirst.contains(extractedCode)) {
+                  cleanFirst = cleanFirst.replaceAll(extractedCode, '').replaceAll(RegExp(r'^[- ]+|[- ]+$'), '').trim();
+                }
+                
+                final names = <String>[];
+                if (cleanFirst.isNotEmpty) names.add(cleanFirst);
+                if (parts.length > 1 && parts[1].isNotEmpty) names.add(parts[1]);
+                final name = names.isNotEmpty ? names.join(' - ') : firstPart;
+                
+                double rate = 0.0;
+                final rateMatch = RegExp(r'\(RATE\s*:\s*([\d\.]+)\)', caseSensitive: false).firstMatch(item);
+                if (rateMatch != null) {
+                  rate = double.tryParse(rateMatch.group(1) ?? '') ?? 0.0;
+                } else {
+                  final rateMatch2 = RegExp(r'RATE\s*:\s*([\d\.]+)', caseSensitive: false).firstMatch(item);
+                  if (rateMatch2 != null) {
+                    rate = double.tryParse(rateMatch2.group(1) ?? '') ?? 0.0;
+                  }
+                }
+                
+                var category = type == 'strat' ? 'Stratification' : 'Implant';
+                for (final part in parts) {
+                  if (part.startsWith('[') && part.endsWith(']')) {
+                    final catName = part.substring(1, part.length - 1).trim().toUpperCase();
+                    if (catName.contains('ADD')) {
+                      category = 'Add On';
+                    } else if (catName.contains('REGULAR')) {
+                      category = 'Regular';
+                    } else if (catName.contains('IMPLANT')) {
+                      category = 'Implant';
+                    } else if (catName.contains('STRATIFICATION')) {
+                      category = 'Stratification';
+                    }
+                  }
+                }
+                
+                if (extractedCode.contains('STR')) {
+                  category = 'Stratification';
+                } else if (extractedCode.contains('IMP')) {
+                  category = 'Implant';
+                }
+                
+                out.add(MedicalPackage(
+                  srNo: parentPkg.srNo,
+                  packageCategory: category,
+                  speciality: parentPkg.speciality,
+                  specialityName: parentPkg.specialityName,
+                  packageCode: extractedCode,
+                  packageName: name,
+                  rate: rate,
+                  govtReserve: 'NO',
+                  implant: 'NO',
+                  packageStratification: 'NO',
+                  preAuthDocument: parentPkg.preAuthDocument,
+                  claimDocument: parentPkg.claimDocument,
+                  packageList: parentPkg.packageList,
+                ));
+              }
+            }
+            
+            parseEmbedded(stratField, 'strat');
+            parseEmbedded(implantField, 'implant');
+          }
         } catch (_) {}
       }
     }
@@ -3727,52 +3836,73 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
 
   String _buildPreAuthCaseText(FinalPackageRecommendation recommendation, List<TermGroup> mergedGroups) {
     final buffer = StringBuffer();
-    buffer.writeln('📋 PRE-AUTH CASE FILE - SMART PACKAGE SELECTION');
-    buffer.writeln('===============================================');
-    buffer.writeln('Query: ${widget.initialQuery}');
-    buffer.writeln('Patient Type: ${_service.patientType ?? "Adult"}');
-    buffer.writeln('Scheme: ${_service.currentScheme?.toUpperCase() ?? "MAA"}');
-    buffer.writeln('AI Approval Likelihood: ${recommendation.approvalLikelihood.toUpperCase()}');
-    buffer.writeln();
+    buffer.writeln('🏥 PRE-AUTH CASE FILE: SMART PACKAGE SELECTION');
+    buffer.writeln('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    buffer.writeln('');
+    buffer.writeln('👤 PATIENT DETAILS');
+    buffer.writeln('• Scheme: ${_service.currentScheme?.toUpperCase() ?? "MAA"}');
+    buffer.writeln('• Type: ${_service.patientType ?? "Adult"}');
+    buffer.writeln('• Query: ${widget.initialQuery}');
+    buffer.writeln('');
+    
+    final likelihood = recommendation.approvalLikelihood.toUpperCase();
+    final likelihoodEmoji = likelihood == 'HIGH' ? '🟢' : (likelihood == 'MEDIUM' ? '🟡' : '🔴');
+    buffer.writeln('$likelihoodEmoji AI APPROVAL LIKELIHOOD: $likelihood');
+    buffer.writeln('');
 
     if (recommendation.doctorReasoning.isNotEmpty) {
-      buffer.writeln('Clinical Justification:');
+      buffer.writeln('🩺 CLINICAL JUSTIFICATION');
       buffer.writeln(recommendation.doctorReasoning);
-      buffer.writeln();
+      buffer.writeln('');
     }
 
-    buffer.writeln('Selected Packages:');
+    buffer.writeln('📦 SELECTED PACKAGES');
     for (final group in mergedGroups) {
-      buffer.writeln('- Term: ${group.term}');
+      buffer.writeln('');
+      buffer.writeln('🔹 Term: ${group.term}');
+      
+      String cleanName(dynamic name) {
+        var str = (name ?? '').toString();
+        // Replace pipe separators with a nice nested arrow for readability
+        return str.replaceAll(RegExp(r'\s*\|\s*'), '\n      ↳ ');
+      }
+
       if (group.mainPackage != null) {
-        buffer.writeln('  • Main: ${group.mainPackage?['name']} (${group.mainPackage?['code']}) - ₹${group.mainPackage?['rate'] ?? 0}');
+        buffer.writeln('  ✅ [Main] ${cleanName(group.mainPackage?['name'])}');
+        buffer.writeln('      💰 Code: ${group.mainPackage?['code']}   |   ₹${group.mainPackage?['rate'] ?? 0}');
       }
       for (final p in group.stratificationPackages) {
-        buffer.writeln('  • Stratification: ${p['name']} (${p['code']}) - ₹${p['rate'] ?? 0}');
+        buffer.writeln('  ⚡ [Stratification] ${cleanName(p['name'])}');
+        buffer.writeln('      💰 Code: ${p['code']}   |   ₹${p['rate'] ?? 0}');
       }
       for (final p in group.implantPackages) {
-        buffer.writeln('  • Implant: ${p['name']} (${p['code']}) - ₹${p['rate'] ?? 0}');
+        buffer.writeln('  🔩 [Implant] ${cleanName(p['name'])}');
+        buffer.writeln('      💰 Code: ${p['code']}   |   ₹${p['rate'] ?? 0}');
       }
-      buffer.writeln('  • Subtotal: ₹${group.subtotal.toStringAsFixed(0)}');
+      buffer.writeln('  -------------------------------------------');
+      buffer.writeln('  📊 Subtotal: ₹${group.subtotal.toStringAsFixed(0)}');
     }
 
     if (recommendation.addonPackages.isNotEmpty) {
-      buffer.writeln();
-      buffer.writeln('Add-On Packages:');
+      buffer.writeln('');
+      buffer.writeln('➕ ADD-ON PACKAGES');
       for (final p in recommendation.addonPackages) {
-        buffer.writeln('- ${p['name']} (${p['code']}) - ₹${p['rate'] ?? 0}');
+        buffer.writeln('  • ${p['name']}');
+        buffer.writeln('      💰 Code: ${p['code']}   |   ₹${p['rate'] ?? 0}');
       }
     }
 
     final total = _computeDisplayedSelectionTotal(recommendation);
-    buffer.writeln();
-    buffer.writeln('Grand Total: ₹${total.toStringAsFixed(0)}');
+    buffer.writeln('');
+    buffer.writeln('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    buffer.writeln('💵 GRAND TOTAL: ₹${total.toStringAsFixed(0)}');
+    buffer.writeln('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    buffer.writeln('');
 
-    buffer.writeln();
-    buffer.writeln('Required Documents Checklist:');
+    buffer.writeln('📋 REQUIRED DOCUMENTS CHECKLIST');
     final docs = _generateRequiredDocuments(recommendation, mergedGroups);
     for (final docItem in docs) {
-      buffer.writeln('[ ] $docItem');
+      buffer.writeln('☐ $docItem');
     }
 
     return buffer.toString();
@@ -4316,6 +4446,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   }
 
   void _showAddPackageModal() {
+    _stepSearchQuery = '';
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -4329,14 +4460,31 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
             final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
             final textSecondary = isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B);
 
-            // Filter manual search pool based on query
+            // Filter manual search pool based on query and selectedAddType
             final query = _stepSearchQuery.trim().toLowerCase();
             final results = _manualSearchPool.where((pkg) {
+              // 1. Filter by selected type
+              if (selectedAddType != 'AUTO') {
+                final pCategory = pkg.packageCategory.toUpperCase();
+                final code = pkg.packageCode.toUpperCase();
+                
+                final isImplant = pCategory == 'IMPLANT' || code.contains('-IMP');
+                final isStrat = pCategory == 'STRATIFICATION' || code.contains('-STR');
+                final isAddon = pCategory.contains('ADD ON') || pCategory.contains('ADD-ON') || pCategory.contains('ADDON') || pCategory.contains('EXTENDED LOS');
+                final isMain = !isImplant && !isStrat && !isAddon;
+
+                if (selectedAddType == 'IMPLANT' && !isImplant) return false;
+                if (selectedAddType == 'ADDON' && !isAddon) return false;
+                if (selectedAddType == 'STRATIFICATION' && !isStrat) return false;
+                if (selectedAddType == 'MAIN' && !isMain) return false;
+              }
+
+              // 2. Filter by query
               if (query.isEmpty) return true;
               return pkg.packageCode.toLowerCase().contains(query) ||
                   pkg.packageName.toLowerCase().contains(query) ||
                   pkg.specialityName.toLowerCase().contains(query);
-            }).take(30).toList();
+            }).take(50).toList();
 
             return Container(
               height: MediaQuery.of(ctx).size.height * 0.8,
@@ -4454,11 +4602,13 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                                     ),
                                   ),
                                   const SizedBox(width: 8),
-                                  Text(
-                                    pkg.specialityName,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: textSecondary,
+                                  Expanded(
+                                    child: Text(
+                                      pkg.specialityName,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: textSecondary,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -4525,7 +4675,16 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     if (rec == null) return;
 
     final allCodes = _getAllCurrentPackageCodes(rec);
-    if (!allCodes.contains(code)) allCodes.add(code);
+    if (!allCodes.contains(code)) {
+      allCodes.add(code);
+      
+      // 🧠 AI Learning: Record manual add in SSP
+      InteractionIntelligenceService.recordManualAdd(
+        query: _service.query ?? '',
+        addedCode: code,
+        featureSource: _service.isProMode ? 'pro_ssp' : 'interactive_ssp',
+      );
+    }
 
     _service.recalculateProRecommendation(allCodes, customRates: _customRates, customPackageTypes: _customPackageTypes);
   }
@@ -4610,7 +4769,16 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
     if (rec == null) return;
     
     final allCodes = _getAllCurrentPackageCodes(rec);
-    allCodes.remove(code);
+    if (allCodes.contains(code)) {
+      allCodes.remove(code);
+      
+      // 🧠 AI Learning: Record manual remove in SSP
+      InteractionIntelligenceService.recordManualRemove(
+        query: _service.query ?? '',
+        removedCode: code,
+        featureSource: _service.isProMode ? 'pro_ssp' : 'interactive_ssp',
+      );
+    }
     
     setState(() {
       _customRates.remove(code);
@@ -4732,9 +4900,6 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
       packageRate = num.tryParse(rawRate.replaceAll(',', '').trim()) ?? 0;
     }
 
-    String clean(String value) {
-      return value.replaceAll(RegExp(r'\s+'), ' ').replaceAll('•', '').trim();
-    }
 
     final packageNameRaw = (package['name'] ?? package['PACKAGE NAME'] ?? package['Package Name'] ?? package['code'] ?? 'Unknown').toString();
     final categoryRaw = (package['category'] ?? package['PACKAGE CATEGORY'] ?? package['PACKAGE TYPE'] ?? '').toString();
@@ -4893,15 +5058,53 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
                       ),
                     ),
                   const Spacer(),
-                  Text(
-                    packageRate == 0 ? '₹____' : '₹${packageRate.toStringAsFixed(0)}',
-                    style: const TextStyle(
-                      color: Color(0xFF10B981), // Solid emerald for price
-                      fontWeight: FontWeight.w900,
-                      fontSize: 19,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
+                  (() {
+                    final bool isDaysBased = title.toUpperCase().contains('ICU') ||
+                        title.toUpperCase().contains('VENTILATOR') ||
+                        title.toUpperCase().contains('WARD') ||
+                        title.toUpperCase().contains('ROOM') ||
+                        packageNameRaw.toUpperCase().contains('ICU') ||
+                        packageNameRaw.toUpperCase().contains('VENTILATOR') ||
+                        packageNameRaw.toUpperCase().contains('WARD') ||
+                        packageNameRaw.toUpperCase().contains('ROOM');
+
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () {
+                        if (packageCode.isNotEmpty) {
+                          _editPackageRate(
+                            packageCode,
+                            title,
+                            packageRate.toDouble(),
+                            isDaysBased: isDaysBased,
+                          );
+                        }
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              packageRate == 0 ? '₹____' : '₹${packageRate.toStringAsFixed(0)}',
+                              style: const TextStyle(
+                                color: Color(0xFF10B981), // Solid emerald for price
+                                fontWeight: FontWeight.w900,
+                                fontSize: 19,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.edit_outlined,
+                              size: 14,
+                              color: Color(0xFF10B981),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  })(),
                   if (_service.isProMode && packageCode.isNotEmpty) ...[
                     if (hasConfigOptions) ...[
                       const SizedBox(width: 12),
@@ -5182,7 +5385,7 @@ class _InteractiveSearchScreenState extends State<InteractiveSearchScreen> {
   String _codeFromOptionId(String optionId) {
     final id = optionId.trim();
     if (id.isEmpty) return '';
-    final prefixes = ['package_', 'addon_', 'implant_'];
+    final prefixes = ['package_', 'addon_', 'implant_', 'strat_', 'variant_'];
     for (final prefix in prefixes) {
       if (id.toLowerCase().startsWith(prefix)) {
         return id.substring(prefix.length).trim();

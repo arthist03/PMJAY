@@ -22,7 +22,7 @@ class MemoryService {
       if (patientType != null) 'patientType': patientType,
     };
 
-    _memory.add(doc).catchError((e) {
+    _memory.add(doc).then((_) {}, onError: (e) {
       AppLogger.log('⚡ MemoryService write failed: $e');
     });
   }

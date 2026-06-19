@@ -1,3 +1,5 @@
+
+
 class AppConfig {
   /// The base URL for all AI Search and Interactive Search services.
   static String get baseUrl => 'https://medipackages.vercel.app';

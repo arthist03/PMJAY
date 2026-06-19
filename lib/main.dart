@@ -16,6 +16,7 @@ import 'services/auth_service.dart';
 import 'services/feedback_service.dart';
 import 'services/cart_service.dart';
 import 'services/smart_search_service.dart';
+import 'services/intelligence_cache.dart';
 
 import 'providers/theme_provider.dart';
 
@@ -121,6 +122,9 @@ void main() async {
   
   // Initialize analytics session tracking
   FunnelAnalyticsService.initialize();
+
+  // Initialize offline intelligence cache
+  initTasks.add(IntelligenceCache.initialize());
 
   // Background messaging — native only (web uses service worker)
   if (!kIsWeb) {

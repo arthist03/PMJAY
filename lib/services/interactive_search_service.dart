@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
 import 'ai_usage_tracker_service.dart';
+import 'interaction_intelligence_service.dart';
 import '../utils/rate_limiter.dart';
 
 /// Models for interactive search flow
@@ -566,6 +567,15 @@ class InteractiveSearchService extends ChangeNotifier {
           completionTokens: completionTokens,
         );
 
+        // 🧠 AI Learning: Record SSP flow start signal
+        InteractionIntelligenceService.recordSSPStart(
+          query: query,
+          parsedTerms: responseData.parsedTerms,
+          isPro: isPro,
+          patientType: patientType,
+          scheme: scheme,
+        );
+
         if (responseData.status == 'complete' && responseData.finalRecommendation != null) {
           _finalRecommendation = responseData.finalRecommendation;
           await clearDraftFromPrefs();
@@ -695,8 +705,24 @@ class InteractiveSearchService extends ChangeNotifier {
         final stepNum = _currentStep?.stepNumber ?? 0;
         _selections['step_$stepNum'] = optionId;
 
+        // 🧠 AI Learning: Record step selection signal
+        final selectedOption = _currentOptions.where((o) => o.id == optionId).firstOrNull;
+        InteractionIntelligenceService.recordSSPStepSelection(
+          query: _query ?? '',
+          stepNumber: stepNum,
+          stepName: _currentStep?.stepName ?? '',
+          selectedOptionId: optionId,
+          selectedOptionLabel: selectedOption?.label ?? optionId,
+          allOptionIds: _currentOptions.map((o) => o.id).toList(),
+          isPro: _isProMode,
+        );
+
         if (selectionResponse.flowComplete) {
           _finalRecommendation = selectionResponse.finalRecommendation;
+
+          // 🧠 AI Learning: Record SSP flow completion signal
+          _recordFlowCompleteSignal();
+
           await clearDraftFromPrefs();
           _isLoading = false;
           notifyListeners();
@@ -873,8 +899,57 @@ class InteractiveSearchService extends ChangeNotifier {
     }
   }
 
+  /// 🧠 AI Learning: Record flow completion signal with full diff.
+  void _recordFlowCompleteSignal() {
+    if (_query == null || _query!.isEmpty) return;
+    final rec = _finalRecommendation;
+    if (rec == null) return;
+
+    final finalCodes = <String>[];
+    if (rec.selectedPackages.isNotEmpty) {
+      for (final pkg in rec.selectedPackages) {
+        final code = (pkg['code'] ?? pkg['package_code'] ?? pkg['PACKAGE CODE'] ?? '').toString();
+        if (code.isNotEmpty) finalCodes.add(code);
+      }
+    } else if (rec.mainPackage != null) {
+      final code = (rec.mainPackage!['code'] ?? rec.mainPackage!['package_code'] ?? rec.mainPackage!['PACKAGE CODE'] ?? '').toString();
+      if (code.isNotEmpty) finalCodes.add(code);
+    }
+    for (final pkg in rec.implantPackages) {
+      final code = (pkg['code'] ?? pkg['package_code'] ?? '').toString();
+      if (code.isNotEmpty) finalCodes.add(code);
+    }
+    for (final pkg in rec.stratificationPackages) {
+      final code = (pkg['code'] ?? pkg['package_code'] ?? '').toString();
+      if (code.isNotEmpty) finalCodes.add(code);
+    }
+    for (final pkg in rec.addonPackages) {
+      final code = (pkg['code'] ?? pkg['package_code'] ?? '').toString();
+      if (code.isNotEmpty) finalCodes.add(code);
+    }
+
+    InteractionIntelligenceService.recordSSPComplete(
+      query: _query!,
+      aiSuggestedCodes: [], // AI suggestions tracked at start
+      finalSelectedCodes: finalCodes,
+      isPro: _isProMode,
+      patientType: _patientType,
+      scheme: _currentScheme,
+    );
+  }
+
   /// Reset the flow
   void reset() {
+    // 🧠 AI Learning: Record abandon signal if flow was active
+    if (_query != null && _query!.isNotEmpty && _finalRecommendation == null && _currentStep != null) {
+      InteractionIntelligenceService.recordSSPAbandon(
+        query: _query!,
+        lastStep: _currentStep?.stepNumber ?? 0,
+        lastStepName: _currentStep?.stepName,
+        isPro: _isProMode,
+      );
+    }
+
     _currentSessionId = null;
     _currentStep = null;
     _currentOptions = [];

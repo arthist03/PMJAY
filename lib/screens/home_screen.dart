@@ -37,6 +37,7 @@ import '../widgets/guided_tour.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/app_logger.dart';
 import '../widgets/pwa_install_dialog.dart';
+import '../services/interaction_intelligence_service.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -3462,6 +3463,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
         if (matches.isNotEmpty) {
           final pkg = matches.first;
           ds.incrementViewCount(pkg.packageCode);
+          // 🧠 AI Learning: Record Smart Search result selection
+          InteractionIntelligenceService.recordSmartSearchSelection(
+            query: _searchController.text,
+            selectedCode: code,
+            allSuggestedCodes: [], // context-dependent
+          );
           Navigator.push(context, SlideUpRoute(page: DetailScreen(package: pkg)));
         }
       },
