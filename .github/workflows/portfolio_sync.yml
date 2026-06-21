@@ -28,7 +28,7 @@ jobs:
         run: echo "DUMMY_VAR=true" > env.txt
 
       - name: Build Web App
-        run: flutter build web --release --base-href /app/
+        run: flutter build web --release --base-href /app/ --web-renderer canvaskit
 
       - name: Checkout Portfolio Repo
         uses: actions/checkout@v4

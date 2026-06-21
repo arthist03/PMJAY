@@ -223,6 +223,8 @@ class IntelligenceCache {
   //  Query normalization
   // ──────────────────────────────────────────────
 
+  static final RegExp _splitRegExp = RegExp(r'[^a-z0-9]+');
+
   static const Set<String> _stopWords = {
     'patient', 'has', 'a', 'history', 'of', 'with', 'is', 'suffering', 'from',
     'the', 'and', 'in', 'on', 'at', 'to', 'for', 'who', 'presented',
@@ -234,8 +236,9 @@ class IntelligenceCache {
   static List<String> _normalizeToTerms(String query) {
     return query
         .toLowerCase()
-        .split(RegExp(r'[^a-z0-9]+'))
+        .split(_splitRegExp)
         .where((t) => t.length >= 3 && !_stopWords.contains(t))
         .toList();
   }
+
 }

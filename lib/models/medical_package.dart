@@ -1,4 +1,8 @@
 class MedicalPackage {
+  static final RegExp _docSplitRegExp = RegExp('\n|;');
+  static final RegExp _whitespaceRegExp = RegExp(r'\s+');
+  static final RegExp _leadingCharRegExp = RegExp(r'^[^a-zA-Z0-9\(\[\{<"' "'" r']+');
+
   final String srNo;
   final String packageCategory;
   final String speciality;
@@ -18,6 +22,11 @@ class MedicalPackage {
   final double rfPercentage;        // e.g. 0.0, 5.0
   final String packageList; // 'Standard' or 'Robotic'
   final String searchTerm; // Search term this package was found under (e.g. 'Sepsis')
+
+  String? _searchableTargetLower;
+  String get searchableTargetLower {
+    return _searchableTargetLower ??= '$packageName $packageCode $speciality'.toLowerCase();
+  }
 
   MedicalPackage({
     required this.srNo,
@@ -66,18 +75,20 @@ class MedicalPackage {
   }
 
   factory MedicalPackage.fromJson(Map<String, dynamic> json, {String packageList = 'Standard'}) {
+    // Pre-lowercase the JSON keys to avoid costly case-insensitive key scanning loops
+    final lowercaseJson = <String, dynamic>{};
+    json.forEach((k, v) {
+      lowercaseJson[k.toLowerCase()] = v;
+    });
+
     // Helper to find a value by testing multiple possible keys (case-insensitive)
     dynamic getValue(List<String> possibleKeys) {
       for (var key in possibleKeys) {
-        // Try exact match first
         if (json.containsKey(key)) return json[key];
-        
-        // Try case-insensitive match
-        for (var jsonKey in json.keys) {
-          if (jsonKey.toLowerCase() == key.toLowerCase()) {
-            return json[jsonKey];
-          }
-        }
+      }
+      for (var key in possibleKeys) {
+        final val = lowercaseJson[key.toLowerCase()];
+        if (val != null) return val;
       }
       return null;
     }
@@ -116,12 +127,12 @@ class MedicalPackage {
     String formatDoc(String val) {
       if (val.isEmpty) return val;
       
-      final rawItems = val.split(RegExp('\n|;'));
+      final rawItems = val.split(_docSplitRegExp);
       
       final cleanedItems = <String>[];
       for (var item in rawItems) {
-        var cleanItem = item.replaceAll(RegExp(r'\s+'), ' ').trim();
-        cleanItem = cleanItem.replaceFirst(RegExp(r'^[^a-zA-Z0-9\(\[\{<"' "'" r']+'), '').trim();
+        var cleanItem = item.replaceAll(_whitespaceRegExp, ' ').trim();
+        cleanItem = cleanItem.replaceFirst(_leadingCharRegExp, '').trim();
         
         if (cleanItem.isNotEmpty) {
           cleanedItems.add(cleanItem.toUpperCase());
@@ -155,3 +166,4 @@ class MedicalPackage {
     );
   }
 }
+

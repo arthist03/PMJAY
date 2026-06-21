@@ -45,6 +45,12 @@ class SmartSearchService extends ChangeNotifier {
   /// When true, Smart Search is completely blocked.
   static bool isSessionBlocked = false;
 
+  static final RegExp _wordSplitRegExp = RegExp(r'[^a-zA-Z0-9]');
+  static final RegExp _nonAlphanumericRegExp = RegExp(r'[^a-z0-9]+');
+  static final RegExp _spaceRegExp = RegExp(r'\s+');
+  static final RegExp _nonAlphaNumSpaceRegExp = RegExp(r'[^a-z0-9\s]+');
+  static final RegExp _segmentsSplitRegExp = RegExp(r'[,;|]+');
+
   static const Set<String> _genericMedicalTerms = {
     'surgery',
     'surgeries',
@@ -80,6 +86,7 @@ class SmartSearchService extends ChangeNotifier {
   
   // Vocabulary for spell correction
   final Set<String> _vocabulary = {};
+  List<String> _vocabularyList = [];
 
   // Combined search inputs
   String _procedure = '';
@@ -170,6 +177,29 @@ class SmartSearchService extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _preProcessPackages(List<Map<String, dynamic>> list) {
+    for (var pkg in list) {
+      final name = (pkg['PACKAGE NAME'] ?? pkg['Package Name'] ?? '').toString().toLowerCase();
+      final code = (pkg['PACKAGE CODE'] ?? '').toString().toLowerCase();
+      final speciality = (pkg['SPECIALITY'] ?? pkg['Speciality'] ?? pkg['SPECIALITY NAME'] ?? '').toString().toLowerCase();
+      final category = (pkg['PACKAGE CATEGORY'] ?? pkg['PACKAGE TYPE'] ?? '').toString().toLowerCase();
+      final implant = (pkg['IMPLANT PACKAGE'] ?? pkg['IMPLANT'] ?? '').toString().toLowerCase();
+      final stratification = (pkg['PACKAGE STRATIFICATION'] ?? pkg['STRATIFICATION PACKAGE'] ?? '').toString().toLowerCase();
+      
+      pkg['_nameLower'] = name;
+      pkg['_codeLower'] = code;
+      pkg['_specialityLower'] = speciality;
+      pkg['_categoryLower'] = category;
+      pkg['_implantLower'] = implant;
+      pkg['_stratificationLower'] = stratification;
+      pkg['_searchableText'] = '$name $code $speciality $category $implant $stratification';
+      
+      pkg['_nameTokens'] = name.split(_nonAlphanumericRegExp).where((t) => t.isNotEmpty).toSet();
+      pkg['_codeTokens'] = code.split(_nonAlphanumericRegExp).where((t) => t.isNotEmpty).toSet();
+      pkg['_specTokens'] = speciality.split(_nonAlphanumericRegExp).where((t) => t.isNotEmpty).toSet();
+    }
+  }
+
   /// Load packages from local JSON assets
   Future<void> loadPackages() async {
     if (_isLoaded) return;
@@ -184,6 +214,10 @@ class SmartSearchService extends ChangeNotifier {
       final pmjayJson = await rootBundle.loadString('assets/PMJAY_flattened.json');
       _pmjayPackages = List<Map<String, dynamic>>.from(jsonDecode(pmjayJson)).map((e) => {...e, '_source': 'pmjay'}).toList();
 
+      _preProcessPackages(_maaPackages);
+      _preProcessPackages(_roboticPackages);
+      _preProcessPackages(_pmjayPackages);
+
       _isLoaded = true;
       AppLogger.log('Loaded ${_maaPackages.length} MAA + ${_roboticPackages.length} robotic + ${_pmjayPackages.length} PMJAY packages');
       _buildVocabulary();
@@ -195,12 +229,10 @@ class SmartSearchService extends ChangeNotifier {
   void _buildVocabulary() {
     _vocabulary.clear();
     
-    // Helper to add terms from a string
-    void addTerms(String? text) {
-      if (text == null || text.isEmpty) return;
-      // Split by common delimiters and filter out tiny words/generic terms
-      final words = text.toLowerCase().split(RegExp(r'[^a-zA-Z0-9]'));
-      for (var word in words) {
+    // Helper to add terms from a Set
+    void addTerms(Set<String>? terms) {
+      if (terms == null) return;
+      for (var word in terms) {
         if (word.length > 2 && !_genericMedicalTerms.contains(word)) {
           _vocabulary.add(word);
         }
@@ -208,17 +240,19 @@ class SmartSearchService extends ChangeNotifier {
     }
 
     for (var pkg in _maaPackages) {
-      addTerms(pkg['PACKAGE NAME'] ?? pkg['Package Name']);
-      addTerms(pkg['SPECIALITY'] ?? pkg['Speciality']);
+      addTerms(pkg['_nameTokens'] as Set<String>?);
+      addTerms(pkg['_specTokens'] as Set<String>?);
     }
     for (var pkg in _roboticPackages) {
-      addTerms(pkg['PACKAGE NAME'] ?? pkg['Package Name']);
-      addTerms(pkg['SPECIALITY NAME'] ?? pkg['Speciality']);
+      addTerms(pkg['_nameTokens'] as Set<String>?);
+      addTerms(pkg['_specTokens'] as Set<String>?);
     }
     for (var pkg in _pmjayPackages) {
-      addTerms(pkg['PACKAGE NAME'] ?? pkg['Package Name']);
-      addTerms(pkg['SPECIALITY'] ?? pkg['Speciality']);
+      addTerms(pkg['_nameTokens'] as Set<String>?);
+      addTerms(pkg['_specTokens'] as Set<String>?);
     }
+
+    _vocabularyList = _vocabulary.toList();
   }
 
   /// Checks the spelling of a query string.
@@ -226,13 +260,11 @@ class SmartSearchService extends ChangeNotifier {
   Future<String?> checkSpelling(String query) async {
     if (query.isEmpty || _vocabulary.isEmpty) return null;
 
-    final queryWords = query.toLowerCase().split(RegExp(r'[^a-zA-Z0-9]')).where((w) => w.length > 2).toList();
+    final queryWords = query.toLowerCase().split(_wordSplitRegExp).where((w) => w.length > 2).toList();
     if (queryWords.isEmpty) return null;
 
     final suggestions = <String, String>{}; // original -> corrected
     bool foundSomething = false;
-
-    final vocabList = _vocabulary.toList();
 
     for (var word in queryWords) {
       if (_vocabulary.contains(word)) {
@@ -241,7 +273,7 @@ class SmartSearchService extends ChangeNotifier {
       }
 
       final results = await FuzzyBolt.searchWithScores<String>(
-        vocabList,
+        _vocabularyList,
         word,
         selectors: [(String s) => s],
         strictThreshold: 0.85,
@@ -274,23 +306,20 @@ class SmartSearchService extends ChangeNotifier {
   /// Returns true if the query has at least one word that exists in the clinical database
   Future<bool> isTermInDatabase(String query) async {
     if (query.isEmpty) return true;
-    final queryWords = query.toLowerCase().split(RegExp(r'[^a-zA-Z0-9]')).where((w) => w.length > 2).toList();
+    final queryWords = query.toLowerCase().split(_wordSplitRegExp).where((w) => w.length > 2).toList();
     
-    final vocabList = _vocabulary.toList();
-
     for (var word in queryWords) {
       if (_vocabulary.contains(word)) return true;
       
       final results = await FuzzyBolt.searchWithScores<String>(
-        vocabList,
+        _vocabularyList,
         word,
         selectors: [(String s) => s],
-        strictThreshold: 0.85,
+        strictThreshold: 0.80,
         typeThreshold: 0.70,
         maxResults: 1,
       );
-      
-      if (results.isNotEmpty && results.first.score > 0.8) return true;
+      if (results.isNotEmpty && results.first.score > 0.82) return true;
     }
     return false;
   }
@@ -454,16 +483,9 @@ class SmartSearchService extends ChangeNotifier {
     final primaryPhrase = intent['primaryPhrase'] as String;
 
     List<Map<String, dynamic>> matchedPackages = allPackages.where((pkg) {
-      final name = (pkg['PACKAGE NAME'] ?? pkg['Package Name'] ?? '').toString().toLowerCase();
-      final code = (pkg['PACKAGE CODE'] ?? '').toString().toLowerCase();
-      final speciality = (pkg['SPECIALITY'] ?? pkg['Speciality'] ?? pkg['SPECIALITY NAME'] ?? '').toString().toLowerCase();
-      final category = (pkg['PACKAGE CATEGORY'] ?? pkg['PACKAGE TYPE'] ?? '').toString().toLowerCase();
-      final implant = (pkg['IMPLANT PACKAGE'] ?? pkg['IMPLANT'] ?? '').toString().toLowerCase();
-      final stratification = (pkg['PACKAGE STRATIFICATION'] ?? pkg['STRATIFICATION PACKAGE'] ?? '').toString().toLowerCase();
-      final searchableText = '$name $code $speciality $category $implant $stratification';
-
+      final searchableText = pkg['_searchableText'] as String? ?? '';
       if (queryLower.isNotEmpty && searchableText.contains(queryLower)) return true;
-      return _matchesSearchTerms(searchableText, allTerms);
+      return _matchesSearchTerms(searchableText, pkg['_allTokens'] as Set<String>? ?? const {}, allTerms);
     }).toList();
 
     matchedPackages.sort((a, b) {
@@ -481,11 +503,11 @@ class SmartSearchService extends ChangeNotifier {
 
   int _calculateScore(Map<String, dynamic> pkg, String query, Set<String> terms, Set<String> primaryTerms, Set<String> secondaryTerms, String primaryPhrase) {
     int score = 0;
-    final name = (pkg['PACKAGE NAME'] ?? pkg['Package Name'] ?? '').toString().toLowerCase();
-    final code = (pkg['PACKAGE CODE'] ?? '').toString().toLowerCase();
-    final speciality = (pkg['SPECIALITY'] ?? pkg['Speciality'] ?? pkg['SPECIALITY NAME'] ?? '').toString().toLowerCase();
-    final category = (pkg['PACKAGE CATEGORY'] ?? pkg['PACKAGE TYPE'] ?? '').toString().toLowerCase();
-    final searchableText = '$name $code $speciality $category';
+    final name = pkg['_nameLower'] as String? ?? '';
+    final code = pkg['_codeLower'] as String? ?? '';
+    final speciality = pkg['_specialityLower'] as String? ?? '';
+    final category = pkg['_categoryLower'] as String? ?? '';
+    final searchableText = pkg['_searchableText'] as String? ?? '';
 
     if (primaryPhrase.isNotEmpty && name.contains(primaryPhrase)) score += 260;
     if (primaryPhrase.isNotEmpty && searchableText.contains(primaryPhrase)) score += 140;
@@ -505,7 +527,7 @@ class SmartSearchService extends ChangeNotifier {
       } else if (speciality.contains(term) || category.contains(term)) score += 18 + (8 * weightBoost);
       else if (searchableText.contains(term)) score += 10 + (5 * weightBoost);
 
-      if (_hasPrefixTokenMatch(name, term)) score += 10 + (4 * weightBoost);
+      if (_hasPrefixTokenMatch(pkg['_nameTokens'] as Set<String>? ?? const {}, term)) score += 10 + (4 * weightBoost);
     }
 
     // 🧠 AI Learning: Boost from intelligence cache
@@ -526,14 +548,14 @@ class SmartSearchService extends ChangeNotifier {
 
   int _exactMatchPriority(Map<String, dynamic> pkg, String query) {
     if (query.isEmpty) return 0;
-    final name = (pkg['PACKAGE NAME'] ?? pkg['Package Name'] ?? '').toString().toLowerCase().trim();
-    final code = (pkg['PACKAGE CODE'] ?? '').toString().toLowerCase().trim();
-    final speciality = (pkg['SPECIALITY'] ?? pkg['Speciality'] ?? pkg['SPECIALITY NAME'] ?? '').toString().toLowerCase().trim();
+    final name = pkg['_nameLower'] as String? ?? '';
+    final code = pkg['_codeLower'] as String? ?? '';
+    final speciality = pkg['_specialityLower'] as String? ?? '';
     final q = query.trim();
 
-    final nameTokens = name.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toSet();
-    final codeTokens = code.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toSet();
-    final specTokens = speciality.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toSet();
+    final nameTokens = pkg['_nameTokens'] as Set<String>? ?? const {};
+    final codeTokens = pkg['_codeTokens'] as Set<String>? ?? const {};
+    final specTokens = pkg['_specTokens'] as Set<String>? ?? const {};
 
     if (code == q) return 5;
     if (name == q) return 4;
@@ -547,14 +569,14 @@ class SmartSearchService extends ChangeNotifier {
     String filteredQuery = queryLower;
     // If it's a long sentence without explicit delimiters, strip stop words to help local fuzzy search
     if (!queryLower.contains(',') && !queryLower.contains(';') && queryLower.split(' ').length > 4) {
-      final words = queryLower.split(RegExp(r'\s+'));
-      filteredQuery = words.where((w) => !_clinicalStopWords.contains(w.replaceAll(RegExp(r'[^a-z0-9]'), ''))).join(' ');
+      final words = queryLower.split(_spaceRegExp);
+      filteredQuery = words.where((w) => !_clinicalStopWords.contains(w.replaceAll(_nonAlphanumericRegExp, ''))).join(' ');
       if (filteredQuery.trim().isEmpty) {
         filteredQuery = queryLower;
       }
     }
 
-    final segments = filteredQuery.split(RegExp(r'[,;|]+')).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
+    final segments = filteredQuery.split(_segmentsSplitRegExp).map((s) => s.trim()).where((s) => s.isNotEmpty).toList();
     final primaryPhrase = segments.isNotEmpty ? segments.first : filteredQuery;
     final secondaryPhrase = segments.length > 1 ? segments.skip(1).join(' ') : '';
     final primaryTerms = _preferSpecificTerms(_expandQueryTerms(primaryPhrase));
@@ -574,14 +596,14 @@ class SmartSearchService extends ChangeNotifier {
   }
 
   String _buildCorePhrase(String phrase) {
-    final tokens = phrase.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toList();
+    final tokens = phrase.split(_nonAlphanumericRegExp).where((t) => t.isNotEmpty).toList();
     if (tokens.isEmpty) return phrase;
     final specificTokens = tokens.where((t) => !_isGenericMedicalTerm(t)).toList();
     return (specificTokens.isNotEmpty ? specificTokens : tokens).join(' ').trim();
   }
 
   Set<String> _expandQueryTerms(String queryLower) {
-    final baseTerms = queryLower.split(RegExp(r'[^a-z0-9]+')).where((t) => t.length >= 2).toSet();
+    final baseTerms = queryLower.split(_nonAlphanumericRegExp).where((t) => t.length >= 2).toSet();
     final expanded = <String>{...baseTerms};
     for (final term in baseTerms) {
       if (term.endsWith('ies') && term.length > 4) expanded.add('${term.substring(0, term.length - 3)}y');
@@ -593,23 +615,21 @@ class SmartSearchService extends ChangeNotifier {
     return expanded;
   }
 
-  bool _matchesSearchTerms(String searchableText, Set<String> terms) {
+  bool _matchesSearchTerms(String searchableText, Set<String> allTokens, Set<String> terms) {
     if (terms.isEmpty) return false;
-    final tokens = searchableText.split(RegExp(r'[^a-z0-9]+')).where((t) => t.length >= 2).toList();
     for (final term in terms) {
       if (searchableText.contains(term)) return true;
-      for (final token in tokens) {
+      for (final token in allTokens) {
         if (term.length >= 3 && token.length >= 3 && (token.startsWith(term) || term.startsWith(token))) return true;
       }
     }
     return false;
   }
 
-  bool _hasPrefixTokenMatch(String searchableText, String term) {
+  bool _hasPrefixTokenMatch(Set<String> tokens, String term) {
     if (term.length < 3) return false;
-    final tokens = searchableText.split(RegExp(r'[^a-z0-9]+')).where((t) => t.length >= 3);
     for (final token in tokens) {
-      if (token.startsWith(term) || term.startsWith(token)) return true;
+      if (token.length >= 3 && (token.startsWith(term) || term.startsWith(token))) return true;
     }
     return false;
   }

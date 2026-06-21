@@ -49,6 +49,12 @@ class UploadedFile {
 }
 
 class DataService extends ChangeNotifier {
+  static final RegExp _spaceRegExp = RegExp(r'\s+');
+  static final RegExp _nonWordRegExp = RegExp(r'\W+');
+  static final RegExp _standalonePattern = RegExp(r'stand\s*-?\s*alone|standalone', caseSensitive: false);
+  static final RegExp _addonPattern = RegExp(r'\badd\s*-?\s*on\b|\baddon\b|extended\s+los', caseSensitive: false);
+  static final RegExp _implantPattern = RegExp(r'\bimp\b|implant', caseSensitive: false);
+
   List<MedicalPackage> _allData = [];
   List<String>? _cachedVocabulary;
   List<MedicalPackage> _filteredData = [];
@@ -506,21 +512,21 @@ class DataService extends ChangeNotifier {
       final query = _searchQuery.toLowerCase().trim();
       _correctedSearchQuery = null; // Reset before searching
 
-      bool matchesQuery(MedicalPackage pkg, String searchStr) {
-         final target = "${pkg.packageName} ${pkg.packageCode} ${pkg.speciality}".toLowerCase();
-         final terms = searchStr.split(RegExp(r'\s+'));
+      final queryTerms = query.split(_spaceRegExp);
+      bool matchesQuery(MedicalPackage pkg, List<String> terms) {
          if (terms.isEmpty) return false;
+         final target = pkg.searchableTargetLower;
          return terms.every((term) => target.contains(term));
       }
 
-      var matchedPackages = preFiltered.where((pkg) => matchesQuery(pkg, query)).toList();
+      var matchedPackages = preFiltered.where((pkg) => matchesQuery(pkg, queryTerms)).toList();
 
       if (matchedPackages.isEmpty && query.length >= 3) {
          // Use cached vocabulary for blazing fast typo-correction
          if (_cachedVocabulary == null) {
             final Set<String> vocab = {};
             for (var pkg in _allData) {
-               final words = "${pkg.packageName} ${pkg.speciality}".toLowerCase().split(RegExp(r'\W+'));
+               final words = "${pkg.packageName} ${pkg.speciality}".toLowerCase().split(_nonWordRegExp);
                for (var w in words) {
                   if (w.length >= 3) vocab.add(w);
                }
@@ -529,7 +535,7 @@ class DataService extends ChangeNotifier {
          }
          final vocabularyList = _cachedVocabulary!;
 
-         final queryWords = query.split(RegExp(r'\s+'));
+         final queryWords = query.split(_spaceRegExp);
          bool hasCorrected = false;
          List<String> correctedTerms = [];
 
@@ -591,12 +597,12 @@ class DataService extends ChangeNotifier {
             }
 
             final results = await FuzzyBolt.searchWithScores<String>(
-              vocabularyList,
-              qWord,
-              selectors: [(String s) => s],
-              strictThreshold: 0.80,
-              typeThreshold: 0.70,
-              maxResults: 1,
+               vocabularyList,
+               qWord,
+               selectors: [(String s) => s],
+               strictThreshold: 0.80,
+               typeThreshold: 0.70,
+               maxResults: 1,
             );
 
             // Only use correction if score is high AND words are truly similar
@@ -611,7 +617,8 @@ class DataService extends ChangeNotifier {
 
          if (hasCorrected) {
              final correctedQuery = correctedTerms.join(' ');
-             matchedPackages = preFiltered.where((pkg) => matchesQuery(pkg, correctedQuery)).toList();
+             final correctedQueryTerms = correctedQuery.split(_spaceRegExp);
+             matchedPackages = preFiltered.where((pkg) => matchesQuery(pkg, correctedQueryTerms)).toList();
              // Only set corrected query if we found results with the correction
              if (matchedPackages.isNotEmpty) {
                _correctedSearchQuery = correctedQuery;
@@ -626,7 +633,7 @@ class DataService extends ChangeNotifier {
           if (b.packageCode.toLowerCase() == query) return 1;
 
           // Push those that start with the first search term to the top
-          final firstTerm = query.split(RegExp(r'\s+')).first;
+          final firstTerm = query.split(_spaceRegExp).first;
           final aStarts = a.packageName.toLowerCase().startsWith(firstTerm);
           final bStarts = b.packageName.toLowerCase().startsWith(firstTerm);
           if (aStarts && !bStarts) return -1;
@@ -694,22 +701,18 @@ class DataService extends ChangeNotifier {
     final stratification = pkg.packageStratification.toLowerCase();
     final combined = '$category $name $stratification';
 
-    final standalonePattern = RegExp(r'stand\s*-?\s*alone|standalone', caseSensitive: false);
-    final addonPattern = RegExp(r'\badd\s*-?\s*on\b|\baddon\b|extended\s+los', caseSensitive: false);
-    final implantPattern = RegExp(r'\bimp\b|implant', caseSensitive: false);
-
-    if (standalonePattern.hasMatch(combined)) {
+    if (_standalonePattern.hasMatch(combined)) {
       return 'Stand Alone';
     }
 
-    if (addonPattern.hasMatch(combined)) {
+    if (_addonPattern.hasMatch(combined)) {
       return 'Add Ons';
     }
 
     final hasImplantValue = pkg.implant.isNotEmpty &&
         pkg.implant.toUpperCase() != 'NO IMPLANT' &&
         pkg.implant.toUpperCase() != 'NO';
-    if (hasImplantValue || implantPattern.hasMatch(combined)) {
+    if (hasImplantValue || _implantPattern.hasMatch(combined)) {
       return 'Implant';
     }
 

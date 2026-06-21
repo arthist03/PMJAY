@@ -63,7 +63,11 @@ _flutter.loader.load({
     serviceWorkerVersion: {{flutter_service_worker_version}},
   },
   onEntrypointLoaded: async function (engineInitializer) {
-    var appRunner = await engineInitializer.initializeEngine();
+    var appRunner = await engineInitializer.initializeEngine({
+      renderer: "canvaskit",
+      useColorEmoji: true,
+    });
     await appRunner.runApp();
   }
 });
+
