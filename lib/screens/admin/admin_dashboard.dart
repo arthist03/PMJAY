@@ -34,7 +34,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _runOneTimeAiUsageCleanupIfNeeded();
     });
@@ -144,6 +144,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
           tabs: const [
             Tab(text: 'USERS'),
             Tab(text: 'FEEDBACK'),
+            Tab(text: 'NEWSLETTERS'),
           ],
         ),
       ),
@@ -157,6 +158,7 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
               children: [
                 _buildUsersTab(theme),
                 _buildFeedbackTab(theme),
+                _buildNewslettersTab(theme),
               ],
             ),
           ),
@@ -581,6 +583,175 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
           ),
           const SizedBox(height: 8),
           Text(formattedDate, style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+        ],
+      ),
+    );
+  }
+
+  // --- Newsletters Tab ---
+  Widget _buildNewslettersTab(ThemeData theme) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance.collection('newsletters').snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+          return const Center(child: Text("No newsletters found"));
+        }
+
+        final newsletters = snapshot.data!.docs;
+        newsletters.sort((a, b) {
+          final aData = a.data() as Map<String, dynamic>;
+          final bData = b.data() as Map<String, dynamic>;
+          final aDate = (aData['createdAt'] as Timestamp?)?.toDate() ?? DateTime(2000);
+          final bDate = (bData['createdAt'] as Timestamp?)?.toDate() ?? DateTime(2000);
+          return bDate.compareTo(aDate);
+        });
+
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: ElevatedButton.icon(
+                onPressed: () => _showAddNewsletterDialog(context),
+                icon: const Icon(Icons.add),
+                label: const Text('Add Newsletter Manually'),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 50),
+                  backgroundColor: const Color(0xFF0080FF),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+            ),
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                itemCount: newsletters.length,
+                separatorBuilder: (context, index) => const Divider(),
+                itemBuilder: (context, index) {
+                  final doc = newsletters[index];
+                  final data = doc.data() as Map<String, dynamic>;
+                  return _buildNewsletterAdminCard(doc.id, data, theme);
+                },
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _showAddNewsletterDialog(BuildContext context) {
+    final titleController = TextEditingController();
+    final summaryController = TextEditingController();
+    final imageUrlController = TextEditingController();
+    final readMoreLinkController = TextEditingController();
+    bool isActive = true;
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return StatefulBuilder(
+          builder: (context, setState) {
+            return AlertDialog(
+              title: const Text('Add Newsletter Manually'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(controller: titleController, decoration: const InputDecoration(labelText: 'Title')),
+                    const SizedBox(height: 8),
+                    TextField(controller: summaryController, decoration: const InputDecoration(labelText: 'Summary'), maxLines: 3),
+                    const SizedBox(height: 8),
+                    TextField(controller: imageUrlController, decoration: const InputDecoration(labelText: 'Image URL')),
+                    const SizedBox(height: 8),
+                    TextField(controller: readMoreLinkController, decoration: const InputDecoration(labelText: 'Read More Link (Optional)')),
+                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      title: const Text('Active Immediately'),
+                      value: isActive,
+                      onChanged: (val) => setState(() => isActive = val),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0080FF), foregroundColor: Colors.white),
+                  onPressed: () async {
+                    if (titleController.text.isEmpty || summaryController.text.isEmpty) return;
+                    await FirebaseFirestore.instance.collection('newsletters').add({
+                      'title': titleController.text,
+                      'summary': summaryController.text,
+                      'imageUrl': imageUrlController.text,
+                      'readMoreLink': readMoreLinkController.text,
+                      'isActive': isActive,
+                      'createdAt': FieldValue.serverTimestamp(),
+                    });
+                    if (context.mounted) Navigator.pop(context);
+                  },
+                  child: const Text('Save Newsletter'),
+                ),
+              ],
+            );
+          }
+        );
+      }
+    );
+  }
+
+  Widget _buildNewsletterAdminCard(String id, Map<String, dynamic> data, ThemeData theme) {
+    final isActive = data['isActive'] == true;
+    final createdAt = (data['createdAt'] as Timestamp?)?.toDate();
+    final formattedDate = createdAt != null ? DateFormat('MMM d, yyyy h:mm a').format(createdAt) : 'Unknown Date';
+
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: data['imageUrl'] != null && data['imageUrl'].toString().isNotEmpty
+          ? ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: Image.network(
+                data['imageUrl'],
+                width: 50,
+                height: 50,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => Container(width: 50, height: 50, color: Colors.grey),
+              ),
+            )
+          : Container(width: 50, height: 50, color: Colors.grey, child: const Icon(Icons.image, color: Colors.white)),
+      title: Text(data['title'] ?? 'No Title', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold)),
+      subtitle: Text(formattedDate, style: TextStyle(fontSize: 12, color: theme.disabledColor)),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Switch(
+            value: isActive,
+            onChanged: (val) {
+              FirebaseFirestore.instance.collection('newsletters').doc(id).update({'isActive': val});
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.delete, color: Colors.red),
+            onPressed: () async {
+              final confirm = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('Delete Newsletter?'),
+                  content: const Text('This cannot be undone.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+                    TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete', style: TextStyle(color: Colors.red))),
+                  ],
+                ),
+              );
+              if (confirm == true) {
+                FirebaseFirestore.instance.collection('newsletters').doc(id).delete();
+              }
+            },
+          ),
         ],
       ),
     );

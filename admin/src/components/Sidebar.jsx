@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Users, MessageSquare, Settings, LogOut, Smartphone, Bot, X, Activity, Crown } from 'lucide-react';
+import { LayoutDashboard, Users, MessageSquare, Settings, LogOut, Smartphone, Bot, X, Activity, Crown, Newspaper } from 'lucide-react';
 import { useAuth } from '../hooks/authContext';
 import '../styles/global.css';
 import appIcon from '../assets/icon.png';
@@ -16,6 +16,7 @@ const Sidebar = ({ isOpen, onClose }) => {
     { path: '/feedback', label: 'Feedback', icon: MessageSquare },
     ...(user?.role === 'super_admin' ? [{ path: '/app-updates', label: 'App Updates', icon: Smartphone }] : []),
     ...(user?.role === 'super_admin' ? [{ path: '/subscriptions', label: 'Subscriptions', icon: Crown }] : []),
+    { path: '/newsletters', label: 'Newsletters', icon: Newspaper },
     { path: '/settings', label: 'Settings', icon: Settings },
   ];
 

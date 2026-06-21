@@ -13,6 +13,7 @@ import 'dart:async';
 import '../services/data_service.dart';
 import '../models/medical_package.dart';
 import 'detail_screen.dart';
+import 'newsletters_screen.dart';
 import '../services/auth_service.dart';
 import 'settings_screen.dart';
 import 'admin/admin_dashboard.dart';
@@ -2054,6 +2055,38 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
              delay: const Duration(milliseconds: 100),
              child: RepaintBoundary(child: Row(
                children: [
+                 GestureDetector(
+                   onTap: () {
+                     Navigator.push(
+                       context,
+                       MaterialPageRoute(builder: (context) => const NewslettersScreen()),
+                     );
+                   },
+                   child: Container(
+                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                     decoration: BoxDecoration(
+                       color: Colors.white.withValues(alpha: 0.1),
+                       borderRadius: BorderRadius.circular(20),
+                       border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                     ),
+                     child: const Row(
+                       children: [
+                         Icon(Icons.newspaper_rounded, color: Colors.white, size: 16),
+                         SizedBox(width: 6),
+                         Text(
+                           'NEWS',
+                           style: TextStyle(
+                             color: Colors.white,
+                             fontWeight: FontWeight.bold,
+                             fontSize: 11,
+                             letterSpacing: 0.5,
+                           ),
+                         ),
+                       ],
+                     ),
+                   ),
+                 ),
+                 const SizedBox(width: 12),
                  Consumer<AuthService>(
                    builder: (context, auth, _) {
                       return PopupMenuButton<String>(

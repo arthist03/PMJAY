@@ -13,6 +13,7 @@ const Feedback = lazy(() => import('./pages/Feedback'));
 const Settings = lazy(() => import('./pages/Settings'));
 const AppUpdates = lazy(() => import('./pages/AppUpdates'));
 const Subscriptions = lazy(() => import('./pages/Subscriptions'));
+const Newsletters = lazy(() => import('./pages/Newsletters'));
 
 const RouteLoader = () => (
   <div className="unique-loader-container">
@@ -79,6 +80,12 @@ function App() {
             <Route path="/subscriptions" element={
               <ProtectedRoute>
                 <Subscriptions />
+              </ProtectedRoute>
+            } />
+
+            <Route path="/newsletters" element={
+              <ProtectedRoute>
+                <Newsletters />
               </ProtectedRoute>
             } />
 
