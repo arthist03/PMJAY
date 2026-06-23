@@ -198,14 +198,28 @@ class NotificationService {
 
     // Initialize local notifications
     const AndroidInitializationSettings androidSettings = AndroidInitializationSettings('not_icon');
-    const DarwinInitializationSettings iosSettings = DarwinInitializationSettings(
+    final DarwinInitializationSettings iosSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
       requestSoundPermission: true,
+      notificationCategories: [
+        DarwinNotificationCategory(
+          'daily_motivation_category',
+          actions: [
+            DarwinNotificationAction.plain('search_action', 'Search Code', options: {DarwinNotificationActionOption.foreground}),
+            DarwinNotificationAction.plain('dismiss_action', 'Dismiss'),
+          ],
+        ),
+      ],
     );
-    const InitializationSettings initSettings = InitializationSettings(android: androidSettings, iOS: iosSettings);
+    final InitializationSettings initSettings = InitializationSettings(android: androidSettings, iOS: iosSettings);
     
-    await _localNotifications.initialize(settings: initSettings);
+    await _localNotifications.initialize(
+      settings: initSettings,
+      onDidReceiveNotificationResponse: (NotificationResponse response) {
+        AppLogger.log("Notification action tapped: id=${response.id}, actionId=${response.actionId}, payload=${response.payload}");
+      },
+    );
 
     // Request permissions
     await _firebaseMessaging.requestPermission(
@@ -244,6 +258,19 @@ class NotificationService {
   /// Web-specific initialization for FCM and browser notifications
   Future<void> _initializeWeb() async {
     try {
+      // Request permission for Web push notifications explicitly
+      NotificationSettings settings = await _firebaseMessaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      
+      if (settings.authorizationStatus == AuthorizationStatus.authorized) {
+        AppLogger.log('Web notification permission granted.');
+      } else {
+        AppLogger.log('Web notification permission denied.');
+      }
+
       // Listen for foreground FCM messages on web
       FirebaseMessaging.onMessage.listen(_handleWebForegroundMessage);
 
@@ -342,11 +369,16 @@ class NotificationService {
                     icon: 'not_icon',
                     largeIcon: DrawableResourceAndroidBitmap('app_icon'),
                     color: Color(0xFF0052D4),
+                    actions: <AndroidNotificationAction>[
+                      AndroidNotificationAction('search_action', 'Search Code', showsUserInterface: true),
+                      AndroidNotificationAction('dismiss_action', 'Dismiss'),
+                    ],
                 ),
                 iOS: DarwinNotificationDetails(
                     presentAlert: true,
                     presentBadge: true,
                     presentSound: true,
+                    categoryIdentifier: 'daily_motivation_category',
                 ),
             ),
             androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,

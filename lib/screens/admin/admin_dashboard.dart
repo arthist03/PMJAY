@@ -1,5 +1,6 @@
 import '../../utils/responsive_utils.dart';
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../services/auth_service.dart';
@@ -713,12 +714,13 @@ class _AdminDashboardState extends State<AdminDashboard> with SingleTickerProvid
       leading: data['imageUrl'] != null && data['imageUrl'].toString().isNotEmpty
           ? ClipRRect(
               borderRadius: BorderRadius.circular(4),
-              child: Image.network(
-                data['imageUrl'],
+              child: CachedNetworkImage(
+                imageUrl: data['imageUrl'],
                 width: 50,
                 height: 50,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) => Container(width: 50, height: 50, color: Colors.grey),
+                placeholder: (context, url) => Container(width: 50, height: 50, color: Colors.grey.shade900, child: const Center(child: SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white30)))),
+                errorWidget: (context, url, error) => Container(width: 50, height: 50, color: Colors.grey),
               ),
             )
           : Container(width: 50, height: 50, color: Colors.grey, child: const Icon(Icons.image, color: Colors.white)),

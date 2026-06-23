@@ -8,6 +8,7 @@ class Newsletter {
   final String? readMoreLink;
   final bool isActive;
   final DateTime createdAt;
+  final String category;
 
   Newsletter({
     required this.id,
@@ -17,6 +18,7 @@ class Newsletter {
     this.readMoreLink,
     required this.isActive,
     required this.createdAt,
+    required this.category,
   });
 
   factory Newsletter.fromFirestore(DocumentSnapshot doc) {
@@ -31,6 +33,7 @@ class Newsletter {
       createdAt: data['createdAt'] != null 
           ? (data['createdAt'] as Timestamp).toDate() 
           : DateTime.now(),
+      category: data['category'] ?? 'indian',
     );
   }
 }

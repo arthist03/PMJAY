@@ -52,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
   final GlobalKey _searchModeSelectorKey = GlobalKey();
   final GlobalKey _searchFieldKey = GlobalKey();
   final GlobalKey _packageListDropdownKey = GlobalKey();
+  final GlobalKey _newsButtonKey = GlobalKey();
   final GlobalKey _appBarMenuKey = GlobalKey();
 
   final TextEditingController _searchController = TextEditingController();
@@ -234,6 +235,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
                 description: 'Filter packages by MAA Yojana Standard, Robotic, PMJAY, or view all packages.',
                 icon: Icons.description_outlined,
                 themeColor: const Color(0xFF10B981),
+              ),
+              GuidedTourStep(
+                targetKey: _newsButtonKey,
+                title: 'Healthcare News & Tips',
+                description: 'Stay updated with AI-curated global and Indian healthcare news, plus daily wellness guides.',
+                icon: Icons.newspaper_rounded,
+                themeColor: const Color(0xFFF59E0B),
               ),
               GuidedTourStep(
                 targetKey: _appBarMenuKey,
@@ -2056,6 +2064,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin, 
              child: RepaintBoundary(child: Row(
                children: [
                  GestureDetector(
+                   key: _newsButtonKey,
                    onTap: () {
                      Navigator.push(
                        context,

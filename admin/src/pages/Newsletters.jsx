@@ -17,6 +17,7 @@ const Newsletters = () => {
     summary: '',
     imageUrl: '',
     readMoreLink: '',
+    category: 'indian',
     isActive: true
   });
 
@@ -41,11 +42,12 @@ const Newsletters = () => {
         summary: newsletter.summary || '',
         imageUrl: newsletter.imageUrl || '',
         readMoreLink: newsletter.readMoreLink || '',
+        category: newsletter.category || 'indian',
         isActive: newsletter.isActive !== false
       });
       setEditingId(newsletter.id);
     } else {
-      setFormData({ title: '', summary: '', imageUrl: '', readMoreLink: '', isActive: true });
+      setFormData({ title: '', summary: '', imageUrl: '', readMoreLink: '', category: 'indian', isActive: true });
       setEditingId(null);
     }
     setIsModalOpen(true);
@@ -142,6 +144,7 @@ const Newsletters = () => {
               <tr>
                 <th style={{ width: '80px' }}>Image</th>
                 <th>Newsletter Content</th>
+                <th style={{ width: '120px' }}>Section</th>
                 <th style={{ width: '100px' }}>Status</th>
                 <th style={{ width: '120px' }}>Date</th>
                 <th style={{ width: '140px', textAlign: 'right' }}>Actions</th>
@@ -162,6 +165,14 @@ const Newsletters = () => {
                   <td>
                     <div className="nl-table-title">{item.title}</div>
                     <div className="nl-table-summary">{item.summary}</div>
+                  </td>
+                  <td>
+                    <span className={`nl-category-tag ${item.category || 'indian'}`}>
+                      {item.category === 'indian' ? 'Indian' :
+                       item.category === 'global' ? 'Global' :
+                       item.category === 'tip' ? 'Tips' :
+                       item.category === 'startup' ? 'Startups' : (item.category || 'Indian')}
+                    </span>
                   </td>
                   <td>
                     <span className={`nl-badge ${item.isActive ? 'active' : 'draft'}`}>
@@ -252,6 +263,21 @@ const Newsletters = () => {
                   onChange={handleChange} 
                   placeholder="https://example.com/full-article" 
                 />
+              </div>
+
+              <div className="nl-form-group">
+                <label>Section / Category *</label>
+                <select 
+                  name="category" 
+                  value={formData.category || 'indian'} 
+                  onChange={handleChange}
+                  required
+                >
+                  <option value="indian">Indian Healthcare</option>
+                  <option value="global">Global Healthcare</option>
+                  <option value="tip">Health Tips</option>
+                  <option value="startup">Startups & Research</option>
+                </select>
               </div>
 
               <div className="nl-form-group nl-checkbox-group">
@@ -389,10 +415,10 @@ const Newsletters = () => {
         .nl-form { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.2rem; }
         .nl-form-group { display: flex; flex-direction: column; gap: 0.5rem; }
         .nl-form-group label { font-size: 0.85rem; font-weight: 600; color: var(--text-secondary); }
-        .nl-form-group input[type="text"], .nl-form-group input[type="url"], .nl-form-group textarea {
+        .nl-form-group input[type="text"], .nl-form-group input[type="url"], .nl-form-group textarea, .nl-form-group select {
           padding: 0.75rem; border-radius: 8px; border: 1px solid var(--border-color); background: var(--bg-main); color: var(--text-main); font-family: inherit; font-size: 0.95rem; transition: border-color 0.2s;
         }
-        .nl-form-group input:focus, .nl-form-group textarea:focus { outline: none; border-color: var(--primary-blue); box-shadow: 0 0 0 2px rgba(37,99,235,0.2); }
+        .nl-form-group input:focus, .nl-form-group textarea:focus, .nl-form-group select:focus { outline: none; border-color: var(--primary-blue); box-shadow: 0 0 0 2px rgba(37,99,235,0.2); }
         .nl-form-group textarea { resize: vertical; min-height: 100px; }
         
         .nl-img-preview { margin-top: 0.5rem; height: 120px; border-radius: 8px; overflow: hidden; border: 1px solid var(--border-color); }
@@ -401,6 +427,12 @@ const Newsletters = () => {
         .nl-checkbox-group { flex-direction: row; align-items: center; margin-top: 0.5rem; }
         .nl-checkbox-label { display: flex; align-items: center; gap: 0.5rem; cursor: pointer; color: var(--text-main) !important; font-size: 0.95rem !important; }
         .nl-checkbox-label input { width: 18px; height: 18px; cursor: pointer; }
+        
+        .nl-category-tag { padding: 4px 8px; border-radius: 4px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; display: inline-block; text-align: center; }
+        .nl-category-tag.indian { background: rgba(255, 159, 10, 0.15); color: #ff9f0a; border: 1px solid rgba(255, 159, 10, 0.25); }
+        .nl-category-tag.global { background: rgba(10, 132, 255, 0.15); color: #0a84ff; border: 1px solid rgba(10, 132, 255, 0.25); }
+        .nl-category-tag.tip { background: rgba(48, 209, 88, 0.15); color: #30d158; border: 1px solid rgba(48, 209, 88, 0.25); }
+        .nl-category-tag.startup { background: rgba(191, 90, 242, 0.15); color: #bf5af2; border: 1px solid rgba(191, 90, 242, 0.25); }
         
         .nl-modal-footer { margin-top: 1rem; padding-top: 1.5rem; border-top: 1px solid var(--border-color); display: flex; justify-content: flex-end; gap: 1rem; }
       `}</style>

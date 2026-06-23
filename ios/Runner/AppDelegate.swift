@@ -4,14 +4,13 @@ import FirebaseMessaging
 import UserNotifications
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, MessagingDelegate {
+@objc class AppDelegate: FlutterAppDelegate {
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     // Set up push notification delegates BEFORE plugin registration
     UNUserNotificationCenter.current().delegate = self
-    Messaging.messaging().delegate = self
     application.registerForRemoteNotifications()
 
     GeneratedPluginRegistrant.register(with: self)

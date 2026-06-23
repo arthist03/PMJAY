@@ -287,6 +287,23 @@
     </div>
   </div>
 
+  <!-- Register Firebase Messaging Service Worker relative to base href -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      var baseHref = document.querySelector('base') ? document.querySelector('base').getAttribute('href') : '/';
+      if (!baseHref.endsWith('/')) {
+        baseHref += '/';
+      }
+      navigator.serviceWorker.register(baseHref + 'firebase-messaging-sw.js', { scope: baseHref })
+        .then(function(reg) {
+          console.log('FCM Service Worker registered successfully with scope:', reg.scope);
+        })
+        .catch(function(err) {
+          console.error('FCM Service Worker registration failed:', err);
+        });
+    }
+  </script>
+
   <script>
     (function() {
       var bustedParam = new Date().getTime();
